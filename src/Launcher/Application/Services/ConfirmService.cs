@@ -20,4 +20,6 @@ public class ConfirmService
         OnConfirmRequested?.Invoke(req);
         return req.Tcs.Task;
     }
+
+    public void Complete(ConfirmRequest request, bool accepted) => request.Tcs.TrySetResult(accepted);
 }
