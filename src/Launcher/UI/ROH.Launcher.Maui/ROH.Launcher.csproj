@@ -83,12 +83,12 @@
     </ItemGroup>
 
     <ItemGroup>
-        <ProjectReference Include="..\..\Common\ROH.StandardModels\ROH.StandardModels.csproj" />
-        <ProjectReference Include="..\Application\ROH.Launcher.Application.csproj" />
+        <ProjectReference Include="..\..\..\Common\ROH.StandardModels\ROH.StandardModels.csproj" />
+        <ProjectReference Include="..\..\Application\ROH.Launcher.Application.csproj" />
     </ItemGroup>
 
     <ItemGroup>
-        <ProjectReference Include="..\..\..\Corona\Corona\Corona.csproj" />
+        <ProjectReference Include="..\..\..\..\Corona\Corona\Corona.csproj" />
     </ItemGroup>
 
     <ItemGroup>
