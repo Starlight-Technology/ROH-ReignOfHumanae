@@ -42,6 +42,7 @@
     <ProjectReference Include="..\..\Service\ROH.Service.Exception\ROH.Service.Exception.csproj" />
     <ProjectReference Include="..\..\Service\ROH.Service.Player.WebSocket\ROH.Service.Player.WebSocket.csproj" />
     <ProjectReference Include="..\..\Service\ROH.Service.WebSocket\ROH.Service.WebSocket.csproj" />
+    <ProjectReference Include="..\..\Service\ROH.Service.World\ROH.Service.World.csproj" />
   </ItemGroup>
 
 </Project>
