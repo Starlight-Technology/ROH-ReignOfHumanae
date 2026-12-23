@@ -56,6 +56,20 @@ public class GameVersionFileRepository(IFileContext context) : IGameVersionFileR
         return result;
     }
 
+    public async Task<List<GameVersionFile>> GetFilesAsync(
+        IReadOnlyCollection<Guid> versionGuids,
+        CancellationToken cancellationToken = default)
+    {
+        if (versionGuids.Count == 0)
+            return [];
+
+        return await context.GameVersionFiles
+            .Include(versionFile => versionFile.GameFile)
+            .Where(versionFile => versionGuids.Contains(versionFile.GuidVersion))
+            .ToListAsync(cancellationToken)
+            .ConfigureAwait(false);
+    }
+
     public async Task SaveFileAsync(GameVersionFile file, CancellationToken cancellationToken = default)
     {
         _ = await context.GameVersionFiles.AddAsync(file, cancellationToken).ConfigureAwait(true);

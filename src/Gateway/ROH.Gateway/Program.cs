@@ -9,6 +9,7 @@ using MessagePack.Resolvers;
 
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Server.Kestrel.Core;
+using Microsoft.AspNetCore.Http.Features;
 using Microsoft.IdentityModel.Tokens;
 using Microsoft.OpenApi;
 
@@ -88,7 +89,7 @@ builder.WebHost
     .ConfigureKestrel(
         options =>
         {
-            options.Limits.MaxRequestBodySize = null;
+            options.Limits.MaxRequestBodySize = 1_073_741_824;
             options.ListenAnyIP(
                 9001,
                 listenOptions =>
@@ -102,6 +103,8 @@ builder.WebHost
                     listenOptions.Protocols = HttpProtocols.Http2;
                 });
         });
+
+builder.Services.Configure<FormOptions>(options => options.MultipartBodyLengthLimit = 1_073_741_824);
 
 builder.Services.AddSingleton<ILogService, LogService>();
 

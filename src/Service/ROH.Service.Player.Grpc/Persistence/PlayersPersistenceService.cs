@@ -39,59 +39,56 @@ public class PlayersPersistenceService : IPlayersPersistenceService
         int maxPlayers,
         CancellationToken cancellationToken)
     {
-        List<PlayerInfo> result = new(maxPlayers);
-        while (!cancellationToken.IsCancellationRequested)
+        if (maxPlayers <= 0 || !float.IsFinite(radius) || radius <= 0)
+            return Task.FromResult<ICollection<PlayerInfo>>(Array.Empty<PlayerInfo>());
+
+        cancellationToken.ThrowIfCancellationRequested();
+        List<(float DistanceSquared, PlayerInfo Player)> nearby = new();
+        DateTime staleCutoff = DateTime.UtcNow.AddSeconds(-60);
+        if (!players.TryGetValue(playerId, out PlayerState? mainPlayer))
+            return Task.FromResult<ICollection<PlayerInfo>>(Array.Empty<PlayerInfo>());
+
+        float radiusSquared = radius * radius;
+        foreach (KeyValuePair<string, PlayerState> kv in players)
         {
-            if (!players.TryGetValue(playerId, out PlayerState? mainPlayer))
-                return Task.FromResult<ICollection<PlayerInfo>>(result);
-
-            float radiusSquared = radius * radius;
-
-            foreach (KeyValuePair<string, PlayerState> kv in players)
+            cancellationToken.ThrowIfCancellationRequested();
+            if (kv.Value.Timestamp < staleCutoff)
             {
-                if (kv.Value.Timestamp < DateTime.UtcNow.AddSeconds(-60))
-                {
-                    players.TryRemove(kv);
-                    continue;
-                }
-
-                PlayerState p = kv.Value;
-
-                if (p.PlayerId == playerId)
-                    continue;
-
-                float dx = p.PositionX - mainPlayer.PositionX;
-                float dy = p.PositionY - mainPlayer.PositionY;
-                float dz = p.PositionZ - mainPlayer.PositionZ;
-
-                float distanceSquared = (dx * dx) + (dy * dy) + (dz * dz);
-
-                if (distanceSquared > radiusSquared)
-                    continue;
-
-                result.Add(
-                    new PlayerInfo
-                    {
-                        PlayerId = p.PlayerId,
-
-                        X = p.PositionX,
-                        Y = p.PositionY,
-                        Z = p.PositionZ,
-
-                        RotX = p.RotationX,
-                        RotY = p.RotationY,
-                        RotZ = p.RotationZ,
-                        RotW = p.RotationW,
-
-                        AnimationState = (uint)p.AnimationState,
-                    });
-
-                if (result.Count >= maxPlayers)
-                    break;
+                players.TryRemove(kv);
+                continue;
             }
-            break;
+
+            PlayerState p = kv.Value;
+            if (p.PlayerId == playerId)
+                continue;
+
+            float dx = p.PositionX - mainPlayer.PositionX;
+            float dy = p.PositionY - mainPlayer.PositionY;
+            float dz = p.PositionZ - mainPlayer.PositionZ;
+            float distanceSquared = (dx * dx) + (dy * dy) + (dz * dz);
+            if (distanceSquared > radiusSquared)
+                continue;
+
+            nearby.Add((distanceSquared, new PlayerInfo
+            {
+                PlayerId = p.PlayerId,
+                X = p.PositionX,
+                Y = p.PositionY,
+                Z = p.PositionZ,
+                RotX = p.RotationX,
+                RotY = p.RotationY,
+                RotZ = p.RotationZ,
+                RotW = p.RotationW,
+                AnimationState = (uint)p.AnimationState,
+            }));
         }
-        return Task.FromResult<ICollection<PlayerInfo>>(result);
+
+        ICollection<PlayerInfo> result = nearby
+            .OrderBy(entry => entry.DistanceSquared)
+            .Take(maxPlayers)
+            .Select(entry => entry.Player)
+            .ToArray();
+        return Task.FromResult(result);
     }
 
     public async Task<PlayerState?> GetPlayerState(string guid)

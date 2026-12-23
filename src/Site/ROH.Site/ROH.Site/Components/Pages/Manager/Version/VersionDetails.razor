@@ -191,16 +191,15 @@
 
                     <MudFileUpload T="IReadOnlyList<IBrowserFile>"
                                    FilesChanged="HandleFilesChanged"
-                                   Multiple="true"
                                    MaxFileSize="@MaxFileSize">
 
-                        <ActivatorContent>
+                        <CustomContent>
                             <MudButton Variant="Variant.Outlined"
                                        Color="Color.Primary"
                                        StartIcon="@Icons.Material.Filled.UploadFile">
                                 @_loc["Upload.SelectFilesForTarget"]
                             </MudButton>
-                        </ActivatorContent>
+                        </CustomContent>
 
                     </MudFileUpload>
 
@@ -323,13 +322,13 @@
                                    FilesChanged="HandleZipFileSelected"
                                    Accept=".zip"
                                    MaxFileSize="@MaxBuildZipSize">
-                        <ActivatorContent>
+                        <CustomContent>
                             <MudButton Variant="Variant.Outlined"
                                        Color="Color.Primary"
                                        StartIcon="@Icons.Material.Filled.Archive">
                                 @_loc["Upload.SelectBuildZip"]
                             </MudButton>
-                        </ActivatorContent>
+                        </CustomContent>
                     </MudFileUpload>
 
                     @if (selectedBuildZip is not null)
@@ -501,7 +500,7 @@
 </AuthorizeComponent>
 
 @code {
-    private const long MaxFileSize = 1000000000;
+    private const long MaxFileSize = 134217728;
     private const string CustomTargetPresetKey = "custom";
     private const string AddressablesWindowsFolder = "ReignOfHumanae_Data/StreamingAssets/aa/StandaloneWindows64";
     private const string StreamingAssetsFolder = "ReignOfHumanae_Data/StreamingAssets";
@@ -627,7 +626,7 @@
         ".ress"
     };
 
-    private const long MaxBuildZipSize = 5000000000;
+    private const long MaxBuildZipSize = 1_073_741_824;
 
     private IBrowserFile? selectedBuildZip = null;
     private BuildUploadAnalysis? buildAnalysis = null;
@@ -886,7 +885,7 @@
                 if (selectedFile.File.Size > MaxFileSize)
                 {
                     selectedFile.Status = "Skipped";
-                    selectedFile.Message = _loc["Upload.MaxFileSize1Gb"];
+                    selectedFile.Message = "Arquivo excede o limite de 128 MiB por arquivo.";
                 }
                 else
                 {

@@ -32,20 +32,6 @@
         }
     },
 
-    "forwardPorts": [
-        5432,
-        27017,
-        9001,
-        9010,
-        9100,
-        9101,
-        9102,
-        9103,
-        9104,
-        9105,
-        9210
-    ],
-
     "postCreateCommand": "dotnet restore",
 
     "runArgs": [

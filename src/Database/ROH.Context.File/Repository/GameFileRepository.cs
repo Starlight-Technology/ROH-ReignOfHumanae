@@ -25,11 +25,9 @@ public class GameFileRepository(IFileContext context) : IGameFileRepository
         await context.SaveChangesAsync(cancellationToken).ConfigureAwait(true);
     }
 
-    public Task UpdateFileAsync(GameFile file, CancellationToken cancellationToken = default)
+    public async Task UpdateFileAsync(GameFile file, CancellationToken cancellationToken = default)
     {
         context.GameFiles.Update(file);
-        context.SaveChangesAsync(cancellationToken).ConfigureAwait(true);
-
-        return Task.CompletedTask;
+        await context.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
     }
 }

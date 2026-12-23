@@ -24,6 +24,7 @@ namespace ROH.Utils.ApiConfiguration
 {
     public class Api
     {
+        private static readonly HttpClient _streamingHttpClient = new HttpClient();
         private static readonly ApiConfigReader _apiConfig = new ApiConfigReader();
         public static readonly Dictionary<ApiUrl, Uri> _apiUrl = _apiConfig.GetApiUrl();
         private static readonly Dictionary<Services, Uri> _servicesUrl = new Dictionary<Services, Uri>
@@ -50,6 +51,7 @@ namespace ROH.Utils.ApiConfiguration
                 new Uri(_apiUrl.GetValueOrDefault(ApiUrl.VersionFile), "GetAllVersionFiles")
             },
             { Services.DownloadFile, new Uri(_apiUrl.GetValueOrDefault(ApiUrl.VersionFile), "DownloadFile") },
+            { Services.DownloadFileRaw, new Uri(_apiUrl.GetValueOrDefault(ApiUrl.VersionFile), "DownloadFileRaw") },
             { Services.UploadBuildZip, new Uri(_apiUrl.GetValueOrDefault(ApiUrl.VersionFile), "UploadBuildZip") },
             {
                 Services.ConfirmBuildUpload,
@@ -120,7 +122,8 @@ namespace ROH.Utils.ApiConfiguration
         public async Task<string> GetAsync<T>(
             Services service,
             T parametersObject,
-            CancellationToken cancellationToken = default)
+            CancellationToken cancellationToken = default,
+            string? authorizationHeader = null)
 
         {
             HttpClientHandler handler = new HttpClientHandler();
@@ -128,6 +131,7 @@ namespace ROH.Utils.ApiConfiguration
             handler.ServerCertificateCustomValidationCallback = (httpRequestMessage, cert, cetChain, policyErrors) => true;
 #endif
             using HttpClient client = new HttpClient(handler);
+            AddAuthorization(client, authorizationHeader);
             string param = string.Empty;
 
             if (!Equals(parametersObject, default(T)))
@@ -176,13 +180,15 @@ namespace ROH.Utils.ApiConfiguration
         public async Task<string> PostAsync(
             Services service,
             object objectToSend,
-            CancellationToken cancellationToken = default)
+            CancellationToken cancellationToken = default,
+            string? authorizationHeader = null)
         {
             HttpClientHandler handler = new HttpClientHandler();
 #if DEBUG
             handler.ServerCertificateCustomValidationCallback = (httpRequestMessage, cert, cetChain, policyErrors) => true;
 #endif
             using HttpClient client = new HttpClient(handler);
+            AddAuthorization(client, authorizationHeader);
 
             string jsonContent = JsonConvert.SerializeObject(objectToSend);
             StringContent httpContent = new StringContent(jsonContent, Encoding.UTF8, "application/json");
@@ -201,13 +207,15 @@ namespace ROH.Utils.ApiConfiguration
             Stream fileStream,
             string fileName,
             string versionGuid,
-            CancellationToken cancellationToken = default)
+            CancellationToken cancellationToken = default,
+            string? authorizationHeader = null)
         {
             HttpClientHandler handler = new HttpClientHandler();
 #if DEBUG
             handler.ServerCertificateCustomValidationCallback = (httpRequestMessage, cert, cetChain, policyErrors) => true;
 #endif
             using HttpClient client = new HttpClient(handler);
+            AddAuthorization(client, authorizationHeader);
 
             using MultipartFormDataContent content = new MultipartFormDataContent();
             content.Add(new StreamContent(fileStream), "file", fileName);
@@ -220,6 +228,34 @@ namespace ROH.Utils.ApiConfiguration
                 .ConfigureAwait(true);
 
             return await response.Content.ReadAsStringAsync().ConfigureAwait(true);
+        }
+
+        public async Task<HttpResponseMessage> GetResponseAsync(
+            Services service,
+            object parametersObject,
+            string? rangeHeader,
+            CancellationToken cancellationToken = default,
+            string? authorizationHeader = null)
+        {
+            string query = GetParams(parametersObject);
+            using HttpRequestMessage request = new HttpRequestMessage(
+                HttpMethod.Get,
+                $"{_servicesUrl.GetValueOrDefault(service)}{query}");
+            if (!string.IsNullOrWhiteSpace(authorizationHeader))
+                request.Headers.TryAddWithoutValidation("Authorization", authorizationHeader);
+            if (!string.IsNullOrWhiteSpace(rangeHeader))
+                request.Headers.TryAddWithoutValidation("Range", rangeHeader);
+
+            return await _streamingHttpClient.SendAsync(
+                request,
+                HttpCompletionOption.ResponseHeadersRead,
+                cancellationToken).ConfigureAwait(false);
+        }
+
+        private static void AddAuthorization(HttpClient client, string? authorizationHeader)
+        {
+            if (!string.IsNullOrWhiteSpace(authorizationHeader))
+                client.DefaultRequestHeaders.TryAddWithoutValidation("Authorization", authorizationHeader);
         }
 
         public async Task<string> UpdateAsync(
@@ -258,6 +294,7 @@ namespace ROH.Utils.ApiConfiguration
             UploadVersionFile,
             GetAllVersionFiles,
             DownloadFile,
+            DownloadFileRaw,
             UploadBuildZip,
             ConfirmBuildUpload,
 

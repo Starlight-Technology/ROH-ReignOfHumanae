@@ -17,6 +17,7 @@ namespace ROH.Gateway.Controllers.Version;
 [Authorize]
 public class VersionFileController : ControllerBase
 {
+    private const long MaxBuildZipBytes = 1_073_741_824;
     private readonly Api _api = new();
 
     [HttpGet("DownloadFile")]
@@ -26,7 +27,11 @@ public class VersionFileController : ControllerBase
         cts.CancelAfter(TimeSpan.FromMinutes(2));
         try
         {
-            string result = await _api.GetAsync(Api.Services.DownloadFile, new { FileGuid = fileGuid }, cts.Token)
+            string result = await _api.GetAsync(
+                    Api.Services.DownloadFile,
+                    new { FileGuid = fileGuid },
+                    cts.Token,
+                    Request.Headers.Authorization.ToString())
                 .ConfigureAwait(true);
             return Ok(result);
         }
@@ -48,7 +53,8 @@ public class VersionFileController : ControllerBase
             string result = await _api.GetAsync(
                 Api.Services.GetAllVersionFiles,
                 new { VersionGuid = versionGuid },
-                cts.Token)
+                cts.Token,
+                Request.Headers.Authorization.ToString())
                 .ConfigureAwait(true);
             return Ok(result);
         }
@@ -67,7 +73,12 @@ public class VersionFileController : ControllerBase
         cts.CancelAfter(TimeSpan.FromMinutes(2));
         try
         {
-            string result = await _api.PostAsync(Api.Services.UploadVersionFile, file, cts.Token).ConfigureAwait(true);
+            string result = await _api.PostAsync(
+                    Api.Services.UploadVersionFile,
+                    file,
+                    cts.Token,
+                    Request.Headers.Authorization.ToString())
+                .ConfigureAwait(true);
             return Ok(result);
         }
         catch (OperationCanceledException)
@@ -76,7 +87,6 @@ public class VersionFileController : ControllerBase
         }
     }
 
-    [AllowAnonymous]
     [HttpPost("UploadBuildZip")]
     public async Task<IActionResult> UploadBuildZipAsync(
         IFormFile file,
@@ -87,12 +97,18 @@ public class VersionFileController : ControllerBase
         cts.CancelAfter(TimeSpan.FromMinutes(10));
         try
         {
-            using MemoryStream ms = new();
-            await file.CopyToAsync(ms, cts.Token).ConfigureAwait(true);
-            ms.Position = 0;
+            if (file is null || file.Length <= 0 || file.Length > MaxBuildZipBytes)
+                return BadRequest("ZIP must be non-empty and no larger than 1 GiB.");
+
+            await using Stream stream = file.OpenReadStream();
 
             string result = await _api.PostFileAsync(
-                Api.Services.UploadBuildZip, ms, file.FileName, versionGuid.ToString(), cts.Token)
+                    Api.Services.UploadBuildZip,
+                    stream,
+                    Path.GetFileName(file.FileName),
+                    versionGuid.ToString(),
+                    cts.Token,
+                    Request.Headers.Authorization.ToString())
                 .ConfigureAwait(true);
             return Ok(result);
         }
@@ -102,7 +118,6 @@ public class VersionFileController : ControllerBase
         }
     }
 
-    [AllowAnonymous]
     [HttpPost("ConfirmBuildUpload")]
     public async Task<IActionResult> ConfirmBuildUploadAsync(
         BuildUploadConfirmation confirmation,
@@ -112,7 +127,11 @@ public class VersionFileController : ControllerBase
         cts.CancelAfter(TimeSpan.FromMinutes(2));
         try
         {
-            string result = await _api.PostAsync(Api.Services.ConfirmBuildUpload, confirmation, cts.Token)
+            string result = await _api.PostAsync(
+                    Api.Services.ConfirmBuildUpload,
+                    confirmation,
+                    cts.Token,
+                    Request.Headers.Authorization.ToString())
                 .ConfigureAwait(true);
             return Ok(result);
         }
@@ -120,5 +139,36 @@ public class VersionFileController : ControllerBase
         {
             return StatusCode(408, "The request timed out.");
         }
+    }
+
+    [HttpGet("DownloadFileRaw")]
+    public async Task<IActionResult> DownloadFileRawAsync(string fileGuid, CancellationToken cancellationToken = default)
+    {
+        if (!Guid.TryParse(fileGuid, out _))
+            return BadRequest();
+
+        using HttpResponseMessage upstream = await _api.GetResponseAsync(
+            Api.Services.DownloadFileRaw,
+            new { FileGuid = fileGuid },
+            Request.Headers["Range"].ToString(),
+            cancellationToken,
+            Request.Headers.Authorization.ToString()).ConfigureAwait(false);
+
+        if (!upstream.IsSuccessStatusCode)
+            return StatusCode((int)upstream.StatusCode);
+
+        Response.StatusCode = (int)upstream.StatusCode;
+        Response.ContentType = upstream.Content.Headers.ContentType?.ToString() ?? "application/octet-stream";
+        if (upstream.Content.Headers.ContentLength is long contentLength)
+            Response.ContentLength = contentLength;
+        if (upstream.Content.Headers.ContentRange is not null)
+            Response.Headers["Content-Range"] = upstream.Content.Headers.ContentRange.ToString();
+        if (upstream.Content.Headers.ContentDisposition is not null)
+            Response.Headers["Content-Disposition"] = upstream.Content.Headers.ContentDisposition.ToString();
+        if (upstream.Headers.TryGetValues("Accept-Ranges", out IEnumerable<string>? ranges))
+            Response.Headers["Accept-Ranges"] = string.Join(",", ranges);
+
+        await upstream.Content.CopyToAsync(Response.Body, cancellationToken).ConfigureAwait(false);
+        return new EmptyResult();
     }
 }

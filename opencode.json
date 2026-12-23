@@ -1,0 +1,98 @@
+{
+  "$schema": "https://opencode.ai/config.json",
+  "username": "rodrigo",
+  "logLevel": "INFO",
+  "share": "manual",
+
+  "references": {
+    "agents": {
+      "path": ".opencode/agents",
+      "description": "Project-specific agents for ROH-ReignOfHumanae"
+    },
+    "docs": {
+      "path": "./README.md",
+      "description": "Project overview and architecture documentation"
+    },
+    "agents-md": {
+      "path": "./AGENTS.md",
+      "description": "Agent guidelines and conventions for ROH-ReignOfHumanae"
+    }
+  },
+
+  "agent": {
+    "explore": {
+      "mode": "subagent",
+      "model": "anthropic/claude-sonnet-4-6",
+      "description": "Explores codebase structure and finds files by pattern",
+      "permission": {
+        "edit": "deny",
+        "bash": "ask"
+      }
+    },
+    "general": {
+      "mode": "primary",
+      "model": "anthropic/claude-sonnet-4-6",
+      "description": "General-purpose agent for the ROH-ReignOfHumanae project",
+      "permission": {
+        "edit": "allow",
+        "bash": "allow"
+      }
+    },
+    "build": {
+      "mode": "subagent",
+      "model": "anthropic/claude-sonnet-4-6",
+      "description": "Builds and tests the ROH-ReignOfHumanae solution",
+      "permission": {
+        "edit": "deny",
+        "bash": "allow"
+      }
+    }
+  },
+
+  "skills": {
+    "paths": [".opencode/skills", "./src/Common/ROH.Contracts"],
+    "urls": []
+  },
+
+  "plugin": [
+    "./src/Common/ROH.Contracts/bin/Release/net100/ROH.Contracts.dll",
+    "./src/Common/ROH.Utils/bin/Release/netstandard2.1/ROH.Utils.dll"
+  ],
+
+  "permission": {
+    "edit": "allow",
+    "bash": {
+      "git *": "allow",
+      "dotnet *": "allow",
+      "*": "ask"
+    },
+    "external_directory": {
+      "~/Documentos/repos/**": "allow",
+      "*": "deny"
+    }
+  },
+
+  "mcp": {
+    "playwright": {
+      "type": "local",
+      "command": ["npx", "-y", "@playwright/mcp"],
+      "enabled": true,
+      "environment": {}
+    }
+  },
+
+  "experimental": {
+    "primary_tools": ["edit", "read", "grep"],
+    "mcp_timeout": 30000
+  },
+
+  "tool_output": {
+    "max_lines": 200,
+    "max_bytes": 8192
+  },
+
+  "compaction": {
+    "auto": true,
+    "tail_turns": 15
+  }
+}

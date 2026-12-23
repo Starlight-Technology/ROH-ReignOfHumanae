@@ -15,6 +15,11 @@ using ROH.Utils.ApiConfiguration;
 using static ROH.Utils.ApiConfiguration.ApiConfigReader;
 
 const int DEFAULT_NEARBY_RANGE = 100;
+int nearbyUpdateIntervalMs = int.TryParse(
+    Environment.GetEnvironmentVariable("ROH_NEARBY_UPDATE_INTERVAL_MS"),
+    out int configuredIntervalMs)
+    ? Math.Clamp(configuredIntervalMs, 50, 1_000)
+    : 100;
 
 Console.WriteLine("Initialized GetNearbyPlayers worker.");
 
@@ -68,7 +73,7 @@ while (!cts.Token.IsCancellationRequested)
     try
     {
         PlayersConnected connectedPlayers =
-            await playerSocketGrpc.GetConnectedPlayersAsync(new Default());
+            await playerSocketGrpc.GetConnectedPlayersAsync(new Default(), cancellationToken: cts.Token);
 
         IEnumerable<Task> tasks = connectedPlayers.PlayersId
             .Select(
@@ -80,9 +85,10 @@ while (!cts.Token.IsCancellationRequested)
                         {
                             PlayerId = player.Id,
                             Radius = Math.Max(player.NearbyRadius, DEFAULT_NEARBY_RANGE)
-                        });
+                        },
+                        cancellationToken: cts.Token);
 
-                    await playerSocketGrpc.SendNearbyPlayersAsync(nearbyPlayers);
+                    await playerSocketGrpc.SendNearbyPlayersAsync(nearbyPlayers, cancellationToken: cts.Token);
                 });
 
         await Task.WhenAll(tasks);
@@ -94,5 +100,5 @@ while (!cts.Token.IsCancellationRequested)
         await Task.Delay(10000);
     }
 
-    await Task.Delay(50);
+    await Task.Delay(nearbyUpdateIntervalMs, cts.Token);
 }

@@ -1,4 +1,4 @@
-﻿<Project Sdk="Microsoft.NET.Sdk.Web">
+<Project Sdk="Microsoft.NET.Sdk.Web">
 
   <PropertyGroup>
     <TargetFramework>net10.0</TargetFramework>
@@ -21,9 +21,9 @@
       <PrivateAssets>all</PrivateAssets>
       <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
     </PackageReference>
-    <PackageReference Include="MessagePack" Version="3.1.7" />
-    <PackageReference Include="MessagePack.Annotations" Version="3.1.7" />
-    <PackageReference Include="MessagePackAnalyzer" Version="3.1.7">
+    <PackageReference Include="MessagePack" Version="3.1.12" />
+    <PackageReference Include="MessagePack.Annotations" Version="3.1.12" />
+    <PackageReference Include="MessagePackAnalyzer" Version="3.1.12">
       <PrivateAssets>all</PrivateAssets>
       <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
     </PackageReference>

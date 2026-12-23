@@ -20,5 +20,7 @@ message BooleanResponse{
 
 service GameVersionService {
     rpc GetCurrentVersion (Empty) returns (DefaultResponse);
+    rpc GetVersionByGuid (Guid) returns (DefaultResponse);
+    rpc GetReleasedVersions (Empty) returns (DefaultResponse);
     rpc VerifyIfVersionExist (Guid) returns (BooleanResponse);
 }

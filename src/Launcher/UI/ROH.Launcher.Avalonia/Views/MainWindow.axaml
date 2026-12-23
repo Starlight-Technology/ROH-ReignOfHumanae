@@ -1,0 +1,130 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="using:ROH.Launcher.Avalonia.ViewModels"
+        xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+        xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+        mc:Ignorable="d" d:DesignWidth="800" d:DesignHeight="450"
+        x:Class="ROH.Launcher.Avalonia.Views.MainWindow"
+        x:DataType="vm:MainViewModel"
+        Icon="/Assets/avalonia-logo.ico"
+        Title="Reign Of Humanae Launcher"
+        Width="1040"
+        Height="760"
+        MinWidth="720"
+        MinHeight="560">
+
+    <Grid Background="{DynamicResource PageBackgroundBrush}" RowDefinitions="Auto,Auto,Auto,*,Auto" RowSpacing="18">
+        <Grid ColumnDefinitions="*,Auto" Margin="4,2,4,0">
+            <StackPanel Spacing="7">
+                <TextBlock Classes="eyebrow" Text="REIGN OF HUMANAE / LAUNCHER" />
+                <TextBlock FontSize="30" FontWeight="Bold" Text="Prepare-se para retornar." />
+                <TextBlock Classes="muted" FontSize="14" Text="{Binding StatusMessage}" />
+            </StackPanel>
+            <Button Classes="primary" Grid.Column="1" Command="{Binding LaunchGameCommand}" Content="Jogar agora" IsEnabled="{Binding IsReadyToPlay}" Padding="26,13" VerticalAlignment="Center" />
+        </Grid>
+
+        <Border Grid.Row="1" Classes="panel" Padding="20,16">
+            <Grid RowDefinitions="Auto,Auto,Auto" RowSpacing="11">
+                <Grid ColumnDefinitions="*,Auto">
+                    <StackPanel Orientation="Horizontal" Spacing="10">
+                        <TextBlock FontWeight="SemiBold" Text="Atualizacao" />
+                        <TextBlock Classes="muted" Text="{Binding CurrentFileName}" TextTrimming="CharacterEllipsis" />
+                    </StackPanel>
+                    <TextBlock Classes="muted" Grid.Column="1" Text="{Binding CompletedFiles}" />
+                </Grid>
+                <ProgressBar Grid.Row="1" Maximum="100" Value="{Binding UpdateProgress}" />
+                <Grid Grid.Row="2" ColumnDefinitions="*,Auto">
+                    <TextBlock Classes="muted" Text="Arquivos sincronizados" />
+                    <TextBlock Classes="muted" Grid.Column="1" Text="{Binding TotalFiles}" />
+                </Grid>
+            </Grid>
+        </Border>
+
+        <Grid Grid.Row="2" ColumnDefinitions="*,*,*" ColumnSpacing="12">
+            <Border Classes="metric" Padding="16,13">
+                <StackPanel Spacing="5">
+                    <TextBlock Classes="muted" FontSize="11" Text="VERSAO INSTALADA" />
+                    <TextBlock FontSize="19" FontWeight="SemiBold" Text="{Binding InstalledVersion}" />
+                </StackPanel>
+            </Border>
+            <Border Classes="metric" Grid.Column="1" Padding="16,13">
+                <StackPanel Spacing="5">
+                    <TextBlock Classes="muted" FontSize="11" Text="VERSAO ONLINE" />
+                    <TextBlock FontSize="19" FontWeight="SemiBold" Text="{Binding LatestVersion}" />
+                </StackPanel>
+            </Border>
+            <Border Classes="metric" Grid.Column="2" Padding="16,13">
+                <StackPanel Spacing="5">
+                    <TextBlock Classes="muted" FontSize="11" Text="CONTA" />
+                    <TextBlock FontSize="16" FontWeight="SemiBold" Text="{Binding AccountStatus}" TextWrapping="Wrap" />
+                </StackPanel>
+            </Border>
+        </Grid>
+
+        <ScrollViewer Grid.Row="3">
+            <Grid ColumnDefinitions="*,*" ColumnSpacing="18">
+                <Border Classes="panel" Padding="22">
+                    <StackPanel Spacing="14">
+                        <StackPanel Spacing="4">
+                            <TextBlock Classes="section-title" Text="Sua conta" />
+                            <TextBlock Classes="muted" Text="Entre para buscar e instalar atualizacoes." TextWrapping="Wrap" />
+                        </StackPanel>
+                        <TextBox PlaceholderText="Usuario ou e-mail" Text="{Binding Login}" IsEnabled="{Binding !IsBusy}" />
+                        <TextBox PlaceholderText="Senha" PasswordChar="*" Text="{Binding Password}" IsEnabled="{Binding !IsBusy}" />
+                        <StackPanel Orientation="Horizontal" Spacing="10">
+                            <Button Classes="primary" Content="Entrar" Command="{Binding LoginCommand}" IsVisible="{Binding !IsLoggedIn}" />
+                            <Button Content="Encerrar sessao" Command="{Binding LogoutCommand}" IsVisible="{Binding IsLoggedIn}" />
+                        </StackPanel>
+                    </StackPanel>
+                </Border>
+
+                <Border Classes="panel" Grid.Column="1" Padding="22">
+                    <StackPanel Spacing="14">
+                        <StackPanel Spacing="4">
+                            <TextBlock Classes="section-title" Text="Instalacao" />
+                            <TextBlock Classes="muted" Text="{Binding InstallStatus}" />
+                        </StackPanel>
+                        <TextBox PlaceholderText="Pasta de instalacao" Text="{Binding InstallDirectory}" />
+                        <Button Content="Escolher pasta" Command="{Binding BrowseFolderCommand}" HorizontalAlignment="Left" />
+                        <TextBox PlaceholderText="Executavel do jogo" Text="{Binding GameExecutableName}" />
+                        <StackPanel Orientation="Horizontal" Spacing="10">
+                            <Button Classes="primary" Content="Salvar configuracao" Command="{Binding SaveSettingsCommand}" />
+                            <Button Content="Abrir pasta" Command="{Binding OpenFolderCommand}" />
+                        </StackPanel>
+                    </StackPanel>
+                </Border>
+            </Grid>
+        </ScrollViewer>
+
+        <Grid Grid.Row="4" RowDefinitions="Auto,Auto" RowSpacing="8">
+            <StackPanel Orientation="Horizontal" Spacing="10">
+                <Button Content="Verificar versao" Command="{Binding CheckForUpdatesCommand}" IsEnabled="{Binding !IsBusy}" />
+                <Button Classes="primary" Content="Instalar / atualizar" Command="{Binding StartUpdateCommand}" IsEnabled="{Binding !IsUpdating}" />
+                <Button Content="Reparar arquivos" Command="{Binding RepairCommand}" IsEnabled="{Binding !IsUpdating}" />
+                <Button Classes="danger" Content="Parar atualizacao" Command="{Binding StopUpdateCommand}" IsVisible="{Binding IsUpdating}" />
+            </StackPanel>
+
+            <Border Grid.Row="1" Padding="14" Background="{DynamicResource DangerSurfaceBrush}" BorderBrush="{DynamicResource DangerBrush}" BorderThickness="1" CornerRadius="6" IsVisible="{Binding IsAlertVisible}">
+                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="14">
+                    <StackPanel Spacing="3">
+                        <TextBlock FontWeight="Bold" Text="{Binding AlertTitle}" />
+                        <TextBlock Classes="muted" Text="{Binding AlertMessage}" TextWrapping="Wrap" />
+                    </StackPanel>
+                    <Button Grid.Column="1" Content="Fechar" Command="{Binding DismissAlertCommand}" VerticalAlignment="Center" />
+                </Grid>
+            </Border>
+
+            <Border Grid.Row="1" Padding="14" Background="{DynamicResource GoldSoftBrush}" BorderBrush="{DynamicResource GoldBrush}" BorderThickness="1" CornerRadius="6" IsVisible="{Binding IsConfirmVisible}">
+                <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="10">
+                    <StackPanel Spacing="3">
+                        <TextBlock FontWeight="Bold" Text="{Binding ConfirmTitle}" />
+                        <TextBlock Classes="muted" Text="{Binding ConfirmMessage}" TextWrapping="Wrap" />
+                    </StackPanel>
+                    <Button Grid.Column="1" Content="Nao" Command="{Binding RejectCommand}" VerticalAlignment="Center" />
+                    <Button Classes="primary" Grid.Column="2" Content="Sim" Command="{Binding ConfirmCommand}" VerticalAlignment="Center" />
+                </Grid>
+            </Border>
+        </Grid>
+    </Grid>
+
+</Window>
