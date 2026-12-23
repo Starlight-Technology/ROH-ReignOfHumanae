@@ -63,6 +63,20 @@ builder.Services
     .Bind(builder.Configuration.GetSection("Realtime"))
     .PostConfigure(options => options.ApplySafeDefaults());
 
+// The chunk sandbox is opt-in and only registered in Development. Production ignores it.
+ChunkSandboxOptions chunkSandboxOptions = builder.Configuration
+    .GetSection("ChunkSandbox")
+    .Get<ChunkSandboxOptions>() ?? new();
+if (chunkSandboxOptions.ShouldEnable(builder.Environment.IsDevelopment()))
+{
+    chunkSandboxOptions.Validate();
+    builder.Services.AddSingleton(chunkSandboxOptions);
+    builder.Services.AddSingleton(serviceProvider => chunkSandboxOptions.CreateSandbox(
+        serviceProvider.GetRequiredService<IPlayerMongoContext>().Database));
+    builder.Services.AddSingleton<RealtimeChunkSandbox>();
+    builder.Services.AddSingleton<IRealtimeSandboxHandler, ChunkSandboxHandler>();
+}
+
 // Learn more about configuring Swagger/OpenAPI at https://aka.ms/aspnetcore/swashbuckle
 builder.Services.AddEndpointsApiExplorer();
 builder.Services

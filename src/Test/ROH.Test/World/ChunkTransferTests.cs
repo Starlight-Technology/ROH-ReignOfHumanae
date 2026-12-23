@@ -1,6 +1,7 @@
 using MessagePack;
 
 using ROH.Contracts.WebSocket;
+using ROH.Gateway.Realtime;
 using ROH.Service.World.State;
 using ROH.StandardModels.World;
 using ROH.Test.Realtime;
@@ -23,12 +24,12 @@ public class ChunkTransferTests
     {
         var objects = Enumerable.Range(0, WorldManifest.MaxChunkObjects).Select(Piece).ToArray();
         ChunkUpdate update = new(ChunkStatus.Snapshot, 1, objects);
-        var pages = ChunkSmokeTransport.Pages(_id, update).ToArray();
+        var pages = ChunkSandboxHandler.Pages(_id, update).ToArray();
         Assert.Equal(4, pages.Length);
         ChunkTransfer transfer = new(_id, _view, World, -1, 0);
         foreach (var page in pages)
         {
-            RealtimeEnvelope envelope = new() { Type = ChunkSmokeTransport.Page, Payload = MessagePackSerializer.Serialize(page) };
+            RealtimeEnvelope envelope = new() { Type = ChunkSandboxHandler.Page, Payload = MessagePackSerializer.Serialize(page) };
             Assert.InRange(MessagePackSerializer.Serialize(envelope).Length, 1, 64 * 1024);
             Assert.Empty(_view.Objects);
             var result = transfer.Accept(page.RequestId, page.FromRevision, page.Revision, page.Offset, page.Total, page.Objects);

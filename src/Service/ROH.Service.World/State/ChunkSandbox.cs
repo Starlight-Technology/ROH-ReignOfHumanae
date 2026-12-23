@@ -9,12 +9,6 @@ public sealed record ChunkAddress(WorldManifest World, int X, int Z);
 
 public sealed record PlaceObject(Guid MutationId, long ExpectedRevision, string PrefabId, double LocalX, double LocalZ);
 
-public enum ChunkStatus
-{
-    Denied, Invalid, Throttled, Incompatible, Conflict, MutationIdReused, Occupied, Full,
-    Applied, Replayed, Snapshot, Delta, Unchanged
-}
-
 public sealed record PlacementResult(ChunkStatus Status, long? Revision = null, string? ObjectId = null);
 
 public sealed record ChunkUpdate(ChunkStatus Status, long Revision, IReadOnlyList<ChunkObject> Objects,

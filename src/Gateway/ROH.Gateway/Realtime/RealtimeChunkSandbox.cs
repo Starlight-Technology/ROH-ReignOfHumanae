@@ -1,4 +1,5 @@
 using ROH.Service.World.State;
+using ROH.StandardModels.World;
 
 using System.Net.WebSockets;
 

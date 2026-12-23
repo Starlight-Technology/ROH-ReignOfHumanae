@@ -292,3 +292,38 @@ Continuam pendentes o catálogo artístico aprovado, a ligação ao ciclo de red
 cena `MainWorld`, a habilitação das mensagens no Gateway de desenvolvimento e a
 execução de dois clientes Unity simultâneos. A cena principal é ignorada pelo
 Git e não foi editada.
+
+### Transporte no Gateway de desenvolvimento em 23/12/2026
+
+O bloco `ChunkSandbox` só é lido e registrado quando o ambiente é `Development` e
+`Enabled` é verdadeiro. Fora disso o Gateway ignora a seção e mantém o caminho
+padrão sem `IRealtimeSandboxHandler`. O `appsettings.Development.json` traz a seção
+desabilitada, sem dono configurado e com um prefab apenas para o lote de teste.
+O `ChunkSandboxHandler` reutiliza os controles de sessão, autorização, idempotência,
+revisão e paginação já validados; eventos `Smoke.Sync`, `Smoke.Place`, `Smoke.Page`
+e `Smoke.Receipt` permanecem experimentais e fora do catálogo público de eventos.
+Cada resposta é verificada contra o teto de 64 KiB e lotes malformados viram
+`ChunkStatus.Invalid`.
+
+Os DTOs de transporte saíram do projeto de testes para
+`ROH.StandardModels/World/ChunkMessages.cs`, mantendo as chaves MessagePack fixas.
+O teste de integração com dois WebSockets autenticados agora usa o handler do
+Gateway, incluindo snapshot paginado, delta, repetição após reconexão e reinício,
+rejeição de permissão, chunk incompatível, payload inválido e conflito de revisão.
+Os testes de opções e de resolução do `RealtimeConnectionManager` sem o handler
+cobrem o caminho padrão.
+
+```bash
+export PATH="$HOME/.dotnet:$PATH"
+bash scripts/roh-realtime-smoke.sh --restart --no-restore -c Debug
+bash scripts/roh-realtime-smoke.sh --restart --no-restore -c Release
+dotnet test src/Launcher/Application.Tests --no-restore -c Release
+bash scripts/roh-unity-chunks.sh
+```
+
+Em 23/12/2026 passaram 156/156 testes do backend em Debug e 156/156 em Release,
+antes e depois de reiniciar MongoDB e PostgreSQL. O launcher Release passou 2/2 e
+o PlayMode isolado passou 3/3. Nenhum teste foi ignorado. Continuam pendentes o
+catálogo artístico aprovado, a ligação do cliente Unity à cena/rede e a execução
+de dois clientes Unity simultâneos; a cena `MainWorld` é ignorada pelo Git e não
+foi editada.

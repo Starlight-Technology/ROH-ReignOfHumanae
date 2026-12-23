@@ -167,7 +167,7 @@ public class RealtimeSmokeTests
         var chunkAddress = sandbox.Address;
         RealtimeConnectionManager manager = new(Mock.Of<IExceptionHandler>(), movement,
             identities, sessions, positions, chat, options, NullLogger<RealtimeConnectionManager>.Instance,
-            new ChunkSmokeTransport(chunks, sessions));
+            new ChunkSandboxHandler(chunks, sessions));
 
         app.Urls.Add("http://127.0.0.1:0");
         app.UseWebSockets();
@@ -203,24 +203,24 @@ public class RealtimeSmokeTests
         ChunkReplica readerView = new(world, catalog, 0, 0);
         var ownerLoader = new SmokeChunkLoader(world, catalog);
         var readerLoader = new SmokeChunkLoader(world, catalog);
-        SmokePlace command = new(new("626db51d-a977-4f63-8254-a546d4b06c00"), world, 0, 0, 1, "piece", 2, 3);
-        async Task<SmokeReceipt> Place(WebSocket socket, SmokePlace request)
+        ChunkPlaceRequest command = new(new("626db51d-a977-4f63-8254-a546d4b06c00"), world, 0, 0, 1, "piece", 2, 3);
+        async Task<ChunkPlacementReceipt> Place(WebSocket socket, ChunkPlaceRequest request)
         {
-            await Send(socket, ChunkSmokeTransport.Place, request, token);
-            var response = await Receive<SmokeReceipt>(socket, ChunkSmokeTransport.Receipt, token);
+            await Send(socket, ChunkSandboxHandler.Place, request, token);
+            var response = await Receive<ChunkPlacementReceipt>(socket, ChunkSandboxHandler.Receipt, token);
             Assert.Equal(request.MutationId, response.MutationId);
             return response;
         }
 
         async Task Sync(WebSocket socket, ChunkReplica view, ChunkStatus expected)
         {
-            SmokeSync request = new(Guid.NewGuid(), world, 0, 0, view.Revision);
-            await Send(socket, ChunkSmokeTransport.Sync, request, token);
+            ChunkSyncRequest request = new(Guid.NewGuid(), world, 0, 0, view.Revision);
+            await Send(socket, ChunkSandboxHandler.Sync, request, token);
             ChunkTransfer transfer = new(request.RequestId, view, world, 0, 0);
             long? previous = view.Revision;
             for (int i = 0; i < 4; i++)
             {
-                var page = await Receive<SmokePage>(socket, ChunkSmokeTransport.Page, token);
+                var page = await Receive<ChunkPage>(socket, ChunkSandboxHandler.Page, token);
                 Assert.Equal(request.RequestId, page.RequestId);
                 Assert.Equal(expected, page.Status);
                 Assert.Equal(previous, view.Revision);
@@ -239,13 +239,19 @@ public class RealtimeSmokeTests
         Assert.Equal(restart ? 2 : 1, readerView.Revision);
         readerLoader.Load(readerView);
         Assert.Equal(ChunkStatus.Denied, (await Place(second, command)).Status);
-        Assert.Equal(ChunkStatus.Incompatible, (await Place(first, command with { X = -1 })).Status);
-        await Send(first, ChunkSmokeTransport.Place, new string('a', 1025), token);
-        Assert.Equal(ChunkStatus.Invalid, (await Receive<SmokeReceipt>(first, ChunkSmokeTransport.Receipt, token)).Status);
+        Assert.Equal(ChunkStatus.Incompatible, (await Place(first, new ChunkPlaceRequest(
+            command.MutationId, world, -1, 0, command.ExpectedRevision, command.PrefabId,
+            command.LocalX, command.LocalZ))).Status);
+        await Send(first, ChunkSandboxHandler.Place, new string('a', 1025), token);
+        Assert.Equal(ChunkStatus.Invalid, (await Receive<ChunkPlacementReceipt>(first, ChunkSandboxHandler.Receipt, token)).Status);
         var placement = await Place(first, command);
         Assert.Equal(restart ? ChunkStatus.Replayed : ChunkStatus.Applied, placement.Status);
-        Assert.Equal(ChunkStatus.MutationIdReused, (await Place(first, command with { LocalZ = 5 })).Status);
-        Assert.Equal(ChunkStatus.Conflict, (await Place(first, command with { MutationId = Guid.NewGuid() })).Status);
+        Assert.Equal(ChunkStatus.MutationIdReused, (await Place(first, new ChunkPlaceRequest(
+            command.MutationId, world, 0, 0, command.ExpectedRevision, command.PrefabId,
+            command.LocalX, 5))).Status);
+        Assert.Equal(ChunkStatus.Conflict, (await Place(first, new ChunkPlaceRequest(
+            Guid.NewGuid(), world, 0, 0, command.ExpectedRevision, command.PrefabId,
+            command.LocalX, command.LocalZ))).Status);
         await Sync(second, readerView, restart ? ChunkStatus.Unchanged : ChunkStatus.Delta);
         Assert.Equal(placement.Revision, readerView.Revision);
         Assert.True(readerView.Objects.ContainsKey(Guid.Parse(placement.ObjectId!)));

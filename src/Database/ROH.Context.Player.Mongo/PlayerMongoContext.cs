@@ -31,4 +31,6 @@ public class PlayerMongoContext : IPlayerMongoContext
 
     public IMongoCollection<PlayerPositionGeo> PlayerPositionGeoCollection => _database.GetCollection<PlayerPositionGeo>(
         "player_positions");
+
+    public IMongoDatabase Database => _database;
 }

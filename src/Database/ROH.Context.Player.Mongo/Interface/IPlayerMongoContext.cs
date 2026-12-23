@@ -17,4 +17,6 @@ public interface IPlayerMongoContext
     IMongoCollection<PlayerPosition> PlayerPositionCollection { get; }
 
     IMongoCollection<PlayerPositionGeo> PlayerPositionGeoCollection { get; }
+
+    IMongoDatabase Database { get; }
 }
