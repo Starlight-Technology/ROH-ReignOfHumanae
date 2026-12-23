@@ -146,53 +146,72 @@ public class GameFileService(IGameFileRepository gameFileRepository, IExceptionH
 
     public async Task SaveFileAsync(GameFile file, byte[] content, CancellationToken cancellationToken = default)
     {
-        try
-        {
-            string filePath = GetSafeFilePath(file);
-            string? targetDirectory = Path.GetDirectoryName(filePath);
-
-            if (!string.IsNullOrWhiteSpace(targetDirectory) && !Directory.Exists(targetDirectory))
-                _ = Directory.CreateDirectory(targetDirectory);
-
-            if (System.IO.File.Exists(filePath))
-                System.IO.File.Delete(filePath);
-
-            using (FileStream fs = System.IO.File.Create(filePath))
-            {
-                await fs.WriteAsync(content.AsMemory(), CancellationToken.None).ConfigureAwait(true);
-            }
-
-            await gameFileRepository.SaveFileAsync(file, cancellationToken).ConfigureAwait(true);
-        }
-        catch (System.Exception ex)
-        {
-            _ = exceptionHandler.HandleException(ex);
-        }
+        await WriteFileAndPersistAsync(file, content, updateRecord: false, cancellationToken).ConfigureAwait(false);
     }
 
     public async Task UpdateFileContentAsync(GameFile file, byte[] content, CancellationToken cancellationToken = default)
     {
+        await WriteFileAndPersistAsync(file, content, updateRecord: true, cancellationToken).ConfigureAwait(false);
+    }
+
+    private async Task WriteFileAndPersistAsync(
+        GameFile file,
+        byte[] content,
+        bool updateRecord,
+        CancellationToken cancellationToken)
+    {
+        string filePath = GetSafeFilePath(file);
+        string? targetDirectory = Path.GetDirectoryName(filePath);
+        if (string.IsNullOrWhiteSpace(targetDirectory))
+            throw new InvalidOperationException("Could not determine the destination directory.");
+
+        Directory.CreateDirectory(targetDirectory);
+        string tempPath = Path.Combine(targetDirectory, $".{Path.GetFileName(filePath)}.{Guid.NewGuid():N}.tmp");
+        string backupPath = Path.Combine(targetDirectory, $".{Path.GetFileName(filePath)}.{Guid.NewGuid():N}.bak");
+        bool hadOriginal = System.IO.File.Exists(filePath);
+        bool destinationSwapped = false;
+
         try
         {
-            string filePath = GetSafeFilePath(file);
-            string? targetDirectory = Path.GetDirectoryName(filePath);
-
-            if (!string.IsNullOrWhiteSpace(targetDirectory) && !Directory.Exists(targetDirectory))
-                _ = Directory.CreateDirectory(targetDirectory);
-
-            if (System.IO.File.Exists(filePath))
-                System.IO.File.Delete(filePath);
-
-            using (FileStream fs = System.IO.File.Create(filePath))
+            await using (FileStream stream = new(
+                tempPath,
+                FileMode.CreateNew,
+                FileAccess.Write,
+                FileShare.None,
+                bufferSize: 81920,
+                FileOptions.Asynchronous | FileOptions.WriteThrough))
             {
-                await fs.WriteAsync(content.AsMemory(), CancellationToken.None).ConfigureAwait(true);
+                await stream.WriteAsync(content, cancellationToken).ConfigureAwait(false);
+                await stream.FlushAsync(cancellationToken).ConfigureAwait(false);
             }
 
-            await gameFileRepository.UpdateFileAsync(file, cancellationToken).ConfigureAwait(true);
+            if (hadOriginal)
+                System.IO.File.Move(filePath, backupPath);
+            System.IO.File.Move(tempPath, filePath);
+            destinationSwapped = true;
+
+            if (updateRecord)
+                await gameFileRepository.UpdateFileAsync(file, cancellationToken).ConfigureAwait(false);
+            else
+                await gameFileRepository.SaveFileAsync(file, cancellationToken).ConfigureAwait(false);
+
+            if (hadOriginal && System.IO.File.Exists(backupPath))
+                System.IO.File.Delete(backupPath);
         }
-        catch (System.Exception ex)
+        catch
         {
-            _ = exceptionHandler.HandleException(ex);
+            if (destinationSwapped && System.IO.File.Exists(filePath))
+                System.IO.File.Delete(filePath);
+            if (hadOriginal && System.IO.File.Exists(backupPath))
+                System.IO.File.Move(backupPath, filePath, overwrite: true);
+            throw;
+        }
+        finally
+        {
+            if (System.IO.File.Exists(tempPath))
+                System.IO.File.Delete(tempPath);
+            if (System.IO.File.Exists(backupPath))
+                System.IO.File.Delete(backupPath);
         }
     }
 }

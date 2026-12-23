@@ -119,8 +119,7 @@ app.MapPost(
         model)
         .ConfigureAwait(false)
 )
-    .WithName("CreateNewVersion")
-    .WithOpenApi();
+    .WithName("CreateNewVersion");
 
 app.MapPut(
     "ReleaseVersion",
@@ -128,16 +127,15 @@ app.MapPut(
         gameVersion.Guid.ToString())
         .ConfigureAwait(false)
 )
-    .WithName("ReleaseVersion")
-    .WithOpenApi();
+    .WithName("ReleaseVersion");
 
 app.MapGet(
     "GetCurrentVersion",
-    (IGameVersionService gameVersionService) => gameVersionService.GetCurrentVersionAsync().Result
+    async (IGameVersionService gameVersionService, CancellationToken cancellationToken) =>
+        (await gameVersionService.GetCurrentVersionAsync(cancellationToken).ConfigureAwait(false))
         .MapObjectResponse<GameVersionModel>()
 )
-    .WithName("GetCurrentVersion")
-    .WithOpenApi();
+    .WithName("GetCurrentVersion");
 
 app.MapGet(
     "GetAllVersionsPaginated",
@@ -146,8 +144,7 @@ app.MapGet(
         take: take)
         .ConfigureAwait(false)
 )
-    .WithName("GetAllVersionsPaginated")
-    .WithOpenApi();
+    .WithName("GetAllVersionsPaginated");
 
 app.MapGet(
     "GetAllReleasedVersionsPaginated",
@@ -156,15 +153,13 @@ app.MapGet(
         take: take)
         .ConfigureAwait(false)
 )
-    .WithName("GetAllReleasedVersionsPaginated")
-    .WithOpenApi();
+    .WithName("GetAllReleasedVersionsPaginated");
 
 app.MapGet(
     "GetVersionDetails",
     async (IGameVersionService gameVersionService, string guid) => await gameVersionService.GetVersionByGuidAsync(guid)
         .ConfigureAwait(false)
 )
-    .WithName("GetVersionDetails")
-    .WithOpenApi();
+    .WithName("GetVersionDetails");
 
 await app.RunAsync().ConfigureAwait(false);

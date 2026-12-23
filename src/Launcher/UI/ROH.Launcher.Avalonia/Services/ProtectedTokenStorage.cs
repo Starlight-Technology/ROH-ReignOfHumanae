@@ -5,6 +5,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using System.Security.Cryptography;
 using System.Text;
+
 using ROH.Launcher.Services;
 
 namespace ROH.Launcher.Avalonia.Services;

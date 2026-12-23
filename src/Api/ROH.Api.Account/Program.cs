@@ -94,46 +94,40 @@ app.MapPost(
     "CreateNewUser",
     async (IUserService userService, UserModel model) => await userService.NewUserAsync(model).ConfigureAwait(false)
 )
-    .WithName("CreateNewUser")
-    .WithOpenApi();
+    .WithName("CreateNewUser");
 
 app.MapGet(
     "FindUserByEmail",
     async (IUserService userService, string email) => await userService.FindUserByEmailAsync(email)
         .ConfigureAwait(false)
 )
-    .WithName("FindUserByEmail")
-    .WithOpenApi();
+    .WithName("FindUserByEmail");
 
 app.MapGet(
     "FindUserByUserName",
     async (IUserService userService, string userName) => await userService.FindUserByUserNameAsync(userName)
         .ConfigureAwait(false)
 )
-    .WithName("FindUserByUserName")
-    .WithOpenApi();
+    .WithName("FindUserByUserName");
 
 app.MapGet(
     "GetUserByGuid",
     async (IUserService userService, Guid guid) => await userService.GetUserByGuidAsync(guid).ConfigureAwait(false)
 )
-    .WithName("GetUserByGuid")
-    .WithOpenApi();
+    .WithName("GetUserByGuid");
 
 app.MapGet(
     "GetAccountByUserGuid",
     async (IAccountService accountService, Guid guid) => await accountService.GetAccountByUserGuidAsync(guid)
         .ConfigureAwait(false)
 )
-    .WithName("GetAccountByUserGuid")
-    .WithOpenApi();
+    .WithName("GetAccountByUserGuid");
 
 app.MapPut(
     "UpdateAccount",
     async (IAccountService accountService, AccountModel model) => await accountService.UpdateAccountAsync(model)
         .ConfigureAwait(false)
 )
-    .WithName("UpdateAccount")
-    .WithOpenApi();
+    .WithName("UpdateAccount");
 
 await app.RunAsync().ConfigureAwait(false);

@@ -311,7 +311,7 @@ public class GameVersionServiceTests
 
         // Assert
         Assert.Equal(HttpStatusCode.NotFound, result.HttpStatus);
-        Assert.Equal("The version has not found!", result.Message);
+        Assert.Equal("Game version not found.", result.Message);
     }
 
     [Fact]

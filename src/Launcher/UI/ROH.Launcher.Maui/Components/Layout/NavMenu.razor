@@ -6,12 +6,20 @@
     </div>
 </div>
 
-<CoronaNavMenu>
-    <CoronaNavMenuItems>
-        <CoronaNavMenuItemGroup Title="Principal">
-            <CoronaNavMenuItem Href="" Match="NavLinkMatch.All" Icon="🎮" Label="Jogar" />
-            <CoronaNavMenuItem Href="login" Icon="🔐" Label="Login" />
-            <CoronaNavMenuItem Href="settings" Icon="⚙️" Label="Configurações" />
-        </CoronaNavMenuItemGroup>
-    </CoronaNavMenuItems>
-</CoronaNavMenu>
+<CoronaNavMenu Items="@Items" />
+
+@code {
+    private static readonly IReadOnlyList<CoronaNavItem> Items =
+    [
+        new CoronaNavItem
+        {
+            Text = "Principal",
+            Children =
+            [
+                new CoronaNavItem { Text = "Jogar", Url = "", Icon = "🎮" },
+                new CoronaNavItem { Text = "Login", Url = "login", Icon = "🔐" },
+                new CoronaNavItem { Text = "Configurações", Url = "settings", Icon = "⚙️" }
+            ]
+        }
+    ];
+}

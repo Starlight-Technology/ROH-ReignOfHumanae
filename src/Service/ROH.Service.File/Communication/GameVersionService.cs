@@ -17,54 +17,50 @@ public class GameVersionService : IGameVersionService
 {
     private static readonly ApiConfigReader _apiConfig = new();
     private static readonly Dictionary<ApiUrl, Uri> _apiUrl = _apiConfig.GetApiUrl();
+    private static readonly Lazy<VersionServiceApi.GameVersionService.GameVersionServiceClient> _client = new(CreateClient);
 
     public async Task<VersionServiceApi.DefaultResponse> GetCurrentVersionAsync(
         CancellationToken cancellationToken = default)
     {
-#pragma warning disable S4830 // Server certificates should be verified during SSL/TLS connections
-        GrpcChannel channel = GrpcChannel.ForAddress(
-            _apiUrl.GetValueOrDefault(ApiUrl.VersionGrpc) ?? new Uri(string.Empty),
-            new GrpcChannelOptions
-            {
-                HttpHandler =
-                    new HttpClientHandler
-                    {
-                        ServerCertificateCustomValidationCallback =
-                                HttpClientHandler.DangerousAcceptAnyServerCertificateValidator
-                    }
-            });
-#pragma warning restore S4830 // Server certificates should be verified during SSL/TLS connections
-        VersionServiceApi.GameVersionService.GameVersionServiceClient client = new(
-            channel);
-
-        return await client.GetCurrentVersionAsync(new VersionServiceApi.Empty(), cancellationToken: cancellationToken)
+        return await _client.Value.GetCurrentVersionAsync(new VersionServiceApi.Empty(), cancellationToken: cancellationToken)
             .ConfigureAwait(true);
+    }
+
+    public async Task<VersionServiceApi.DefaultResponse> GetVersionByGuidAsync(
+        Guid versionGuid,
+        CancellationToken cancellationToken = default)
+    {
+        return await _client.Value.GetVersionByGuidAsync(
+                new VersionServiceApi.Guid { Guid_ = versionGuid.ToString() },
+                cancellationToken: cancellationToken)
+            .ConfigureAwait(false);
+    }
+
+    public async Task<VersionServiceApi.DefaultResponse> GetReleasedVersionsAsync(
+        CancellationToken cancellationToken = default)
+    {
+        return await _client.Value.GetReleasedVersionsAsync(
+                new VersionServiceApi.Empty(),
+                cancellationToken: cancellationToken)
+            .ConfigureAwait(false);
     }
 
     public async Task<bool> VerifyIfVersionExistAsync(Guid versionGuid, CancellationToken cancellationToken = default)
     {
-#pragma warning disable S4830 // Server certificates should be verified during SSL/TLS connections -- need to be fixed in production
-        GrpcChannel channel = GrpcChannel.ForAddress(
-            _apiUrl.GetValueOrDefault(ApiUrl.VersionGrpc) ?? new Uri(string.Empty),
-            new GrpcChannelOptions
-            {
-                HttpHandler =
-                    new HttpClientHandler
-                    {
-                        ServerCertificateCustomValidationCallback =
-                                HttpClientHandler.DangerousAcceptAnyServerCertificateValidator
-                    }
-            });
-
-#pragma warning restore S4830 // Server certificates should be verified during SSL/TLS connections
-        VersionServiceApi.GameVersionService.GameVersionServiceClient client = new(
-            channel);
-
-        VersionServiceApi.BooleanResponse response = await client.VerifyIfVersionExistAsync(
+        VersionServiceApi.BooleanResponse response = await _client.Value.VerifyIfVersionExistAsync(
             new VersionServiceApi.Guid { Guid_ = versionGuid.ToString() },
             cancellationToken: cancellationToken)
             .ConfigureAwait(true);
 
         return response.Result;
+    }
+
+    private static VersionServiceApi.GameVersionService.GameVersionServiceClient CreateClient()
+    {
+        GrpcChannel channel = GrpcChannel.ForAddress(
+            _apiUrl.GetValueOrDefault(ApiUrl.VersionGrpc) ?? new Uri(string.Empty),
+            new GrpcChannelOptions());
+
+        return new VersionServiceApi.GameVersionService.GameVersionServiceClient(channel);
     }
 }

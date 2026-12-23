@@ -4,7 +4,7 @@
 FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS base
 USER app
 WORKDIR /app
-EXPOSE 9001:9001
+EXPOSE 9001
 
 
 # This stage is used to build the service project

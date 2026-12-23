@@ -97,7 +97,6 @@ app.MapPost(
     "Login",
     async (ILoginService loginService, LoginModel model) => await loginService.LoginAsync(model).ConfigureAwait(false)
 )
-    .WithName("Login")
-    .WithOpenApi();
+    .WithName("Login");
 
 await app.RunAsync().ConfigureAwait(false);

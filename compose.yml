@@ -7,7 +7,7 @@ services:
   # ============================================================
 
   postgres:
-    image: postgres:17
+    image: postgres:16
     container_name: ROH.PostgreSQL
     restart: unless-stopped
 
@@ -20,7 +20,7 @@ services:
 
     volumes:
       - roh_postgres_data:/var/lib/postgresql/data
-      - ./docker/postgres/init:/docker-entrypoint-initdb.d:ro
+      - ./docker/postgres/init:/docker-entrypoint-initdb.d:ro,Z
 
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U postgres"]
@@ -38,7 +38,7 @@ services:
   # ============================================================
 
   mongodb:
-    image: mongo:8
+    image: mongo:7
     container_name: ROH.MongoDB
     restart: unless-stopped
 
@@ -98,7 +98,7 @@ services:
 
     build:
       context: .
-      dockerfile: ./src/Blazor/ROH.Blazor.Server/Dockerfile
+      dockerfile: ./src/Site/ROH.Site/ROH.Site/Dockerfile
 
     restart: unless-stopped
 
@@ -134,7 +134,7 @@ services:
       DOTNET_SYSTEM_NET_HTTP_SOCKETSHTTPHANDLER_HTTP2UNENCRYPTEDSUPPORT: "true"
 
     volumes:
-      - /home/roh:/app/ROH/updateFiles
+      - ${ROH_UPDATE_FILES_PATH:-./updateFiles}:/app/ROH/updateFiles
 
     user: roh
 

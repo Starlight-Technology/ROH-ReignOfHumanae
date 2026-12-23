@@ -1,0 +1,13 @@
+{
+  "name": "com.starlight.roh-world-builder",
+  "version": "0.1.0",
+  "displayName": "ROH World Builder",
+  "description": "Deterministic, reusable world authoring tools for Unity Terrain projects.",
+  "unity": "6000.6",
+  "dependencies": {
+    "com.unity.ai.navigation": "2.0.16"
+  },
+  "author": {
+    "name": "Starlight Technology"
+  }
+}

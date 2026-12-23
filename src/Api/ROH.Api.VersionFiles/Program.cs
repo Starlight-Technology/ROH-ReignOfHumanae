@@ -8,9 +8,12 @@ using AutoMapper;
 
 using FluentValidation;
 
+using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.Http.Features;
 using Microsoft.AspNetCore.Server.Kestrel.Core;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.IdentityModel.Tokens;
 
 using ROH.Context.File;
 using ROH.Context.File.Interface;
@@ -26,12 +29,30 @@ using ROH.Service.File.Interface;
 using ROH.StandardModels.Version;
 using ROH.Validations.Version;
 
+using System.Text;
+
 WebApplicationBuilder builder = WebApplication.CreateBuilder(args);
 
 // Add services to the container.
 // Learn more about configuring Swagger/OpenAPI at https://aka.ms/aspnetcore/swashbuckle
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen();
+
+string tokenKey = Environment.GetEnvironmentVariable("ROH_KEY_TOKEN") ?? "thisisaverysecurekeywith32charslong!";
+builder.Services
+    .AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
+    .AddJwtBearer(options => options.TokenValidationParameters = new TokenValidationParameters
+    {
+        ValidateIssuer = true,
+        ValidateAudience = true,
+        ValidateLifetime = true,
+        ValidateIssuerSigningKey = true,
+        IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(tokenKey)),
+        ValidIssuer = "ROH.Services.Authentication.AuthService",
+        ValidAudience = "ROH.Gateway"
+    });
+builder.Services.AddAuthorization();
+builder.Services.Configure<FormOptions>(options => options.MultipartBodyLengthLimit = 1_073_741_824);
 
 //Registry Interfaces
 builder.Services.AddScoped<IFileContext, FileContext>();
@@ -64,7 +85,7 @@ builder.WebHost
                 {
                     listenOptions.Protocols = HttpProtocols.Http2;
                 });
-            options.Limits.MaxRequestBodySize = null;
+            options.Limits.MaxRequestBodySize = 1_073_741_824;
         });
 
 // Auto Mapper Configurations
@@ -118,6 +139,9 @@ if (app.Environment.IsDevelopment())
     _ = app.UseSwaggerUI();
 }
 
+app.UseAuthentication();
+app.UseAuthorization();
+
 app.MapPost(
     "UploadFile",
     async (IGameVersionFileService gameVersionFileService, GameVersionFileModel file) => await gameVersionFileService.NewFileAsync(
@@ -125,7 +149,7 @@ app.MapPost(
         .ConfigureAwait(false)
 )
     .WithName("UploadFile")
-    .WithOpenApi();
+    .RequireAuthorization();
 
 app.MapGet(
     "GetAllVersionFiles",
@@ -134,7 +158,7 @@ app.MapGet(
         .ConfigureAwait(false)
 )
     .WithName("GetAllVersionFiles")
-    .WithOpenApi();
+    .RequireAuthorization();
 
 app.MapGet(
     "DownloadFile",
@@ -143,20 +167,21 @@ app.MapGet(
         .ConfigureAwait(false)
 )
     .WithName("DownloadFile")
-    .WithOpenApi();
+    .RequireAuthorization();
 
 app.MapGet(
     "DownloadFileRaw",
     async (
         ROH.Context.File.Interface.IGameFileRepository fileRepository,
         ROH.Context.File.Interface.IGameVersionFileRepository versionFileRepository,
-        string fileGuid) =>
+        string fileGuid,
+        CancellationToken cancellationToken) =>
     {
         if (!Guid.TryParse(fileGuid, out Guid guid))
             return Results.BadRequest();
 
-        var versionFile = await versionFileRepository.GetFileAsync(guid).ConfigureAwait(true);
-        var file = versionFile?.GameFile ?? await fileRepository.GetFileAsync(guid).ConfigureAwait(true);
+        var versionFile = await versionFileRepository.GetFileAsync(guid, cancellationToken).ConfigureAwait(true);
+        var file = versionFile?.GameFile ?? await fileRepository.GetFileAsync(guid, cancellationToken).ConfigureAwait(true);
         if (file is null)
             return Results.NotFound();
 
@@ -169,20 +194,21 @@ app.MapGet(
         return Results.File(stream, "application/octet-stream", downloadName, lastModified: System.IO.File.GetLastWriteTimeUtc(filePath), entityTag: null, enableRangeProcessing: true);
     })
     .WithName("DownloadFileRaw")
-    .WithOpenApi();
+    .RequireAuthorization();
 
 app.MapGet(
     "FileChecksum",
     async (
         ROH.Context.File.Interface.IGameFileRepository fileRepository,
         ROH.Context.File.Interface.IGameVersionFileRepository versionFileRepository,
-        string fileGuid) =>
+        string fileGuid,
+        CancellationToken cancellationToken) =>
     {
         if (!Guid.TryParse(fileGuid, out Guid guid))
             return Results.BadRequest();
 
-        var versionFile = await versionFileRepository.GetFileAsync(guid).ConfigureAwait(true);
-        var file = versionFile?.GameFile ?? await fileRepository.GetFileAsync(guid).ConfigureAwait(true);
+        var versionFile = await versionFileRepository.GetFileAsync(guid, cancellationToken).ConfigureAwait(true);
+        var file = versionFile?.GameFile ?? await fileRepository.GetFileAsync(guid, cancellationToken).ConfigureAwait(true);
         if (file is null)
             return Results.NotFound();
 
@@ -199,13 +225,13 @@ app.MapGet(
         return Results.Ok(resp);
     })
     .WithName("FileChecksum")
-    .WithOpenApi();
+    .RequireAuthorization();
 
 app.MapPost(
     "UploadBuildZip",
-    async (IGameVersionFileService gameVersionFileService, IFormFile file, string versionGuid) =>
+    async (IGameVersionFileService gameVersionFileService, IFormFile file, string versionGuid, CancellationToken cancellationToken) =>
     {
-        if (file is null || file.Length == 0)
+        if (file is null || file.Length == 0 || file.Length > 1_073_741_824)
             return Results.BadRequest();
 
         if (!Guid.TryParse(versionGuid, out Guid guid))
@@ -213,25 +239,25 @@ app.MapPost(
 
         await using Stream stream = file.OpenReadStream();
         ROH.StandardModels.Response.DefaultResponse result = await gameVersionFileService
-            .UploadBuildZipAsync(stream, guid)
+            .UploadBuildZipAsync(stream, guid, cancellationToken)
             .ConfigureAwait(false);
 
         return Results.Ok(result);
     })
     .WithName("UploadBuildZip")
-    .WithOpenApi();
+    .RequireAuthorization();
 
 app.MapPost(
     "ConfirmBuildUpload",
-    async (IGameVersionFileService gameVersionFileService, BuildUploadConfirmation confirmation) =>
+    async (IGameVersionFileService gameVersionFileService, BuildUploadConfirmation confirmation, CancellationToken cancellationToken) =>
     {
         ROH.StandardModels.Response.DefaultResponse result = await gameVersionFileService
-            .ConfirmBuildUploadAsync(confirmation)
+            .ConfirmBuildUploadAsync(confirmation, cancellationToken)
             .ConfigureAwait(false);
 
         return Results.Ok(result);
     })
     .WithName("ConfirmBuildUpload")
-    .WithOpenApi();
+    .RequireAuthorization();
 
 await app.RunAsync().ConfigureAwait(false);

@@ -188,11 +188,7 @@ public class LauncherState
                 return false;
             }
 
-            HttpClientHandler handler = new HttpClientHandler();
-#if DEBUG
-            handler.ServerCertificateCustomValidationCallback = (_, _, _, _) => true;
-#endif
-            using HttpClient client = new HttpClient(handler);
+            using HttpClient client = new HttpClient(new HttpClientHandler());
 
             string jsonContent = JsonConvert.SerializeObject(model);
             StringContent httpContent = new StringContent(jsonContent, Encoding.UTF8, "application/json");
@@ -217,8 +213,9 @@ public class LauncherState
             {
                 try
                 {
-                    UserModel? user = defaultResponse.ObjectResponse != null
-                        ? JsonConvert.DeserializeObject<UserModel>(defaultResponse.ObjectResponse.ToString())
+                    string? userJson = defaultResponse.ObjectResponse?.ToString();
+                    UserModel? user = userJson != null
+                        ? JsonConvert.DeserializeObject<UserModel>(userJson)
                         : null;
 
                     if (user == null)

@@ -2,8 +2,11 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Markup.Xaml;
+
 using System;
+
 using Microsoft.Extensions.DependencyInjection;
+
 using ROH.Launcher.Avalonia.Services;
 using ROH.Launcher.Services;
 using ROH.Launcher.Avalonia.ViewModels;

@@ -1,4 +1,5 @@
 using ROH.Launcher.Services;
+
 using Xunit;
 
 namespace ROH.Launcher.Application.Tests;

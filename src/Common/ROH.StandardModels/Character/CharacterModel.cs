@@ -36,13 +36,13 @@ namespace ROH.StandardModels.Character
             Race = race;
         }
 
-        public virtual AttackStatus AttackStatus { get; set; }
+        public virtual AttackStatus AttackStatus { get; set; } = new AttackStatus();
 
         public DateTime DateCreated { get; set; }
 
-        public virtual DefenseStatus DefenseStatus { get; set; }
+        public virtual DefenseStatus DefenseStatus { get; set; } = new DefenseStatus();
 
-        public virtual EquippedItems EquippedItems { get; set; }
+        public virtual EquippedItems EquippedItems { get; set; } = new EquippedItems();
 
         public Guid Guid { get; set; }
 
@@ -54,16 +54,16 @@ namespace ROH.StandardModels.Character
 
         public long? IdKingdom { get; set; }
 
-        public virtual ICollection<CharacterInventory> Inventory { get; set; }
+        public virtual ICollection<CharacterInventory> Inventory { get; set; } = new HashSet<CharacterInventory>();
 
-        public string Name { get; set; }
+        public string Name { get; set; } = string.Empty;
 
         public virtual PlayerPositionModel? PlayerPosition { get; set; }
 
         public Race Race { get; set; }
 
-        public virtual ICollection<CharacterSkill> Skills { get; set; }
+        public virtual ICollection<CharacterSkill> Skills { get; set; } = new HashSet<CharacterSkill>();
 
-        public virtual Status Status { get; set; }
+        public virtual Status Status { get; set; } = new Status();
     }
 }

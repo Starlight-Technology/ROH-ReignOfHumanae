@@ -24,5 +24,7 @@ public interface IGameVersionFileRepository
 
     Task<List<GameVersionFile>> GetFilesAsync(Guid versionGuid, CancellationToken cancellationToken = default);
 
+    Task<List<GameVersionFile>> GetFilesAsync(IReadOnlyCollection<Guid> versionGuids, CancellationToken cancellationToken = default);
+
     Task SaveFileAsync(GameVersionFile file, CancellationToken cancellationToken = default);
 }

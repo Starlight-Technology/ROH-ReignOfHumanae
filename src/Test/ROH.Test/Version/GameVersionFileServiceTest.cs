@@ -46,6 +46,20 @@ public class GameVersionFileServiceTest
         _mockMapper = new Mock<IMapper>();
         _mockExceptionHandler = new Mock<IExceptionHandler>();
 
+        _mockGameVersionService.Setup(service => service.GetVersionByGuidAsync(
+                It.IsAny<Guid>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync((Guid guid, CancellationToken _) => new VersionServiceApi.DefaultResponse
+            {
+                StatusCode = (int)HttpStatusCode.OK,
+                ObjectResponse = new GameVersionModel { Guid = guid, VersionDate = DateTime.UtcNow }.ToJson()
+            });
+        _mockGameVersionService.Setup(service => service.GetReleasedVersionsAsync(It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new VersionServiceApi.DefaultResponse
+            {
+                StatusCode = (int)HttpStatusCode.OK,
+                ObjectResponse = "[]"
+            });
+
         _service = new GameVersionFileService(
             _mockGameFileService.Object,
             _mockGameVersionService.Object,
@@ -235,15 +249,23 @@ public class GameVersionFileServiceTest
         // Arrange
         Guid versionGuid = Guid.NewGuid();
         Guid fileGuid = Guid.NewGuid();
+        string root = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N"));
+        string relativeFileName = "ReignOfHumanae_Data/StreamingAssets/aa/StandaloneWindows64/catalog.json";
+        string absoluteFileName = Path.Combine(root, relativeFileName.Replace('/', Path.DirectorySeparatorChar));
+        Directory.CreateDirectory(Path.GetDirectoryName(absoluteFileName)!);
+        File.WriteAllText(absoluteFileName, "test content");
         List<GameVersionFile> files =
         [
             new(GuidVersion: versionGuid, Guid: fileGuid)
             {
                 GameFile = new Context.File.Entities.GameFile(
-                    Name: "ReignOfHumanae_Data/StreamingAssets/aa/StandaloneWindows64/catalog.json",
+                    Name: relativeFileName,
                     Format: ".json",
                     Size: 123,
                     Active: true)
+                {
+                    Path = root
+                }
             }
         ];
 
@@ -253,6 +275,9 @@ public class GameVersionFileServiceTest
 
         _mockGameVersionFileRepository.Setup(
             repo => repo.GetFilesAsync(versionGuid, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(files);
+        _mockGameVersionFileRepository.Setup(
+            repo => repo.GetFilesAsync(It.IsAny<IReadOnlyCollection<Guid>>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(files);
 
         // Act
@@ -268,6 +293,7 @@ public class GameVersionFileServiceTest
         Assert.Null(manifestFile.Content);
         Assert.True(manifestFile.Active);
         Assert.Equal(123, manifestFile.Size);
+        Directory.Delete(root, recursive: true);
     }
 
     [Fact]

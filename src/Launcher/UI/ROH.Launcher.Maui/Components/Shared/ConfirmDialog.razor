@@ -46,7 +46,7 @@
     {
         if (_current != null)
         {
-            _current.Tcs.TrySetResult(true);
+            ConfirmService.Complete(_current, true);
             _current = null;
         }
 
@@ -58,7 +58,7 @@
     {
         if (_current != null)
         {
-            _current.Tcs.TrySetResult(false);
+            ConfirmService.Complete(_current, false);
             _current = null;
         }
 
