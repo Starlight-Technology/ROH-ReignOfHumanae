@@ -316,10 +316,12 @@ public class GameFileServiceTest
         string filePath = Path.Combine(_testFile.Path, _testFile.Name);
 
         // Act
-        await _service.SaveFileAsync(_testFile, content, CancellationToken.None).ConfigureAwait(true);
+        await Assert.ThrowsAsync<Exception>(() =>
+            _service.SaveFileAsync(_testFile, content, CancellationToken.None));
 
         // Assert
-        _mockExceptionHandler.Verify(handler => handler.HandleException(It.IsAny<Exception>()), Times.Once);
+        _mockExceptionHandler.Verify(handler => handler.HandleException(It.IsAny<Exception>()), Times.Never);
+        Assert.False(File.Exists(filePath));
 
         // Cleanup
         if (File.Exists(filePath))

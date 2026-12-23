@@ -5,7 +5,7 @@ FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS base
 RUN useradd -u 1010 roh
 USER roh 
 WORKDIR /app
-EXPOSE 9100:9100
+EXPOSE 9100
 
 
 # This stage is used to build the service project

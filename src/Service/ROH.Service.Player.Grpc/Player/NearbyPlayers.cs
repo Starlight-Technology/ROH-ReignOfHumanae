@@ -23,9 +23,15 @@ public class NearbyPlayers(IPlayersPersistenceService playersPersistenceService,
         {
             const int maxPlayers = 32;
 
+            // A client may request a smaller area, but cannot turn this query into
+            // an unbounded scan across the world.
+            float radius = float.IsFinite(request.Radius)
+                ? Math.Clamp(request.Radius, 1f, 500f)
+                : 100f;
+
             ICollection<PlayerInfo> result = await playersPersistenceService.GetNearbyPlayerAsync(
                 request.PlayerId,
-                request.Radius,
+                radius,
                 maxPlayers,
                 context.CancellationToken)
                 .ConfigureAwait(true);

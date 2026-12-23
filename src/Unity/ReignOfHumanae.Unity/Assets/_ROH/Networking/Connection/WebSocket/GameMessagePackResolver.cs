@@ -1,4 +1,4 @@
-﻿using Assets.Scripts.Models.Character;
+using Assets.Scripts.Models.Character;
 
 using MessagePack;
 using MessagePack.Formatters;
@@ -9,8 +9,6 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
-
-using static MessagePack.GeneratedMessagePackResolver.Assets.Scripts.Models.Character;
 
 namespace Assets.Scripts.Connection.WebSocket
 {

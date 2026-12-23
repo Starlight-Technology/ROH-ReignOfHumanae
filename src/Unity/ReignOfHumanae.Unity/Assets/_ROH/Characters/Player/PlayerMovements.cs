@@ -51,7 +51,6 @@ namespace Assets.Scripts.Player
 
         void Update()
         {
-            float speed = 0;
             float moveX = Input.GetAxis("Horizontal");
             float moveZ = Input.GetAxis("Vertical");
             bool jumpPressed = Input.GetButton("Jump");

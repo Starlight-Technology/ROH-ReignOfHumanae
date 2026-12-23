@@ -72,7 +72,7 @@ namespace Assets.Scripts.Login
 
                         try
                         {
-                            LoadCharactersAsync(user);
+                            await LoadCharactersAsync(user);
                         }
                         catch (Exception ex)
                         {

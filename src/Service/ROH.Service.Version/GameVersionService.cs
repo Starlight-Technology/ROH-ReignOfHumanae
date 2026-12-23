@@ -129,9 +129,10 @@ public class GameVersionService(
         try
         {
             GameVersion? version = await versionRepository.GetCurrentGameVersionAsync(cancellationToken)
-                    .ConfigureAwait(true) ??
-                new GameVersion(DateTime.MinValue, 0, Guid.Empty, 0, 0);
-            return new DefaultResponse(objectResponse: version);
+                .ConfigureAwait(false);
+            return version is null
+                ? new DefaultResponse(httpStatus: HttpStatusCode.NotFound, message: "No released version was found.")
+                : new DefaultResponse(objectResponse: version);
         }
         catch (System.Exception ex)
         {
@@ -149,7 +150,9 @@ public class GameVersionService(
             {
                 GameVersion? version = await versionRepository.GetVersionByGuidAsync(guid, cancellationToken)
                     .ConfigureAwait(true);
-                return new DefaultResponse { ObjectResponse = version };
+                return version is null
+                    ? new DefaultResponse(httpStatus: HttpStatusCode.NotFound, message: "Game version not found.")
+                    : new DefaultResponse { ObjectResponse = version };
             }
 
             return await ReturnGuidInvalidAsync(cancellationToken).ConfigureAwait(true);

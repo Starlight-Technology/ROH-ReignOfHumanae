@@ -8,6 +8,7 @@ using AutoMapper;
 
 using FluentValidation;
 using FluentValidation.Results;
+using Newtonsoft.Json;
 
 using ROH.Context.File.Entities;
 using ROH.Context.File.Interface;
@@ -45,16 +46,23 @@ public class GameVersionFileService(
         string TempRoot,
         string VersionPath,
         GameVersionModel GameVersion,
-        List<FileAnalysis> Files);
+        List<FileAnalysis> Files,
+        DateTime CreatedAtUtc);
 
     private record FileAnalysis(
         string RelativePath,
         long Size,
         string Format,
         FileAction Action,
-        Guid? ExistingFileGuid);
+        Guid? ExistingFileGuid,
+        bool IsInherited = false);
 
-    private enum FileAction { New, Update, Identical, Deactivate }
+    private enum FileAction { New, Update, Override, Identical, Deactivate }
+    private const long MaxZipBytes = 1_073_741_824;
+    private const long MaxExpandedZipBytes = 5_368_709_120;
+    private const long MaxZipEntryBytes = 536_870_912;
+    private const int MaxZipEntries = 50_000;
+    private static readonly TimeSpan PendingAnalysisLifetime = TimeSpan.FromMinutes(30);
 
     private static string GetTempRoot()
     {
@@ -85,6 +93,97 @@ public class GameVersionFileService(
 
         GameVersionModel? version = defaultResponse.MapObjectResponse<GameVersionModel>().ObjectResponse as GameVersionModel;
         return version;
+    }
+
+    private async Task<GameVersionModel?> GetVersionByGuidAsync(Guid versionGuid, CancellationToken cancellationToken)
+    {
+        VersionServiceApi.DefaultResponse response = await gameVersion
+            .GetVersionByGuidAsync(versionGuid, cancellationToken)
+            .ConfigureAwait(false);
+        if (response.StatusCode == (int)HttpStatusCode.NotFound)
+            return null;
+        if (response.StatusCode is < 200 or >= 300 || string.IsNullOrWhiteSpace(response.ObjectResponse))
+            throw new InvalidOperationException($"Could not load version metadata: {response.Message}");
+
+        return JsonConvert.DeserializeObject<GameVersionModel>(response.ObjectResponse)
+            ?? throw new InvalidDataException("Version metadata response was empty.");
+    }
+
+    private async Task<List<GameVersionModel>> GetReleasedVersionsAsync(CancellationToken cancellationToken)
+    {
+        VersionServiceApi.DefaultResponse response = await gameVersion
+            .GetReleasedVersionsAsync(cancellationToken)
+            .ConfigureAwait(false);
+        if (response.StatusCode is < 200 or >= 300 || string.IsNullOrWhiteSpace(response.ObjectResponse))
+            throw new InvalidOperationException($"Could not load released versions: {response.Message}");
+
+        return JsonConvert.DeserializeObject<List<GameVersionModel>>(response.ObjectResponse)
+            ?? throw new InvalidDataException("Released versions response was empty.");
+    }
+
+    private async Task<List<GameVersionFile>> GetEffectiveReleasedFilesAsync(
+        GameVersionModel targetVersion,
+        CancellationToken cancellationToken)
+    {
+        if (!targetVersion.Released || targetVersion.ReleaseDate is null)
+            return await versionFileRepository.GetFilesAsync(targetVersion.Guid, cancellationToken).ConfigureAwait(false);
+
+        List<GameVersionModel> releaseChain = (await GetReleasedVersionsAsync(cancellationToken).ConfigureAwait(false))
+            .Where(version => version.ReleaseDate <= targetVersion.ReleaseDate)
+            .OrderBy(version => version.ReleaseDate)
+            .ThenBy(version => version.Version)
+            .ThenBy(version => version.Release)
+            .ThenBy(version => version.Review)
+            .ToList();
+
+        if (releaseChain.All(version => version.Guid != targetVersion.Guid))
+            releaseChain.Add(targetVersion);
+
+        List<GameVersionFile> allFiles = await versionFileRepository
+            .GetFilesAsync(releaseChain.Select(version => version.Guid).ToArray(), cancellationToken)
+            .ConfigureAwait(false);
+        Dictionary<string, GameVersionFile> effectiveFiles = new(StringComparer.OrdinalIgnoreCase);
+
+        foreach (GameVersionModel version in releaseChain)
+        {
+            foreach (GameVersionFile versionFile in allFiles.Where(file => file.GuidVersion == version.Guid))
+            {
+                if (versionFile.GameFile is not null)
+                    effectiveFiles[NormalizeInstallPath(versionFile.GameFile.Name)] = versionFile;
+            }
+        }
+
+        return effectiveFiles.Values.ToList();
+    }
+
+    private async Task<List<GameVersionFile>> GetPreviousReleasedFilesAsync(
+        GameVersionModel targetVersion,
+        CancellationToken cancellationToken)
+    {
+        List<GameVersionModel> previousVersions = (await GetReleasedVersionsAsync(cancellationToken).ConfigureAwait(false))
+            .Where(version => version.Guid != targetVersion.Guid
+                && version.ReleaseDate.HasValue
+                && version.ReleaseDate.Value < targetVersion.VersionDate)
+            .OrderBy(version => version.ReleaseDate)
+            .ToList();
+
+        if (previousVersions.Count == 0)
+            return [];
+
+        List<GameVersionFile> allFiles = await versionFileRepository
+            .GetFilesAsync(previousVersions.Select(version => version.Guid).ToArray(), cancellationToken)
+            .ConfigureAwait(false);
+        Dictionary<string, GameVersionFile> effectiveFiles = new(StringComparer.OrdinalIgnoreCase);
+        foreach (GameVersionModel version in previousVersions)
+        {
+            foreach (GameVersionFile versionFile in allFiles.Where(file => file.GuidVersion == version.Guid))
+            {
+                if (versionFile.GameFile is not null)
+                    effectiveFiles[NormalizeInstallPath(versionFile.GameFile.Name)] = versionFile;
+            }
+        }
+
+        return effectiveFiles.Values.Where(file => file.GameFile?.Active == true).ToList();
     }
 
     private static string GetFilePath(GameVersionModel gameVersion) =>
@@ -237,8 +336,13 @@ public class GameVersionFileService(
 
                 if (response)
                 {
-                    List<GameVersionFile> files = await versionFileRepository.GetFilesAsync(guid, cancellationToken)
-                        .ConfigureAwait(true);
+                    GameVersionModel? requestedVersion = await GetVersionByGuidAsync(guid, cancellationToken)
+                        .ConfigureAwait(false);
+                    if (requestedVersion is null)
+                        return new DefaultResponse(null, HttpStatusCode.NotFound, "Game Version Not Found.");
+
+                    List<GameVersionFile> files = await GetEffectiveReleasedFilesAsync(requestedVersion, cancellationToken)
+                        .ConfigureAwait(false);
 
                     List<GameVersionFileModel> filesModels = files
                         .Where(item => item.GameFile is not null)
@@ -250,7 +354,10 @@ public class GameVersionFileService(
                                 Path = GetRelativeDirectory(item.GameFile.Name),
                                 Format = item.GameFile.Format,
                                 Size = item.GameFile.Size,
-                                Active = item.GameFile.Active
+                                Active = item.GameFile.Active,
+                                Sha256 = item.GameFile.Active
+                                    ? ComputeSha256(GetSafeFilePath(item.GameFile))
+                                    : string.Empty
                             })
                         .ToList();
 
@@ -302,6 +409,7 @@ public class GameVersionFileService(
         Guid versionGuid,
         CancellationToken cancellationToken = default)
     {
+        string? tempRoot = null;
         try
         {
             bool versionExists = await gameVersion.VerifyIfVersionExistAsync(versionGuid, cancellationToken)
@@ -310,33 +418,59 @@ public class GameVersionFileService(
             if (!versionExists)
                 return new DefaultResponse(null, HttpStatusCode.BadRequest, "Game Version Not Found.");
 
-            GameVersionModel? versionInfo = await GetCurrentVersionAsync(cancellationToken).ConfigureAwait(true);
+            GameVersionModel? versionInfo = await GetVersionByGuidAsync(versionGuid, cancellationToken)
+                .ConfigureAwait(false);
+            if (versionInfo is null)
+                return new DefaultResponse(null, HttpStatusCode.NotFound, "Game Version Not Found.");
+            if (versionInfo.Released)
+                return new DefaultResponse(null, HttpStatusCode.BadRequest, "Cannot upload files to a released version.");
+            if (zipStream.CanSeek && (zipStream.Length <= 0 || zipStream.Length > MaxZipBytes))
+                return new DefaultResponse(null, HttpStatusCode.BadRequest, "ZIP exceeds the 1 GiB upload limit.");
 
-            string versionPath = GetFilePath(versionInfo ?? new GameVersionModel { Guid = versionGuid });
+            CleanupExpiredAnalyses();
+            if (_pendingAnalyses.Count >= 100)
+                return new DefaultResponse(null, HttpStatusCode.ServiceUnavailable, "Too many pending build analyses.");
+
+            string versionPath = GetFilePath(versionInfo);
 
             Guid analysisId = Guid.NewGuid();
-            string tempRoot = Path.Combine(GetTempRoot(), analysisId.ToString());
+            tempRoot = Path.Combine(GetTempRoot(), analysisId.ToString());
 
             List<FileAnalysis> files = [];
             List<string> errors = [];
 
             using ZipArchive archive = new(zipStream, ZipArchiveMode.Read);
 
-            List<GameVersionFile> existingFiles = await versionFileRepository
+            List<GameVersionFile> targetFiles = await versionFileRepository
                 .GetFilesAsync(versionGuid, cancellationToken).ConfigureAwait(true);
-            Dictionary<string, GameFile> existingMap = [];
-            foreach (GameVersionFile vf in existingFiles)
+            List<GameVersionFile> inheritedFiles = await GetPreviousReleasedFilesAsync(versionInfo, cancellationToken)
+                .ConfigureAwait(false);
+            Dictionary<string, GameFile> existingMap = new(StringComparer.OrdinalIgnoreCase);
+            foreach (GameVersionFile vf in inheritedFiles.Concat(targetFiles))
             {
                 if (vf.GameFile is not null && vf.GameFile.Active)
                     existingMap[NormalizeInstallPath(vf.GameFile.Name)] = vf.GameFile;
             }
+            HashSet<Guid> targetFileGuids = targetFiles
+                .Where(versionFile => versionFile.GameFile is not null)
+                .Select(versionFile => versionFile.GameFile!.Guid)
+                .ToHashSet();
 
+            HashSet<string> zipPaths = new(StringComparer.OrdinalIgnoreCase);
+            long expandedBytes = 0;
+            int processedEntries = 0;
             foreach (ZipArchiveEntry entry in archive.Entries)
             {
                 if (string.IsNullOrWhiteSpace(entry.Name))
                     continue;
 
+                if (++processedEntries > MaxZipEntries || entry.Length > MaxZipEntryBytes
+                    || (expandedBytes += entry.Length) > MaxExpandedZipBytes)
+                    throw new InvalidDataException("ZIP exceeds file count or expanded size limits.");
+
                 string relativePath = NormalizeInstallPath(entry.FullName);
+                if (string.IsNullOrWhiteSpace(relativePath) || !zipPaths.Add(relativePath))
+                    throw new InvalidDataException($"ZIP contains an invalid or duplicate path: {entry.FullName}");
                 string ext = Path.GetExtension(relativePath);
 
                 if (_blockedExtensions.Contains(ext))
@@ -359,7 +493,9 @@ public class GameVersionFileService(
 
                     files.Add(new FileAnalysis(
                         relativePath, size, format,
-                        contentIdentical ? FileAction.Identical : FileAction.Update,
+                        contentIdentical
+                            ? FileAction.Identical
+                            : targetFileGuids.Contains(existingFile.Guid) ? FileAction.Update : FileAction.Override,
                         existingFile.Guid));
                     existingMap.Remove(relativePath);
                 }
@@ -378,10 +514,14 @@ public class GameVersionFileService(
                     remaining.Size,
                     remaining.Format,
                     FileAction.Deactivate,
-                    remaining.Guid));
+                    remaining.Guid,
+                    IsInherited: !targetFileGuids.Contains(remaining.Guid)));
             }
 
-            var data = new BuildUploadData(versionGuid, tempRoot, versionPath, versionInfo ?? new(), files);
+            if (files.Count == 0)
+                throw new InvalidDataException("ZIP does not contain any supported update files.");
+
+            var data = new BuildUploadData(versionGuid, tempRoot, versionPath, versionInfo, files, DateTime.UtcNow);
             _pendingAnalyses[analysisId] = data;
 
             var analysis = new BuildUploadAnalysis
@@ -389,7 +529,7 @@ public class GameVersionFileService(
                 AnalysisId = analysisId,
                 NewFiles = files.Where(f => f.Action == FileAction.New)
                     .Select(f => new FileEntry { RelativePath = f.RelativePath, Size = f.Size, Format = f.Format }).ToList(),
-                UpdatedFiles = files.Where(f => f.Action == FileAction.Update)
+                UpdatedFiles = files.Where(f => f.Action is FileAction.Update or FileAction.Override)
                     .Select(f => new FileEntry { RelativePath = f.RelativePath, Size = f.Size, Format = f.Format }).ToList(),
                 IdenticalFiles = files.Where(f => f.Action == FileAction.Identical)
                     .Select(f => new FileEntry { RelativePath = f.RelativePath, Size = f.Size, Format = f.Format }).ToList(),
@@ -400,8 +540,14 @@ public class GameVersionFileService(
 
             return new DefaultResponse(objectResponse: analysis, httpStatus: HttpStatusCode.OK);
         }
+        catch (InvalidDataException ex)
+        {
+            DeleteDirectorySafely(tempRoot);
+            return new DefaultResponse(null, HttpStatusCode.BadRequest, ex.Message);
+        }
         catch (System.Exception ex)
         {
+            DeleteDirectorySafely(tempRoot);
             return exceptionHandler.HandleException(ex);
         }
     }
@@ -410,10 +556,13 @@ public class GameVersionFileService(
         BuildUploadConfirmation confirmation,
         CancellationToken cancellationToken = default)
     {
+        BuildUploadData? data = null;
         try
         {
-            if (!_pendingAnalyses.TryRemove(confirmation.AnalysisId, out BuildUploadData? data))
+            if (!_pendingAnalyses.TryRemove(confirmation.AnalysisId, out data))
                 return new DefaultResponse(null, HttpStatusCode.BadRequest, "Analysis not found or expired.");
+            if (DateTime.UtcNow - data.CreatedAtUtc > PendingAnalysisLifetime)
+                return new DefaultResponse(null, HttpStatusCode.BadRequest, "Analysis expired. Please analyze the ZIP again.");
 
             BuildUploadResult result = new() { Success = true };
 
@@ -426,6 +575,11 @@ public class GameVersionFileService(
                         case FileAction.New:
                             await AddNewFileFromTempAsync(data, file, cancellationToken).ConfigureAwait(true);
                             result.Added++;
+                            break;
+
+                        case FileAction.Override:
+                            await AddNewFileFromTempAsync(data, file, cancellationToken).ConfigureAwait(true);
+                            result.Updated++;
                             break;
 
                         case FileAction.Update:
@@ -443,25 +597,23 @@ public class GameVersionFileService(
                             break;
 
                         case FileAction.Deactivate:
-                            await gameFileService.MakeFileHasDeprecatedAsync(
-                                file.ExistingFileGuid!.Value, cancellationToken).ConfigureAwait(true);
+                            if (file.IsInherited)
+                                await AddDeactivationTombstoneAsync(data, file, cancellationToken).ConfigureAwait(true);
+                            else
+                                await gameFileService.MakeFileHasDeprecatedAsync(
+                                    file.ExistingFileGuid!.Value, cancellationToken).ConfigureAwait(true);
                             result.Deactivated++;
                             break;
                     }
+                }
+                catch (OperationCanceledException)
+                {
+                    throw;
                 }
                 catch (System.Exception ex)
                 {
                     result.Errors.Add($"Failed to process '{file.RelativePath}': {ex.Message}");
                 }
-            }
-
-            try
-            {
-                if (Directory.Exists(data.TempRoot))
-                    Directory.Delete(data.TempRoot, recursive: true);
-            }
-            catch
-            {
             }
 
             result.Success = result.Errors.Count == 0;
@@ -470,6 +622,11 @@ public class GameVersionFileService(
         catch (System.Exception ex)
         {
             return exceptionHandler.HandleException(ex);
+        }
+        finally
+        {
+            if (data is not null)
+                DeleteDirectorySafely(data.TempRoot);
         }
     }
 
@@ -504,6 +661,40 @@ public class GameVersionFileService(
         byte[] hashB = SHA256.HashData(System.IO.File.ReadAllBytes(pathB));
 
         return CryptographicOperations.FixedTimeEquals(hashA, hashB);
+    }
+
+    private static string ComputeSha256(string filePath)
+    {
+        using FileStream stream = System.IO.File.OpenRead(filePath);
+        return Convert.ToHexString(SHA256.HashData(stream)).ToLowerInvariant();
+    }
+
+    private static void DeleteDirectorySafely(string? path)
+    {
+        try
+        {
+            if (!string.IsNullOrWhiteSpace(path) && Directory.Exists(path))
+                Directory.Delete(path, recursive: true);
+        }
+        catch (IOException)
+        {
+        }
+        catch (UnauthorizedAccessException)
+        {
+        }
+    }
+
+    private static void CleanupExpiredAnalyses()
+    {
+        DateTime expiration = DateTime.UtcNow - PendingAnalysisLifetime;
+        foreach (KeyValuePair<Guid, BuildUploadData> pending in _pendingAnalyses)
+        {
+            if (pending.Value.CreatedAtUtc >= expiration
+                || !_pendingAnalyses.TryRemove(pending.Key, out BuildUploadData? expired))
+                continue;
+
+            DeleteDirectorySafely(expired.TempRoot);
+        }
     }
 
     private async Task AddNewFileFromTempAsync(
@@ -562,5 +753,28 @@ public class GameVersionFileService(
 
         GameFile updatedFile = existingFile with { Size = file.Size };
         await gameFileService.UpdateFileContentAsync(updatedFile, content, cancellationToken).ConfigureAwait(true);
+    }
+
+    private async Task AddDeactivationTombstoneAsync(
+        BuildUploadData data,
+        FileAnalysis file,
+        CancellationToken cancellationToken)
+    {
+        GameVersionFile? inherited = await versionFileRepository.GetFileAsync(
+            file.ExistingFileGuid!.Value, cancellationToken).ConfigureAwait(true);
+        if (inherited?.GameFile is null)
+            throw new InvalidOperationException($"Could not locate inherited file '{file.RelativePath}'.");
+
+        GameFile tombstone = new(
+            Guid: Guid.NewGuid(),
+            Size: 0,
+            Name: file.RelativePath,
+            Path: data.VersionPath,
+            Format: inherited.GameFile.Format,
+            Active: false);
+        await gameFileService.SaveFileAsync(tombstone, [], cancellationToken).ConfigureAwait(true);
+        await versionFileRepository.SaveFileAsync(
+            new GameVersionFile(GuidVersion: data.VersionGuid, Guid: tombstone.Guid) { GameFile = tombstone },
+            cancellationToken).ConfigureAwait(true);
     }
 }

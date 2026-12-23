@@ -28,7 +28,7 @@ public class PlayerValidPositionServiceTest
             _playerId,
             Vector3.Zero,
             new Vector3(10, 0, 0),
-            Vector4.Zero,
+            QuaternionIdentity,
             lastServerTime,
             serverTime);
 
@@ -47,7 +47,7 @@ public class PlayerValidPositionServiceTest
             _playerId,
             Vector3.Zero,
             new Vector3(50, 0, 0),
-            Vector4.Zero,
+            QuaternionIdentity,
             lastServerTime,
             serverTime);
 
@@ -66,7 +66,7 @@ public class PlayerValidPositionServiceTest
             _playerId,
             Vector3.Zero,
             new Vector3(1, 0, 0),
-            Vector4.Zero,
+            QuaternionIdentity,
             lastServerTime,
             serverTime);
 
@@ -85,7 +85,7 @@ public class PlayerValidPositionServiceTest
             _playerId,
             Vector3.Zero,
             new Vector3(1, 0, 0),
-            Vector4.Zero,
+            QuaternionIdentity,
             lastServerTime,
             serverTime);
 
@@ -104,7 +104,7 @@ public class PlayerValidPositionServiceTest
             _playerId,
             Vector3.Zero,
             new Vector3(1, 0, 0),
-            Vector4.Zero,
+            QuaternionIdentity,
             lastServerTime,
             serverTime);
 
@@ -121,7 +121,7 @@ public class PlayerValidPositionServiceTest
             _playerId,
             Vector3.Zero,
             new Vector3(float.NaN, 0, 0),
-            Vector4.Zero,
+            QuaternionIdentity,
             lastServerTime,
             lastServerTime.AddSeconds(0.1));
 
@@ -155,6 +155,40 @@ public class PlayerValidPositionServiceTest
             _playerId,
             Vector3.Zero,
             new Vector3(1_000_001, 0, 0),
+            QuaternionIdentity,
+            lastServerTime,
+            lastServerTime.AddSeconds(0.1));
+
+        PlayerPositionValidationResult result = _service.Validate(input);
+
+        Assert.Equal(PlayerPositionValidationResult.InvalidCoordinates, result);
+    }
+
+    [Fact]
+    public void Validate_ShouldReturnValid_WhenRunSpeedIsWithinLimit()
+    {
+        DateTime lastServerTime = DateTime.UtcNow;
+        PlayerPositionInput input = new(
+            _playerId,
+            Vector3.Zero,
+            new Vector3(2.2f, 0, 0),
+            QuaternionIdentity,
+            lastServerTime,
+            lastServerTime.AddSeconds(0.2));
+
+        PlayerPositionValidationResult result = _service.Validate(input);
+
+        Assert.Equal(PlayerPositionValidationResult.Valid, result);
+    }
+
+    [Fact]
+    public void Validate_ShouldReturnInvalidCoordinates_WhenRotationIsNotNormalizedEnough()
+    {
+        DateTime lastServerTime = DateTime.UtcNow;
+        PlayerPositionInput input = new(
+            _playerId,
+            Vector3.Zero,
+            Vector3.Zero,
             Vector4.Zero,
             lastServerTime,
             lastServerTime.AddSeconds(0.1));
@@ -163,4 +197,6 @@ public class PlayerValidPositionServiceTest
 
         Assert.Equal(PlayerPositionValidationResult.InvalidCoordinates, result);
     }
+
+    private static readonly Vector4 QuaternionIdentity = new(0, 0, 0, 1);
 }

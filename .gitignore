@@ -385,10 +385,21 @@ Thumbs.db
 *.prefab
 *.unity
 *.meta
+!src/Unity/ROH.WorldBuilder/**/*.meta
 
 # The project directory itself ends in ".unity"; keep source files discoverable.
 !src/Unity/ReignOfHumanae.Unity/
 src/Unity/ReignOfHumanae.Unity/*
+!src/Unity/ReignOfHumanae.Unity/.github/
+src/Unity/ReignOfHumanae.Unity/.github/*
+!src/Unity/ReignOfHumanae.Unity/.github/copilot-instructions.md
+!src/Unity/ReignOfHumanae.Unity/Packages/
+src/Unity/ReignOfHumanae.Unity/Packages/*
+!src/Unity/ReignOfHumanae.Unity/Packages/manifest.json
+!src/Unity/ReignOfHumanae.Unity/Packages/packages-lock.json
+!src/Unity/ReignOfHumanae.Unity/ProjectSettings/
+src/Unity/ReignOfHumanae.Unity/ProjectSettings/*
+!src/Unity/ReignOfHumanae.Unity/ProjectSettings/ProjectVersion.txt
 !src/Unity/ReignOfHumanae.Unity/Assets/
 src/Unity/ReignOfHumanae.Unity/Assets/*
 !src/Unity/ReignOfHumanae.Unity/Assets/_ROH/

@@ -16,7 +16,8 @@ Work in progress. Active development on branch `Feature/GetOtherPlayerPosition`.
 - `src/Blazor/ROH.Blazor.Server` - Blazor Server app for admin and dashboards.
 - `src/Common/ROH.Utils` - Utility library used by multiple projects.
 - `src/Database/*` - Database contexts and repositories.
-- `src/unity/ReignOfHumanae.Unity` - Unity game scripts.
+- `src/Unity/ReignOfHumanae.Unity` - Unity game project.
+- `src/Unity/ROH.WorldBuilder` - reusable Unity Package Manager tools for terrain, biomes, rivers/lakes, caves, vegetation, and NavMesh path validation.
 - `src/Test/ROH.Test` - Unit tests.
 
 ## License
@@ -49,6 +50,10 @@ var handler = new YetAnotherHttpHandler
 };
 _channel = GrpcChannel.ForAddress(gateway, new GrpcChannelOptions { HttpHandler = handler });
 ```
+
+### ROH World Builder
+
+The standalone `src/Unity/ROH.WorldBuilder` package can be installed into other Unity projects through a local UPM path or Git URL. The game project in this repository references it as a local package. See the [package guide](src/Unity/ROH.WorldBuilder/README.md) for setup and current generation limits.
 
 ## Contributing
 

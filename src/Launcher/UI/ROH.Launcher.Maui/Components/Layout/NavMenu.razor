@@ -1,0 +1,25 @@
+<div class="nav-brand">
+    <div class="brand-mark">RH</div>
+    <div>
+        <strong>Reign Of Humanae</strong>
+        <span>Launcher</span>
+    </div>
+</div>
+
+<CoronaNavMenu Items="@Items" />
+
+@code {
+    private static readonly IReadOnlyList<CoronaNavItem> Items =
+    [
+        new CoronaNavItem
+        {
+            Text = "Principal",
+            Children =
+            [
+                new CoronaNavItem { Text = "Jogar", Url = "", Icon = "🎮" },
+                new CoronaNavItem { Text = "Login", Url = "login", Icon = "🔐" },
+                new CoronaNavItem { Text = "Configurações", Url = "settings", Icon = "⚙️" }
+            ]
+        }
+    ];
+}

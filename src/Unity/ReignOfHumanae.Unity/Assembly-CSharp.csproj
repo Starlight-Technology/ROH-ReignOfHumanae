@@ -24,7 +24,7 @@
   </PropertyGroup>
   <PropertyGroup>
     <NoWarn>0169;USG0001</NoWarn>
-    <DefineConstants>UNITY_6000_5_9;UNITY_6000_5;UNITY_6000;UNITY_5_3_OR_NEWER;UNITY_5_4_OR_NEWER;UNITY_5_5_OR_NEWER;UNITY_5_6_OR_NEWER;UNITY_2017_1_OR_NEWER;UNITY_2017_2_OR_NEWER;UNITY_2017_3_OR_NEWER;UNITY_2017_4_OR_NEWER;UNITY_2018_1_OR_NEWER;UNITY_2018_2_OR_NEWER;UNITY_2018_3_OR_NEWER;UNITY_2018_4_OR_NEWER;UNITY_2019_1_OR_NEWER;UNITY_2019_2_OR_NEWER;UNITY_2019_3_OR_NEWER;UNITY_2019_4_OR_NEWER;UNITY_2020_1_OR_NEWER;UNITY_2020_2_OR_NEWER;UNITY_2020_3_OR_NEWER;UNITY_2021_1_OR_NEWER;UNITY_2021_2_OR_NEWER;UNITY_2021_3_OR_NEWER;UNITY_2022_1_OR_NEWER;UNITY_2022_2_OR_NEWER;UNITY_2022_3_OR_NEWER;UNITY_2023_1_OR_NEWER;UNITY_2023_2_OR_NEWER;UNITY_2023_3_OR_NEWER;UNITY_6000_0_OR_NEWER;UNITY_6000_1_OR_NEWER;UNITY_6000_2_OR_NEWER;UNITY_6000_3_OR_NEWER;UNITY_6000_4_OR_NEWER;UNITY_6000_5_OR_NEWER;PLATFORM_ARCH_64;UNITY_64;UNITY_INCLUDE_TESTS;ENABLE_AUDIO;ENABLE_AUDIO_SCRIPTABLE_PIPELINE;ENABLE_CACHING;ENABLE_CLOTH;ENABLE_MICROPHONE;ENABLE_MULTIPLE_DISPLAYS;ENABLE_PHYSICS;ENABLE_TEXTURE_STREAMING;ENABLE_VIRTUALTEXTURING;ENABLE_LZMA;ENABLE_UNITYEVENTS;ENABLE_VR;ENABLE_WEBCAM;ENABLE_UNITYWEBREQUEST;ENABLE_WWW;ENABLE_CLOUD_SERVICES;ENABLE_CLOUD_SERVICES_ADS;ENABLE_CLOUD_SERVICES_USE_WEBREQUEST;ENABLE_UNITY_CONSENT;ENABLE_UNITY_CLOUD_IDENTIFIERS;ENABLE_CLOUD_SERVICES_CRASH_REPORTING;ENABLE_CLOUD_SERVICES_PURCHASING;ENABLE_CLOUD_SERVICES_ANALYTICS;ENABLE_CLOUD_SERVICES_BUILD;ENABLE_EDITOR_GAME_SERVICES;ENABLE_UNITY_GAME_SERVICES_ANALYTICS_SUPPORT;ENABLE_CLOUD_LICENSE;ENABLE_EDITOR_HUB_LICENSE;ENABLE_WEBSOCKET_CLIENT;ENABLE_GENERATE_NATIVE_PLUGINS_FOR_ASSEMBLIES_API;ENABLE_DIRECTOR_AUDIO;ENABLE_DIRECTOR_TEXTURE;ENABLE_MANAGED_JOBS;ENABLE_MANAGED_TRANSFORM_JOBS;ENABLE_MANAGED_ANIMATION_JOBS;ENABLE_MANAGED_AUDIO_JOBS;ENABLE_MANAGED_UNITYTLS;INCLUDE_DYNAMIC_GI;ENABLE_SCRIPTING_GC_WBARRIERS;PLATFORM_SUPPORTS_MONO;RENDER_SOFTWARE_CURSOR;ENABLE_MARSHALLING_TESTS;ENABLE_VIDEO;ENABLE_NAVIGATION_OFFMESHLINK_TO_NAVMESHLINK;ENABLE_ACCELERATOR_CLIENT_DEBUGGING;TEXTCORE_1_0_OR_NEWER;EDITOR_ONLY_NAVMESH_BUILDER_DEPRECATED;PLATFORM_STANDALONE_LINUX;PLATFORM_STANDALONE;UNITY_STANDALONE_LINUX;UNITY_STANDALONE;UNITY_STANDALONE_LINUX_API;ENABLE_RUNTIME_GI;ENABLE_MOVIES;ENABLE_NETWORK;ENABLE_CRUNCH_TEXTURE_COMPRESSION;ENABLE_CLUSTER_SYNC;ENABLE_CLUSTERINPUT;ENABLE_SPATIALTRACKING;ENABLE_MODULAR_UNITYENGINE_ASSEMBLIES;PLATFORM_SUPPORTS_SPLIT_GRAPHICS_JOBS;PLATFORM_USES_EXPLICIT_MEMORY_MANAGER_INITIALIZER;PLATFORM_SUPPORTS_DISPLAYINFO_API;ENABLE_MONO;NET_STANDARD_2_0;NET_STANDARD;NET_STANDARD_2_1;NETSTANDARD;NETSTANDARD2_1;ENABLE_PROFILER;DEBUG;TRACE;UNITY_ASSERTIONS;UNITY_EDITOR;UNITY_EDITOR_64;UNITY_EDITOR_LINUX;ENABLE_UNITY_COLLECTIONS_CHECKS;ENABLE_BURST_AOT;UNITY_TEAM_LICENSE;ENABLE_CUSTOM_RENDER_TEXTURE;ENABLE_DIRECTOR;ENABLE_LOCALIZATION;ENABLE_SPRITES;ENABLE_TERRAIN;ENABLE_TILEMAP;ENABLE_TIMELINE;ENABLE_INPUT_SYSTEM;ENABLE_LEGACY_INPUT_MANAGER;TEXTCORE_FONT_ENGINE_1_5_OR_NEWER;TEXTCORE_TEXT_ENGINE_1_5_OR_NEWER;TEXTCORE_FONT_ENGINE_1_6_OR_NEWER;HDRP_10_0_0_OR_NEWER;APP_UI_EDITOR_ONLY;__MICROSPLAT__;SENTIS_ANALYTICS_ENABLED;CSHARP_7_OR_LATER;CSHARP_7_3_OR_NEWER</DefineConstants>
+    <DefineConstants>UNITY_6000_6_7;UNITY_6000_6;UNITY_6000;UNITY_5_3_OR_NEWER;UNITY_5_4_OR_NEWER;UNITY_5_5_OR_NEWER;UNITY_5_6_OR_NEWER;UNITY_2017_1_OR_NEWER;UNITY_2017_2_OR_NEWER;UNITY_2017_3_OR_NEWER;UNITY_2017_4_OR_NEWER;UNITY_2018_1_OR_NEWER;UNITY_2018_2_OR_NEWER;UNITY_2018_3_OR_NEWER;UNITY_2018_4_OR_NEWER;UNITY_2019_1_OR_NEWER;UNITY_2019_2_OR_NEWER;UNITY_2019_3_OR_NEWER;UNITY_2019_4_OR_NEWER;UNITY_2020_1_OR_NEWER;UNITY_2020_2_OR_NEWER;UNITY_2020_3_OR_NEWER;UNITY_2021_1_OR_NEWER;UNITY_2021_2_OR_NEWER;UNITY_2021_3_OR_NEWER;UNITY_2022_1_OR_NEWER;UNITY_2022_2_OR_NEWER;UNITY_2022_3_OR_NEWER;UNITY_2023_1_OR_NEWER;UNITY_2023_2_OR_NEWER;UNITY_2023_3_OR_NEWER;UNITY_6000_0_OR_NEWER;UNITY_6000_1_OR_NEWER;UNITY_6000_2_OR_NEWER;UNITY_6000_3_OR_NEWER;UNITY_6000_4_OR_NEWER;UNITY_6000_5_OR_NEWER;UNITY_6000_6_OR_NEWER;PLATFORM_ARCH_64;UNITY_64;UNITY_INCLUDE_TESTS;ENABLE_AUDIO;ENABLE_AUDIO_SCRIPTABLE_PIPELINE;ENABLE_BURST;ENABLE_CACHING;ENABLE_CLOTH;ENABLE_MICROPHONE;ENABLE_MULTIPLE_DISPLAYS;ENABLE_PHYSICS;ENABLE_TEXTURE_STREAMING;ENABLE_VIRTUALTEXTURING;ENABLE_LZMA;ENABLE_UNITYEVENTS;ENABLE_VR;ENABLE_WEBCAM;ENABLE_UNITYWEBREQUEST;ENABLE_WWW;ENABLE_CLOUD_SERVICES;ENABLE_CLOUD_SERVICES_ADS;ENABLE_CLOUD_SERVICES_USE_WEBREQUEST;ENABLE_UNITY_CONSENT;ENABLE_UNITY_CLOUD_IDENTIFIERS;ENABLE_CLOUD_SERVICES_CRASH_REPORTING;ENABLE_CLOUD_SERVICES_PURCHASING;ENABLE_CLOUD_SERVICES_ANALYTICS;ENABLE_CLOUD_SERVICES_BUILD;ENABLE_EDITOR_GAME_SERVICES;ENABLE_UNITY_GAME_SERVICES_ANALYTICS_SUPPORT;ENABLE_CLOUD_LICENSE;ENABLE_EDITOR_HUB_LICENSE;ENABLE_WEBSOCKET_CLIENT;ENABLE_GENERATE_NATIVE_PLUGINS_FOR_ASSEMBLIES_API;ENABLE_DIRECTOR_AUDIO;ENABLE_DIRECTOR_TEXTURE;ENABLE_MANAGED_JOBS;ENABLE_MANAGED_TRANSFORM_JOBS;ENABLE_MANAGED_ANIMATION_JOBS;ENABLE_MANAGED_AUDIO_JOBS;ENABLE_MANAGED_UNITYTLS;INCLUDE_DYNAMIC_GI;ENABLE_SCRIPTING_GC_WBARRIERS;PLATFORM_SUPPORTS_MONO;RENDER_SOFTWARE_CURSOR;ENABLE_MARSHALLING_TESTS;ENABLE_VIDEO;ENABLE_NAVIGATION_OFFMESHLINK_TO_NAVMESHLINK;ENABLE_ACCELERATOR_CLIENT_DEBUGGING;TEXTCORE_1_0_OR_NEWER;EDITOR_ONLY_NAVMESH_BUILDER_DEPRECATED;INCLUDE_UNIFIED_RAYTRACING_COMPUTE_BACKEND;INCLUDE_UNIFIED_RAYTRACING_HARDWARE_BACKEND;PLATFORM_STANDALONE_LINUX;PLATFORM_STANDALONE;UNITY_STANDALONE_LINUX;UNITY_STANDALONE;UNITY_STANDALONE_LINUX_API;ENABLE_RUNTIME_GI;ENABLE_MOVIES;ENABLE_NETWORK;ENABLE_CRUNCH_TEXTURE_COMPRESSION;ENABLE_CLUSTER_SYNC;ENABLE_CLUSTERINPUT;ENABLE_SPATIALTRACKING;ENABLE_MODULAR_UNITYENGINE_ASSEMBLIES;PLATFORM_SUPPORTS_SPLIT_GRAPHICS_JOBS;PLATFORM_USES_EXPLICIT_MEMORY_MANAGER_INITIALIZER;PLATFORM_SUPPORTS_DISPLAYINFO_API;ENABLE_MONO;NET_STANDARD_2_0;NET_STANDARD;NET_STANDARD_2_1;NETSTANDARD;NETSTANDARD2_1;ENABLE_PROFILER;UNITY_INCLUDE_INSTRUMENTATION;DEBUG;TRACE;UNITY_ASSERTIONS;UNITY_ENABLE_CHECKS;UNITY_EDITOR;UNITY_EDITOR_64;UNITY_EDITOR_LINUX;ENABLE_UNITY_COLLECTIONS_CHECKS;ENABLE_BURST_AOT;UNITY_TEAM_LICENSE;ENABLE_CUSTOM_RENDER_TEXTURE;ENABLE_DIRECTOR;ENABLE_LOCALIZATION;ENABLE_SPRITES;ENABLE_TERRAIN;ENABLE_TILEMAP;ENABLE_TIMELINE;ENABLE_INPUT_SYSTEM;ENABLE_LEGACY_INPUT_MANAGER;TEXTCORE_FONT_ENGINE_1_5_OR_NEWER;TEXTCORE_TEXT_ENGINE_1_5_OR_NEWER;TEXTCORE_FONT_ENGINE_1_6_OR_NEWER;HDRP_10_0_0_OR_NEWER;APP_UI_EDITOR_ONLY;__MICROSPLAT__;SENTIS_ANALYTICS_ENABLED;CSHARP_7_OR_LATER;CSHARP_7_3_OR_NEWER</DefineConstants>
     <AllowUnsafeBlocks>False</AllowUnsafeBlocks>
   </PropertyGroup>
   <PropertyGroup>
@@ -40,168 +40,170 @@
     <UnityProjectGeneratorStyle>SDK</UnityProjectGeneratorStyle>
     <UnityProjectType>Game:1</UnityProjectType>
     <UnityBuildTarget>StandaloneLinux64:24</UnityBuildTarget>
-    <UnityVersion>6000.5.9f1</UnityVersion>
+    <UnityVersion>6000.6.7f1</UnityVersion>
   </PropertyGroup>
   <ItemGroup>
-    <Analyzer Include="/var/home/rodrigo/Documentos/repos/ROH/src/Unity/ReignOfHumanae.Unity/Assets/Packages/MessagePackAnalyzer.3.1.4/analyzers/roslyn4.3/cs/MessagePack.SourceGenerator.dll" />
-    <Analyzer Include="/var/home/rodrigo/Documentos/repos/ROH/src/Unity/ReignOfHumanae.Unity/Assets/Packages/MessagePackAnalyzer.3.1.4/analyzers/roslyn4.3/cs/MessagePack.Analyzers.CodeFixes.dll" />
-    <Analyzer Include="/var/home/rodrigo/Unity/Hub/Editor/6000.5.9f1/Editor/Data/Tools/BuildPipeline/Unity.SourceGenerators/Unity.SourceGenerators.dll" />
-    <Analyzer Include="/var/home/rodrigo/Unity/Hub/Editor/6000.5.9f1/Editor/Data/Tools/BuildPipeline/Unity.SourceGenerators/Unity.Properties.SourceGenerator.dll" />
-    <Analyzer Include="/var/home/rodrigo/Unity/Hub/Editor/6000.5.9f1/Editor/Data/Tools/BuildPipeline/Unity.SourceGenerators/Unity.UIToolkit.SourceGenerator.dll" />
-    <Analyzer Include="/var/home/rodrigo/Unity/Hub/Editor/6000.5.9f1/Editor/Data/Tools/BuildPipeline/Unity.Analyzers.Common/Unity.Analyzers.Common.dll" />
-    <Analyzer Include="/var/home/rodrigo/Unity/Hub/Editor/6000.5.9f1/Editor/Data/Tools/BuildPipeline/Unity.Analyzers.LongLiving/Unity.Analyzers.LongLiving.dll" />
-    <Analyzer Include="/var/home/rodrigo/Documentos/repos/ROH/src/Unity/ReignOfHumanae.Unity/Library/PackageCache/com.unity.entities@074720327ec0/Unity.Entities/SourceGenerators/JobEntityGenerator.dll" />
-    <Analyzer Include="/var/home/rodrigo/Documentos/repos/ROH/src/Unity/ReignOfHumanae.Unity/Library/PackageCache/com.unity.entities@074720327ec0/Unity.Entities/SourceGenerators/SystemGenerator.dll" />
-    <Analyzer Include="/var/home/rodrigo/Documentos/repos/ROH/src/Unity/ReignOfHumanae.Unity/Library/PackageCache/com.unity.entities@074720327ec0/Unity.Entities/SourceGenerators/Unity.Entities.Analyzer.dll" />
-    <Analyzer Include="/var/home/rodrigo/Documentos/repos/ROH/src/Unity/ReignOfHumanae.Unity/Library/PackageCache/com.unity.entities@074720327ec0/Unity.Entities/SourceGenerators/SystemGenerator.LambdaJobs.dll" />
-    <Analyzer Include="/var/home/rodrigo/Documentos/repos/ROH/src/Unity/ReignOfHumanae.Unity/Library/PackageCache/com.unity.entities@074720327ec0/Unity.Entities/SourceGenerators/SystemGenerator.SystemAPI.QueryBuilder.dll" />
-    <Analyzer Include="/var/home/rodrigo/Documentos/repos/ROH/src/Unity/ReignOfHumanae.Unity/Library/PackageCache/com.unity.entities@074720327ec0/Unity.Entities/SourceGenerators/SystemGenerator.SystemAPI.dll" />
-    <Analyzer Include="/var/home/rodrigo/Documentos/repos/ROH/src/Unity/ReignOfHumanae.Unity/Library/PackageCache/com.unity.entities@074720327ec0/Unity.Entities/SourceGenerators/SystemGenerator.SystemAPI.Query.dll" />
-    <Analyzer Include="/var/home/rodrigo/Documentos/repos/ROH/src/Unity/ReignOfHumanae.Unity/Library/PackageCache/com.unity.entities@074720327ec0/Unity.Entities/SourceGenerators/SystemGenerator.Common.dll" />
-    <Analyzer Include="/var/home/rodrigo/Documentos/repos/ROH/src/Unity/ReignOfHumanae.Unity/Library/PackageCache/com.unity.entities@074720327ec0/Unity.Entities/SourceGenerators/Common.dll" />
-    <Analyzer Include="/var/home/rodrigo/Documentos/repos/ROH/src/Unity/ReignOfHumanae.Unity/Library/PackageCache/com.unity.entities@074720327ec0/Unity.Entities/SourceGenerators/SystemGenerator.EntityQueryBulkOperations.dll" />
-    <Analyzer Include="/var/home/rodrigo/Documentos/repos/ROH/src/Unity/ReignOfHumanae.Unity/Library/PackageCache/com.unity.entities@074720327ec0/Unity.Entities/SourceGenerators/Unity.Entities.Analyzer.CodeFixes.dll" />
-    <Analyzer Include="/var/home/rodrigo/Documentos/repos/ROH/src/Unity/ReignOfHumanae.Unity/Library/PackageCache/com.unity.ai.inference@9a123aee5df7/Runtime/Core/SourceGenerator/SourceGenerators.dll" />
-    <Analyzer Include="/var/home/rodrigo/Documentos/repos/ROH/src/Unity/ReignOfHumanae.Unity/Library/PackageCache/com.unity.dt.app-ui@b097002a00c2/Runtime/SourceGenerators/netstandard2.0/EnumToLowerCase.dll" />
-    <Analyzer Include="/var/home/rodrigo/Documentos/repos/ROH/src/Unity/ReignOfHumanae.Unity/Library/PackageCache/com.unity.dt.app-ui@b097002a00c2/Runtime/MVVM/SourceGenerators/netstandard2.0/MVVMSourceGenerators.dll" />
-    <Analyzer Include="/var/home/rodrigo/Unity/Hub/Editor/6000.5.9f1/Editor/Data/BCLExtensions/TargetingPacks/netstandard2.1/analyzers/dotnet/roslyn4.0/cs/Microsoft.Extensions.Logging.Generators.dll" />
-    <Analyzer Include="/var/home/rodrigo/Unity/Hub/Editor/6000.5.9f1/Editor/Data/BCLExtensions/TargetingPacks/netstandard2.1/analyzers/dotnet/roslyn4.0/cs/System.Text.Json.SourceGeneration.dll" />
+    <Analyzer Include="/var/home/rodrigo/Documentos/repos/ROH-ReignOfHumanae/src/Unity/ReignOfHumanae.Unity/Assets/Packages/MessagePackAnalyzer.3.1.4/analyzers/roslyn4.3/cs/MessagePack.SourceGenerator.dll" />
+    <Analyzer Include="/var/home/rodrigo/Documentos/repos/ROH-ReignOfHumanae/src/Unity/ReignOfHumanae.Unity/Assets/Packages/MessagePackAnalyzer.3.1.4/analyzers/roslyn4.3/cs/MessagePack.Analyzers.CodeFixes.dll" />
+    <Analyzer Include="/var/home/rodrigo/Unity/Hub/Editor/6000.6.7f1/Editor/Data/Tools/BuildPipeline/Unity.SourceGenerators/Unity.SourceGenerators.dll" />
+    <Analyzer Include="/var/home/rodrigo/Unity/Hub/Editor/6000.6.7f1/Editor/Data/Tools/BuildPipeline/Unity.SourceGenerators/Unity.Properties.SourceGenerator.dll" />
+    <Analyzer Include="/var/home/rodrigo/Unity/Hub/Editor/6000.6.7f1/Editor/Data/Tools/BuildPipeline/Unity.SourceGenerators/Unity.UIToolkit.SourceGenerator.dll" />
+    <Analyzer Include="/var/home/rodrigo/Unity/Hub/Editor/6000.6.7f1/Editor/Data/Tools/BuildPipeline/Unity.Analyzers/Unity.Analyzers.Common.dll" />
+    <Analyzer Include="/var/home/rodrigo/Unity/Hub/Editor/6000.6.7f1/Editor/Data/Tools/BuildPipeline/Unity.Analyzers/Unity.Analyzers.LongLiving.dll" />
+    <Analyzer Include="/var/home/rodrigo/Documentos/repos/ROH-ReignOfHumanae/src/Unity/ReignOfHumanae.Unity/Library/PackageCache/com.unity.entities@97d868586fc1/Unity.Entities/SourceGenerators/JobEntityGenerator.dll" />
+    <Analyzer Include="/var/home/rodrigo/Documentos/repos/ROH-ReignOfHumanae/src/Unity/ReignOfHumanae.Unity/Library/PackageCache/com.unity.entities@97d868586fc1/Unity.Entities/SourceGenerators/SystemGenerator.dll" />
+    <Analyzer Include="/var/home/rodrigo/Documentos/repos/ROH-ReignOfHumanae/src/Unity/ReignOfHumanae.Unity/Library/PackageCache/com.unity.entities@97d868586fc1/Unity.Entities/SourceGenerators/Unity.Entities.Analyzer.dll" />
+    <Analyzer Include="/var/home/rodrigo/Documentos/repos/ROH-ReignOfHumanae/src/Unity/ReignOfHumanae.Unity/Library/PackageCache/com.unity.entities@97d868586fc1/Unity.Entities/SourceGenerators/SystemGenerator.LambdaJobs.dll" />
+    <Analyzer Include="/var/home/rodrigo/Documentos/repos/ROH-ReignOfHumanae/src/Unity/ReignOfHumanae.Unity/Library/PackageCache/com.unity.entities@97d868586fc1/Unity.Entities/SourceGenerators/SystemGenerator.SystemAPI.QueryBuilder.dll" />
+    <Analyzer Include="/var/home/rodrigo/Documentos/repos/ROH-ReignOfHumanae/src/Unity/ReignOfHumanae.Unity/Library/PackageCache/com.unity.entities@97d868586fc1/Unity.Entities/SourceGenerators/SystemGenerator.SystemAPI.dll" />
+    <Analyzer Include="/var/home/rodrigo/Documentos/repos/ROH-ReignOfHumanae/src/Unity/ReignOfHumanae.Unity/Library/PackageCache/com.unity.entities@97d868586fc1/Unity.Entities/SourceGenerators/SystemGenerator.SystemAPI.Query.dll" />
+    <Analyzer Include="/var/home/rodrigo/Documentos/repos/ROH-ReignOfHumanae/src/Unity/ReignOfHumanae.Unity/Library/PackageCache/com.unity.entities@97d868586fc1/Unity.Entities/SourceGenerators/SystemGenerator.Common.dll" />
+    <Analyzer Include="/var/home/rodrigo/Documentos/repos/ROH-ReignOfHumanae/src/Unity/ReignOfHumanae.Unity/Library/PackageCache/com.unity.entities@97d868586fc1/Unity.Entities/SourceGenerators/Common.dll" />
+    <Analyzer Include="/var/home/rodrigo/Documentos/repos/ROH-ReignOfHumanae/src/Unity/ReignOfHumanae.Unity/Library/PackageCache/com.unity.entities@97d868586fc1/Unity.Entities/SourceGenerators/SystemGenerator.EntityQueryBulkOperations.dll" />
+    <Analyzer Include="/var/home/rodrigo/Documentos/repos/ROH-ReignOfHumanae/src/Unity/ReignOfHumanae.Unity/Library/PackageCache/com.unity.entities@97d868586fc1/Unity.Entities/SourceGenerators/Unity.Entities.Analyzer.CodeFixes.dll" />
+    <Analyzer Include="/var/home/rodrigo/Documentos/repos/ROH-ReignOfHumanae/src/Unity/ReignOfHumanae.Unity/Library/PackageCache/com.unity.ai.inference@9a123aee5df7/Runtime/Core/SourceGenerator/SourceGenerators.dll" />
+    <Analyzer Include="/var/home/rodrigo/Documentos/repos/ROH-ReignOfHumanae/src/Unity/ReignOfHumanae.Unity/Library/PackageCache/com.unity.dt.app-ui@8606a9847e5b/Runtime/SourceGenerators/netstandard2.0/EnumToLowerCase.dll" />
+    <Analyzer Include="/var/home/rodrigo/Documentos/repos/ROH-ReignOfHumanae/src/Unity/ReignOfHumanae.Unity/Library/PackageCache/com.unity.dt.app-ui@8606a9847e5b/Runtime/SourceGenerators/netstandard2.0/UxmlCloneTreeGenerator.dll" />
+    <Analyzer Include="/var/home/rodrigo/Documentos/repos/ROH-ReignOfHumanae/src/Unity/ReignOfHumanae.Unity/Library/PackageCache/com.unity.dt.app-ui@8606a9847e5b/Runtime/MVVM/SourceGenerators/netstandard2.0/MVVMSourceGenerators.dll" />
+    <Analyzer Include="/var/home/rodrigo/Unity/Hub/Editor/6000.6.7f1/Editor/Data/BCLExtensions/TargetingPacks/netstandard2.1/analyzers/dotnet/roslyn4.0/cs/Microsoft.Extensions.Logging.Generators.dll" />
+    <Analyzer Include="/var/home/rodrigo/Unity/Hub/Editor/6000.6.7f1/Editor/Data/BCLExtensions/TargetingPacks/netstandard2.1/analyzers/dotnet/roslyn4.0/cs/System.Text.Json.SourceGeneration.dll" />
   </ItemGroup>
   <ItemGroup>
     <Compile Include="Assets/LB3D/CrabMonster/LB3DGameManager.cs" />
+    <Compile Include="Assets/_ROH/UI/HUD/PopUp/PopUpService.cs" />
     <Compile Include="Assets/Fillefranz/Tools/Tools/DataTypes.cs" />
-    <Compile Include="Assets/Scripts/Models/Configuration/ConfigurationModel.cs" />
+    <Compile Include="Assets/_ROH/Core/Models/Character/DefenseStatus.cs" />
+    <Compile Include="Assets/_ROH/Core/Models/Character/Position/PlayerPositionMessage.cs" />
     <Compile Include="Assets/3Dynamite/Real Ivy/Scripts/Runtime/RTBranchContainer.cs" />
     <Compile Include="Assets/3Dynamite/Real Ivy/Scripts/Common/IvyPreset.cs" />
-    <Compile Include="Assets/Scripts/Connection/WebSocket/MessagePackBootstrap.cs" />
+    <Compile Include="Assets/_ROH/Characters/Player/PlayerAnimator.cs" />
     <Compile Include="Assets/Visual Design Cafe/Nature Renderer Demo/Scripts/OpenWebsiteButton.cs" />
-    <Compile Include="Assets/Scripts/Models/Character/CharacterInventory.cs" />
-    <Compile Include="Assets/UI/Scripts/PlayerStatusView.cs" />
     <Compile Include="Assets/Scripts/Update/TerrainGenerator/Scripts/Generators/TexturesGenerator.cs" />
-    <Compile Include="Assets/Scripts/Models/Version/GameVersionFileModel.cs" />
-    <Compile Include="Assets/Scripts/Connection/WebSocket/GameMessagePackResolver.cs" />
-    <Compile Include="Assets/Scripts/Connection/WebSocket/IRealtimeSocket.cs" />
-    <Compile Include="Assets/Scripts/Models/Account/UserModel.cs" />
+    <Compile Include="Assets/_ROH/Networking/Connection/ApiConfiguration/ApiClient.cs" />
+    <Compile Include="Assets/_ROH/Core/Models/Character/Position/RotationModel.cs" />
+    <Compile Include="Assets/_ROH/Characters/Player/PlayerService.cs" />
     <Compile Include="Assets/Scripts/Update/UpdateService.cs" />
-    <Compile Include="Assets/Scripts/Player/ClickToMove.cs" />
     <Compile Include="Assets/EDEN_ErosionTools/Scripts/GPU/EDEN_ErosionTools.cs" />
     <Compile Include="Assets/ExplosiveLLC/Fighter Pack Bundle FREE/Demo Elements/Code/InputHelper.cs" />
     <Compile Include="Assets/3Dynamite/Real Ivy/SampleResources/Scripts/IvyCaster.cs" />
     <Compile Include="Assets/3Dynamite/Real Ivy/Scripts/Common/GrowthBuilder.cs" />
     <Compile Include="Assets/3Dynamite/Real Ivy/Scripts/Common/RealIvyMathUtils.cs" />
-    <Compile Include="Assets/Scripts/Connection/WebSocket/RealtimeEnvelopeFormatter.cs" />
-    <Compile Include="Assets/Scripts/PopUp/PopUpService.cs" />
+    <Compile Include="Assets/_ROH/UI/Login/LoginService.cs" />
     <Compile Include="Assets/3Dynamite/Real Ivy/Scripts/Runtime/RTIvyContainer.cs" />
     <Compile Include="Assets/3Dynamite/Real Ivy/Scripts/Common/BranchPoint.cs" />
     <Compile Include="Assets/EDEN_ErosionTools/Scripts/GPU/EDEN_Hydraulics.cs" />
-    <Compile Include="Assets/Scripts/Models/Character/PlayerAnimationState.cs" />
+    <Compile Include="Assets/_ROH/Networking/Connection/WebSocket/GameMessagePackResolver.cs" />
     <Compile Include="Assets/Visual Design Cafe/Nature Renderer Demo/Scripts/CompileShaders.cs" />
+    <Compile Include="Assets/_ROH/Core/Models/Character/Skill.cs" />
     <Compile Include="Assets/EDEN_Painter/Scripts/EDEN_Terrain_Painter.cs" />
+    <Compile Include="Assets/_ROH/Core/Models/Login/LoginModel.cs" />
+    <Compile Include="Assets/_ROH/Core/Models/Response/PaginatedModel.cs" />
+    <Compile Include="Assets/_ROH/UI/Login/CharacterListUI.cs" />
+    <Compile Include="Assets/_ROH/Characters/Player/ClickToMove.cs" />
     <Compile Include="Assets/3Dynamite/Real Ivy/Scripts/Runtime/Baked/RTIvy.cs" />
+    <Compile Include="Assets/_ROH/UI/Scripts/PlayerStatusView.cs" />
     <Compile Include="Assets/Visual Design Cafe/Nature Renderer/Runtime/NatureRenderer.SRP.cs" />
     <Compile Include="Assets/EDEN_Populator/Scripts/EDEN_Terrain_Populator.cs" />
-    <Compile Include="Assets/Scripts/Models/Character/CharacterSkill.cs" />
-    <Compile Include="Assets/Scripts/Models/Character/Status.cs" />
+    <Compile Include="Assets/_ROH/Characters/Player/RemotePlayerInterpolator.cs" />
     <Compile Include="Assets/ExplosiveLLC/Fighter Pack Bundle FREE/Demo Elements/Code/IKHands.cs" />
-    <Compile Include="Assets/Scripts/Helpers/DefaultResponseHelper.cs" />
-    <Compile Include="Assets/Scripts/Connection/Api/ApiLoginService.cs" />
-    <Compile Include="Assets/Scripts/Models/Character/Position/PlayerPositionMessage.cs" />
     <Compile Include="Assets/Scripts/Update/TerrainGenerator/Scripts/Generators/TreeGenerator.cs" />
-    <Compile Include="Assets/Scripts/Models/Character/DefenseStatus.cs" />
-    <Compile Include="Assets/Scripts/DayTime/DayNightCycleController.cs" />
-    <Compile Include="Assets/Scripts/Player/PlayerStatusHUDController.cs" />
+    <Compile Include="Assets/_ROH/World/Biomes/DayTime/DayNightCycleController.cs" />
     <Compile Include="Assets/Forst/CTI Runtime Components/CTI Runtime Components HDRP 12plus/Scripts/CTI_HDRP_CustomWind.cs" />
     <Compile Include="Assets/3Dynamite/Real Ivy/Scripts/Common/EditorMeshBuilder.cs" />
-    <Compile Include="Assets/Scripts/Models/Character/EffectType.cs" />
     <Compile Include="Assets/EDEN_Painter/Scripts/EDENTextureData.cs" />
+    <Compile Include="Assets/_ROH/Core/Models/Character/CharacterSkill.cs" />
     <Compile Include="Assets/ExplosiveLLC/Fighter Pack Bundle FREE/Demo Elements/Code/FighterAnimationDemoFREE.cs" />
-    <Compile Include="Assets/Scripts/Helpers/UnityMainThreadDispatcher.cs" />
+    <Compile Include="Assets/_ROH/Core/Models/Account/UserModel.cs" />
     <Compile Include="Assets/Idle MoCap/DemoScene/idle_mocap_follow_player.cs" />
     <Compile Include="Assets/3Dynamite/Real Ivy/Scripts/Runtime/Baked/RuntimeBakedIvy.cs" />
-    <Compile Include="Assets/Scripts/Connection/Api/ApiCharacterService.cs" />
+    <Compile Include="Assets/_ROH/Core/Models/Character/Race.cs" />
+    <Compile Include="Assets/_ROH/UI/Login/NewCharacter.cs" />
     <Compile Include="Assets/3Dynamite/Real Ivy/Scripts/Runtime/RuntimeGrowthParameters.cs" />
     <Compile Include="Assets/3Dynamite/Real Ivy/Scripts/Common/IvyContainer.cs" />
+    <Compile Include="Assets/_ROH/Core/Models/Character/EquippedItems.cs" />
     <Compile Include="Assets/3Dynamite/Real Ivy/Scripts/Common/BranchContainer.cs" />
+    <Compile Include="Assets/_ROH/Core/Helpers/ObjectPropertyGetter.cs" />
     <Compile Include="Assets/3Dynamite/Real Ivy/Scripts/Common/LeafPoint.cs" />
+    <Compile Include="Assets/_ROH/UI/Login/CharacterListItem.cs" />
     <Compile Include="Assets/3Dynamite/Real Ivy/SampleResources/Scripts/PlayerController.cs" />
+    <Compile Include="Assets/_ROH/Characters/Player/CameraMovements.cs" />
     <Compile Include="Assets/Fillefranz/Tools/Tools/ExtensionMethods.cs" />
-    <Compile Include="Assets/Scripts/Login/NewCharacter.cs" />
     <Compile Include="Assets/TerrainDemoScene_HDRP/Scripts/SceneAnnotation.cs" />
-    <Compile Include="Assets/Scripts/Helpers/ObjectPropertyGetter.cs" />
-    <Compile Include="Assets/Scripts/Configurations/InitialConfiguration.cs" />
+    <Compile Include="Assets/_ROH/Core/Models/Character/Position/PlayerPositionModel.cs" />
     <Compile Include="Assets/3Dynamite/Real Ivy/Scripts/Runtime/RTVertexData.cs" />
     <Compile Include="Assets/PalmTreePack/Offer/Asset_Store_Offers.cs" />
-    <Compile Include="Assets/Scripts/Player/CameraMovements.cs" />
     <Compile Include="Assets/3Dynamite/Real Ivy/Scripts/Runtime/IvyController.cs" />
     <Compile Include="Assets/3Dynamite/Real Ivy/Scripts/Runtime/Procedural/RuntimeProceduralIvy.cs" />
     <Compile Include="Assets/TerrainDemoScene_HDRP/Scripts/TerrainTreeToggle.cs" />
     <Compile Include="Assets/ExplosiveLLC/Fighter Pack Bundle FREE/Demo Elements/Code/CrafterControllerFREE.cs" />
     <Compile Include="Assets/Awesome Dog Mocap/Sample Dances/Demo/FlyCamera.cs" />
     <Compile Include="Assets/3Dynamite/Real Ivy/Scripts/Common/IvyInfo.cs" />
-    <Compile Include="Assets/Scripts/Models/Character/Skill.cs" />
+    <Compile Include="Assets/_ROH/Core/Helpers/GameState.cs" />
     <Compile Include="Assets/3Dynamite/Real Ivy/Scripts/Common/IvyParameters.cs" />
     <Compile Include="Assets/Visual Design Cafe/Nature Renderer Demo/Scripts/UseReferenceCamera.cs" />
+    <Compile Include="Assets/_ROH/Core/Models/Character/CharacterInventory.cs" />
     <Compile Include="Assets/3Dynamite/Real Ivy/SampleResources/Scripts/RigidbodyFirstPersonController.cs" />
-    <Compile Include="Assets/Scripts/Models/Login/LoginModel.cs" />
-    <Compile Include="Assets/Scripts/Helpers/GameState.cs" />
+    <Compile Include="Assets/_ROH/Core/Models/Character/PlayerAnimationState.cs" />
+    <Compile Include="Assets/_ROH/Core/Models/Account/AccountModel.cs" />
     <Compile Include="Assets/Visual Design Cafe/Nature Renderer Demo/Scripts/CloneTerrain.cs" />
-    <Compile Include="Assets/Scripts/Login/LoginService.cs" />
     <Compile Include="Assets/Forst/Lux Instant Vegetation/Core/Scripts/LuxInstantWind.cs" />
     <Compile Include="Assets/Visual Design Cafe/Nature Renderer Demo/Scripts/RuntimeEditing.cs" />
-    <Compile Include="Assets/Scripts/Connection/ApiConfiguration/ApiClient.cs" />
-    <Compile Include="Assets/Scripts/Login/CharacterListItem.cs" />
-    <Compile Include="Assets/Scripts/Models/Response/PaginatedModel.cs" />
-    <Compile Include="Assets/Scripts/Models/Character/Position/PositionModel.cs" />
+    <Compile Include="Assets/_ROH/Networking/Connection/WebSocket/MessagePackBootstrap.cs" />
     <Compile Include="Assets/TreePackVol.1/Sample/LB_CameraMove.cs" />
-    <Compile Include="Assets/Scripts/Player/PlayerMovements.cs" />
-    <Compile Include="Assets/Scripts/Helpers/DataManager.cs" />
+    <Compile Include="Assets/_ROH/Networking/Connection/WebSocket/WebSocketService.cs" />
+    <Compile Include="Assets/_ROH/Networking/Connection/WebSocket/IRealtimeSocket.cs" />
+    <Compile Include="Assets/_ROH/UI/Chat/GlobalChatController.cs" />
     <Compile Include="Assets/Scripts/Update/TerrainGenerator/Scripts/Abstract/IGenerator.cs" />
+    <Compile Include="Assets/_ROH/Characters/Player/PlayerMovements.cs" />
     <Compile Include="Assets/ExplosiveLLC/Fighter Pack Bundle FREE/Demo Elements/Code/SmoothFollow.cs" />
     <Compile Include="Assets/Fillefranz/Tools/Tools/Helper.cs" />
     <Compile Include="Assets/3Dynamite/Real Ivy/Scripts/Runtime/Baked/RTBakedMeshBuilder.cs" />
-    <Compile Include="Assets/Scripts/Models/Character/CharacterModel.cs" />
+    <Compile Include="Assets/_ROH/Networking/Connection/Api/ApiLoginService.cs" />
+    <Compile Include="Assets/_ROH/Core/Models/Response/DefaultResponse.cs" />
     <Compile Include="Assets/Mixamo/Magic Pack/Demo/CameraScroll.cs" />
+    <Compile Include="Assets/_ROH/Core/Models/Version/GameVersionModel.cs" />
     <Compile Include="Assets/ExplosiveLLC/Fighter Pack Bundle FREE/Demo Elements/Code/CameraControl.cs" />
     <Compile Include="Assets/Waldemarst/Broccoli/Controller/BroccoTreeController_1_2_5.cs" />
-    <Compile Include="Assets/Scripts/Models/Character/HandRing.cs" />
+    <Compile Include="Assets/_ROH/World/Terrains/TerrainHelper/TerrainConnector.cs" />
     <Compile Include="Assets/DoubleL/Demo/DemoCameraController.cs" />
-    <Compile Include="Assets/Scripts/Models/Response/DefaultResponse.cs" />
-    <Compile Include="Assets/Scripts/Models/Version/GameVersionModel.cs" />
+    <Compile Include="Assets/_ROH/Core/Configurations/InitialConfiguration.cs" />
+    <Compile Include="Assets/_ROH/Core/Models/Character/Position/PositionModel.cs" />
     <Compile Include="Assets/Scripts/Update/TerrainGenerator/Scripts/Maps/PerlinMap.cs" />
     <Compile Include="Assets/3Dynamite/Real Ivy/Scripts/Common/EditorIvyGrowth.cs" />
-    <Compile Include="Assets/Scripts/Player/PlayerService.cs" />
+    <Compile Include="Assets/_ROH/Core/Models/Character/Status.cs" />
+    <Compile Include="Assets/_ROH/Core/Models/Version/GameVersionFileModel.cs" />
+    <Compile Include="Assets/_ROH/Core/Models/Configuration/ConfigurationModel.cs" />
     <Compile Include="Assets/Forst/Lux Instant Vegetation/Core/Scripts/LuxSyncWindSettings.cs" />
     <Compile Include="Assets/Rocks and Boulders 2/Shaders/RotateGameObject.cs" />
-    <Compile Include="Assets/Scripts/Models/Character/EquippedItems.cs" />
     <Compile Include="Assets/3Dynamite/Real Ivy/SampleResources/Scripts/PlaceTargetWithMouse.cs" />
     <Compile Include="Assets/EDEN_ErosionTools/Scripts/GPU/EDEN_Wind.cs" />
-    <Compile Include="Assets/Scripts/Models/Character/Position/NearbyPlayerMessage.cs" />
     <Compile Include="Assets/3Dynamite/Real Ivy/Scripts/Common/BranchSegment.cs" />
+    <Compile Include="Assets/_ROH/Core/Models/Character/HandRing.cs" />
+    <Compile Include="Assets/_ROH/Core/Helpers/UnityMainThreadDispatcher.cs" />
+    <Compile Include="Assets/_ROH/Core/Models/Character/CharacterModel.cs" />
+    <Compile Include="Assets/_ROH/Core/Helpers/DataManager.cs" />
     <Compile Include="Assets/Mountain Terrain rocks and tree/Script/Camera/FlyCameraControl.cs" />
     <Compile Include="Assets/LB3D/CrabMonster/Scripts/Rikayon.cs" />
     <Compile Include="Assets/Kevin Iglesias/Human Animations/Scripts/SpineProxy.cs" />
-    <Compile Include="Assets/Scripts/Models/Character/Position/PlayerPositionModel.cs" />
-    <Compile Include="Assets/Scripts/Models/File/FileModel.cs" />
+    <Compile Include="Assets/_ROH/Core/Helpers/DefaultResponseHelper.cs" />
     <Compile Include="Assets/3Dynamite/Real Ivy/SampleResources/Scripts/MouseLook.cs" />
     <Compile Include="Assets/Scripts/Update/TerrainGenerator/Scripts/Generators/HeightsGenerator.cs" />
     <Compile Include="Assets/Visual Design Cafe/Nature Renderer Demo/Scripts/RenderPipelineLighting.cs" />
-    <Compile Include="Assets/Scripts/Models/Character/Race.cs" />
-    <Compile Include="Assets/Scripts/Models/Account/AccountModel.cs" />
-    <Compile Include="Assets/Scripts/Login/CharacterListUI.cs" />
+    <Compile Include="Assets/_ROH/Core/Models/Character/Position/NearbyPlayerMessage.cs" />
     <Compile Include="Assets/3Dynamite/Real Ivy/Scripts/Common/InfoPool.cs" />
     <Compile Include="Assets/Scripts/Update/TerrainGenerator/Scripts/Abstract/IMap.cs" />
-    <Compile Include="Assets/Scripts/Connection/WebSocket/WebSocketService.cs" />
-    <Compile Include="Assets/Scripts/TerrainHelper/TerrainConnector.cs" />
-    <Compile Include="Assets/Scripts/Player/RemotePlayerInterpolator.cs" />
+    <Compile Include="Assets/_ROH/Networking/Connection/Api/ApiCharacterService.cs" />
     <Compile Include="Assets/Scripts/Update/TerrainGenerator/Scripts/Maps/FalloffMap.cs" />
     <Compile Include="Assets/3Dynamite/Real Ivy/Scripts/Runtime/Procedural/RTIvyGrowth.cs" />
-    <Compile Include="Assets/Scripts/Models/Character/Position/RotationModel.cs" />
-    <Compile Include="Assets/Scripts/Player/PlayerAnimator.cs" />
+    <Compile Include="Assets/_ROH/Core/Models/Character/AttackStatus.cs" />
     <Compile Include="Assets/3Dynamite/Real Ivy/Scripts/Common/Constants.cs" />
     <Compile Include="Assets/3Dynamite/Real Ivy/Scripts/Runtime/RTMeshData.cs" />
-    <Compile Include="Assets/Scripts/Models/Character/AttackStatus.cs" />
-    <Compile Include="Assets/Scripts/Connection/Api/ApiVersionService.cs" />
+    <Compile Include="Assets/_ROH/Characters/Player/PlayerStatusHUDController.cs" />
+    <Compile Include="Assets/_ROH/Core/Models/Character/EffectType.cs" />
+    <Compile Include="Assets/_ROH/Core/Models/File/FileModel.cs" />
     <Compile Include="Assets/3Dynamite/Real Ivy/Scripts/Runtime/RTLeafPoint.cs" />
+    <Compile Include="Assets/_ROH/Networking/Connection/Api/ApiVersionService.cs" />
+    <Compile Include="Assets/_ROH/Networking/Connection/WebSocket/RealtimeEnvelopeFormatter.cs" />
     <Compile Include="Assets/Martial Art Animations Sample/DisplayAnimation.cs" />
     <Compile Include="Assets/3Dynamite/Real Ivy/Scripts/Runtime/RTBranchPoint.cs" />
     <Compile Include="Assets/Scripts/Update/TerrainGenerator/Scripts/Generators/GrassGenerator.cs" />
@@ -256,6 +258,7 @@
     <None Include="Assets/EnviromentEffectsShaders/Shaders/Moss.shader" />
     <None Include="Assets/TextMesh Pro/Shaders/TMP_SDF SSD.shader" />
     <None Include="Assets/Packages/System.Collections.Immutable.8.0.0/LICENSE.TXT" />
+    <None Include="Assets/ThirdParty/Newtonsoft.Json/Newtonsoft.Json.dll" />
     <None Include="Assets/TerrainDemoScene_HDRP/Scripts/Resources/SceneAnnotation.uxml" />
     <None Include="Assets/Forst/Lux Instant Vegetation/Core/Shaders/Includes/Utilities.hlsl" />
     <None Include="Assets/Forst/Conifers [BOTD]/Render Pipeline Support/HDRP/Known Issues.txt" />
@@ -369,579 +372,607 @@
   </ItemGroup>
   <ItemGroup>
     <Reference Include="UnityEngine">
-      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.5.9f1/Editor/Data/Managed/UnityEngine/UnityEngine.dll</HintPath>
+      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.6.7f1/Editor/Data/Managed/UnityEngine/UnityEngine.dll</HintPath>
       <Private>False</Private>
     </Reference>
     <Reference Include="Unity.Scripting">
-      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.5.9f1/Editor/Data/Managed/UnityEngine/Unity.Scripting.dll</HintPath>
+      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.6.7f1/Editor/Data/Managed/Bootstrap/Unity.Scripting.dll</HintPath>
       <Private>False</Private>
     </Reference>
     <Reference Include="UnityEngine.AIModule">
-      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.5.9f1/Editor/Data/Managed/UnityEngine/UnityEngine.AIModule.dll</HintPath>
+      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.6.7f1/Editor/Data/Managed/UnityEngine/UnityEngine.AIModule.dll</HintPath>
       <Private>False</Private>
     </Reference>
     <Reference Include="UnityEngine.AccessibilityModule">
-      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.5.9f1/Editor/Data/Managed/UnityEngine/UnityEngine.AccessibilityModule.dll</HintPath>
+      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.6.7f1/Editor/Data/Managed/UnityEngine/UnityEngine.AccessibilityModule.dll</HintPath>
       <Private>False</Private>
     </Reference>
     <Reference Include="UnityEngine.AdaptivePerformanceModule">
-      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.5.9f1/Editor/Data/Managed/UnityEngine/UnityEngine.AdaptivePerformanceModule.dll</HintPath>
+      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.6.7f1/Editor/Data/Managed/UnityEngine/UnityEngine.AdaptivePerformanceModule.dll</HintPath>
       <Private>False</Private>
     </Reference>
     <Reference Include="UnityEngine.AndroidJNIModule">
-      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.5.9f1/Editor/Data/Managed/UnityEngine/UnityEngine.AndroidJNIModule.dll</HintPath>
+      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.6.7f1/Editor/Data/Managed/UnityEngine/UnityEngine.AndroidJNIModule.dll</HintPath>
       <Private>False</Private>
     </Reference>
     <Reference Include="UnityEngine.AnimationModule">
-      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.5.9f1/Editor/Data/Managed/UnityEngine/UnityEngine.AnimationModule.dll</HintPath>
+      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.6.7f1/Editor/Data/Managed/UnityEngine/UnityEngine.AnimationModule.dll</HintPath>
       <Private>False</Private>
     </Reference>
     <Reference Include="UnityEngine.AssetBundleModule">
-      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.5.9f1/Editor/Data/Managed/UnityEngine/UnityEngine.AssetBundleModule.dll</HintPath>
+      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.6.7f1/Editor/Data/Managed/UnityEngine/UnityEngine.AssetBundleModule.dll</HintPath>
       <Private>False</Private>
     </Reference>
     <Reference Include="UnityEngine.AudioModule">
-      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.5.9f1/Editor/Data/Managed/UnityEngine/UnityEngine.AudioModule.dll</HintPath>
+      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.6.7f1/Editor/Data/Managed/UnityEngine/UnityEngine.AudioModule.dll</HintPath>
+      <Private>False</Private>
+    </Reference>
+    <Reference Include="UnityEngine.BurstModule">
+      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.6.7f1/Editor/Data/Managed/UnityEngine/UnityEngine.BurstModule.dll</HintPath>
       <Private>False</Private>
     </Reference>
     <Reference Include="UnityEngine.ClothModule">
-      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.5.9f1/Editor/Data/Managed/UnityEngine/UnityEngine.ClothModule.dll</HintPath>
+      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.6.7f1/Editor/Data/Managed/UnityEngine/UnityEngine.ClothModule.dll</HintPath>
       <Private>False</Private>
     </Reference>
     <Reference Include="UnityEngine.ClusterInputModule">
-      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.5.9f1/Editor/Data/Managed/UnityEngine/UnityEngine.ClusterInputModule.dll</HintPath>
+      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.6.7f1/Editor/Data/Managed/UnityEngine/UnityEngine.ClusterInputModule.dll</HintPath>
       <Private>False</Private>
     </Reference>
     <Reference Include="UnityEngine.ClusterRendererModule">
-      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.5.9f1/Editor/Data/Managed/UnityEngine/UnityEngine.ClusterRendererModule.dll</HintPath>
+      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.6.7f1/Editor/Data/Managed/UnityEngine/UnityEngine.ClusterRendererModule.dll</HintPath>
       <Private>False</Private>
     </Reference>
     <Reference Include="UnityEngine.ContentLoadModule">
-      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.5.9f1/Editor/Data/Managed/UnityEngine/UnityEngine.ContentLoadModule.dll</HintPath>
+      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.6.7f1/Editor/Data/Managed/UnityEngine/UnityEngine.ContentLoadModule.dll</HintPath>
       <Private>False</Private>
     </Reference>
     <Reference Include="UnityEngine.CoreModule">
-      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.5.9f1/Editor/Data/Managed/UnityEngine/UnityEngine.CoreModule.dll</HintPath>
+      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.6.7f1/Editor/Data/Managed/UnityEngine/UnityEngine.CoreModule.dll</HintPath>
       <Private>False</Private>
     </Reference>
     <Reference Include="UnityEngine.CrashReportingModule">
-      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.5.9f1/Editor/Data/Managed/UnityEngine/UnityEngine.CrashReportingModule.dll</HintPath>
+      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.6.7f1/Editor/Data/Managed/UnityEngine/UnityEngine.CrashReportingModule.dll</HintPath>
       <Private>False</Private>
     </Reference>
     <Reference Include="UnityEngine.DSPGraphModule">
-      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.5.9f1/Editor/Data/Managed/UnityEngine/UnityEngine.DSPGraphModule.dll</HintPath>
+      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.6.7f1/Editor/Data/Managed/UnityEngine/UnityEngine.DSPGraphModule.dll</HintPath>
       <Private>False</Private>
     </Reference>
     <Reference Include="UnityEngine.DirectorModule">
-      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.5.9f1/Editor/Data/Managed/UnityEngine/UnityEngine.DirectorModule.dll</HintPath>
+      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.6.7f1/Editor/Data/Managed/UnityEngine/UnityEngine.DirectorModule.dll</HintPath>
       <Private>False</Private>
     </Reference>
     <Reference Include="UnityEngine.GIModule">
-      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.5.9f1/Editor/Data/Managed/UnityEngine/UnityEngine.GIModule.dll</HintPath>
+      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.6.7f1/Editor/Data/Managed/UnityEngine/UnityEngine.GIModule.dll</HintPath>
       <Private>False</Private>
     </Reference>
     <Reference Include="UnityEngine.GameCenterModule">
-      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.5.9f1/Editor/Data/Managed/UnityEngine/UnityEngine.GameCenterModule.dll</HintPath>
+      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.6.7f1/Editor/Data/Managed/UnityEngine/UnityEngine.GameCenterModule.dll</HintPath>
       <Private>False</Private>
     </Reference>
     <Reference Include="UnityEngine.GraphicsStateCollectionSerializerModule">
-      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.5.9f1/Editor/Data/Managed/UnityEngine/UnityEngine.GraphicsStateCollectionSerializerModule.dll</HintPath>
+      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.6.7f1/Editor/Data/Managed/UnityEngine/UnityEngine.GraphicsStateCollectionSerializerModule.dll</HintPath>
       <Private>False</Private>
     </Reference>
     <Reference Include="UnityEngine.GridModule">
-      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.5.9f1/Editor/Data/Managed/UnityEngine/UnityEngine.GridModule.dll</HintPath>
+      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.6.7f1/Editor/Data/Managed/UnityEngine/UnityEngine.GridModule.dll</HintPath>
       <Private>False</Private>
     </Reference>
     <Reference Include="UnityEngine.HierarchyModule">
-      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.5.9f1/Editor/Data/Managed/UnityEngine/UnityEngine.HierarchyModule.dll</HintPath>
+      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.6.7f1/Editor/Data/Managed/UnityEngine/UnityEngine.HierarchyModule.dll</HintPath>
       <Private>False</Private>
     </Reference>
     <Reference Include="UnityEngine.HierarchyCoreModule">
-      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.5.9f1/Editor/Data/Managed/UnityEngine/UnityEngine.HierarchyCoreModule.dll</HintPath>
+      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.6.7f1/Editor/Data/Managed/UnityEngine/UnityEngine.HierarchyCoreModule.dll</HintPath>
       <Private>False</Private>
     </Reference>
     <Reference Include="UnityEngine.HotReloadModule">
-      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.5.9f1/Editor/Data/Managed/UnityEngine/UnityEngine.HotReloadModule.dll</HintPath>
+      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.6.7f1/Editor/Data/Managed/UnityEngine/UnityEngine.HotReloadModule.dll</HintPath>
       <Private>False</Private>
     </Reference>
     <Reference Include="UnityEngine.IMGUIModule">
-      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.5.9f1/Editor/Data/Managed/UnityEngine/UnityEngine.IMGUIModule.dll</HintPath>
+      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.6.7f1/Editor/Data/Managed/UnityEngine/UnityEngine.IMGUIModule.dll</HintPath>
       <Private>False</Private>
     </Reference>
     <Reference Include="UnityEngine.IdentifiersModule">
-      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.5.9f1/Editor/Data/Managed/UnityEngine/UnityEngine.IdentifiersModule.dll</HintPath>
+      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.6.7f1/Editor/Data/Managed/UnityEngine/UnityEngine.IdentifiersModule.dll</HintPath>
       <Private>False</Private>
     </Reference>
     <Reference Include="UnityEngine.ImageConversionModule">
-      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.5.9f1/Editor/Data/Managed/UnityEngine/UnityEngine.ImageConversionModule.dll</HintPath>
+      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.6.7f1/Editor/Data/Managed/UnityEngine/UnityEngine.ImageConversionModule.dll</HintPath>
       <Private>False</Private>
     </Reference>
     <Reference Include="UnityEngine.InputModule">
-      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.5.9f1/Editor/Data/Managed/UnityEngine/UnityEngine.InputModule.dll</HintPath>
+      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.6.7f1/Editor/Data/Managed/UnityEngine/UnityEngine.InputModule.dll</HintPath>
       <Private>False</Private>
     </Reference>
     <Reference Include="UnityEngine.InputForUIModule">
-      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.5.9f1/Editor/Data/Managed/UnityEngine/UnityEngine.InputForUIModule.dll</HintPath>
+      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.6.7f1/Editor/Data/Managed/UnityEngine/UnityEngine.InputForUIModule.dll</HintPath>
       <Private>False</Private>
     </Reference>
     <Reference Include="UnityEngine.InputLegacyModule">
-      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.5.9f1/Editor/Data/Managed/UnityEngine/UnityEngine.InputLegacyModule.dll</HintPath>
+      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.6.7f1/Editor/Data/Managed/UnityEngine/UnityEngine.InputLegacyModule.dll</HintPath>
       <Private>False</Private>
     </Reference>
     <Reference Include="UnityEngine.JSONSerializeModule">
-      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.5.9f1/Editor/Data/Managed/UnityEngine/UnityEngine.JSONSerializeModule.dll</HintPath>
+      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.6.7f1/Editor/Data/Managed/UnityEngine/UnityEngine.JSONSerializeModule.dll</HintPath>
       <Private>False</Private>
     </Reference>
     <Reference Include="UnityEngine.LocalizationModule">
-      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.5.9f1/Editor/Data/Managed/UnityEngine/UnityEngine.LocalizationModule.dll</HintPath>
+      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.6.7f1/Editor/Data/Managed/UnityEngine/UnityEngine.LocalizationModule.dll</HintPath>
+      <Private>False</Private>
+    </Reference>
+    <Reference Include="UnityEngine.ManagedKernelModule">
+      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.6.7f1/Editor/Data/Managed/UnityEngine/UnityEngine.ManagedKernelModule.dll</HintPath>
       <Private>False</Private>
     </Reference>
     <Reference Include="UnityEngine.MarshallingModule">
-      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.5.9f1/Editor/Data/Managed/UnityEngine/UnityEngine.MarshallingModule.dll</HintPath>
+      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.6.7f1/Editor/Data/Managed/UnityEngine/UnityEngine.MarshallingModule.dll</HintPath>
       <Private>False</Private>
     </Reference>
     <Reference Include="UnityEngine.MathematicsModule">
-      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.5.9f1/Editor/Data/Managed/UnityEngine/UnityEngine.MathematicsModule.dll</HintPath>
+      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.6.7f1/Editor/Data/Managed/UnityEngine/UnityEngine.MathematicsModule.dll</HintPath>
       <Private>False</Private>
     </Reference>
     <Reference Include="UnityEngine.MultiplayerModule">
-      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.5.9f1/Editor/Data/Managed/UnityEngine/UnityEngine.MultiplayerModule.dll</HintPath>
+      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.6.7f1/Editor/Data/Managed/UnityEngine/UnityEngine.MultiplayerModule.dll</HintPath>
       <Private>False</Private>
     </Reference>
     <Reference Include="UnityEngine.ParticleSystemModule">
-      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.5.9f1/Editor/Data/Managed/UnityEngine/UnityEngine.ParticleSystemModule.dll</HintPath>
+      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.6.7f1/Editor/Data/Managed/UnityEngine/UnityEngine.ParticleSystemModule.dll</HintPath>
       <Private>False</Private>
     </Reference>
     <Reference Include="UnityEngine.PerformanceReportingModule">
-      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.5.9f1/Editor/Data/Managed/UnityEngine/UnityEngine.PerformanceReportingModule.dll</HintPath>
+      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.6.7f1/Editor/Data/Managed/UnityEngine/UnityEngine.PerformanceReportingModule.dll</HintPath>
       <Private>False</Private>
     </Reference>
     <Reference Include="UnityEngine.PhysicsModule">
-      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.5.9f1/Editor/Data/Managed/UnityEngine/UnityEngine.PhysicsModule.dll</HintPath>
+      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.6.7f1/Editor/Data/Managed/UnityEngine/UnityEngine.PhysicsModule.dll</HintPath>
       <Private>False</Private>
     </Reference>
     <Reference Include="UnityEngine.Physics2DModule">
-      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.5.9f1/Editor/Data/Managed/UnityEngine/UnityEngine.Physics2DModule.dll</HintPath>
+      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.6.7f1/Editor/Data/Managed/UnityEngine/UnityEngine.Physics2DModule.dll</HintPath>
       <Private>False</Private>
     </Reference>
     <Reference Include="UnityEngine.PhysicsBackendPhysXModule">
-      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.5.9f1/Editor/Data/Managed/UnityEngine/UnityEngine.PhysicsBackendPhysXModule.dll</HintPath>
+      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.6.7f1/Editor/Data/Managed/UnityEngine/UnityEngine.PhysicsBackendPhysXModule.dll</HintPath>
       <Private>False</Private>
     </Reference>
     <Reference Include="UnityEngine.PhysicsCore2DModule">
-      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.5.9f1/Editor/Data/Managed/UnityEngine/UnityEngine.PhysicsCore2DModule.dll</HintPath>
+      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.6.7f1/Editor/Data/Managed/UnityEngine/UnityEngine.PhysicsCore2DModule.dll</HintPath>
       <Private>False</Private>
     </Reference>
     <Reference Include="UnityEngine.PropertiesModule">
-      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.5.9f1/Editor/Data/Managed/UnityEngine/UnityEngine.PropertiesModule.dll</HintPath>
+      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.6.7f1/Editor/Data/Managed/UnityEngine/UnityEngine.PropertiesModule.dll</HintPath>
       <Private>False</Private>
     </Reference>
     <Reference Include="UnityEngine.RenderAs2DModule">
-      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.5.9f1/Editor/Data/Managed/UnityEngine/UnityEngine.RenderAs2DModule.dll</HintPath>
+      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.6.7f1/Editor/Data/Managed/UnityEngine/UnityEngine.RenderAs2DModule.dll</HintPath>
       <Private>False</Private>
     </Reference>
     <Reference Include="UnityEngine.RuntimeInitializeOnLoadManagerInitializerModule">
-      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.5.9f1/Editor/Data/Managed/UnityEngine/UnityEngine.RuntimeInitializeOnLoadManagerInitializerModule.dll</HintPath>
+      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.6.7f1/Editor/Data/Managed/UnityEngine/UnityEngine.RuntimeInitializeOnLoadManagerInitializerModule.dll</HintPath>
       <Private>False</Private>
     </Reference>
     <Reference Include="UnityEngine.ScreenCaptureModule">
-      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.5.9f1/Editor/Data/Managed/UnityEngine/UnityEngine.ScreenCaptureModule.dll</HintPath>
+      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.6.7f1/Editor/Data/Managed/UnityEngine/UnityEngine.ScreenCaptureModule.dll</HintPath>
       <Private>False</Private>
     </Reference>
     <Reference Include="UnityEngine.ScriptingModule">
-      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.5.9f1/Editor/Data/Managed/UnityEngine/UnityEngine.ScriptingModule.dll</HintPath>
+      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.6.7f1/Editor/Data/Managed/UnityEngine/UnityEngine.ScriptingModule.dll</HintPath>
       <Private>False</Private>
     </Reference>
     <Reference Include="UnityEngine.ShaderVariantAnalyticsModule">
-      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.5.9f1/Editor/Data/Managed/UnityEngine/UnityEngine.ShaderVariantAnalyticsModule.dll</HintPath>
-      <Private>False</Private>
-    </Reference>
-    <Reference Include="UnityEngine.SharedInternalsModule">
-      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.5.9f1/Editor/Data/Managed/UnityEngine/UnityEngine.SharedInternalsModule.dll</HintPath>
+      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.6.7f1/Editor/Data/Managed/UnityEngine/UnityEngine.ShaderVariantAnalyticsModule.dll</HintPath>
       <Private>False</Private>
     </Reference>
     <Reference Include="UnityEngine.SpriteMaskModule">
-      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.5.9f1/Editor/Data/Managed/UnityEngine/UnityEngine.SpriteMaskModule.dll</HintPath>
+      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.6.7f1/Editor/Data/Managed/UnityEngine/UnityEngine.SpriteMaskModule.dll</HintPath>
       <Private>False</Private>
     </Reference>
     <Reference Include="UnityEngine.SpriteShapeModule">
-      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.5.9f1/Editor/Data/Managed/UnityEngine/UnityEngine.SpriteShapeModule.dll</HintPath>
+      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.6.7f1/Editor/Data/Managed/UnityEngine/UnityEngine.SpriteShapeModule.dll</HintPath>
       <Private>False</Private>
     </Reference>
     <Reference Include="UnityEngine.StreamingModule">
-      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.5.9f1/Editor/Data/Managed/UnityEngine/UnityEngine.StreamingModule.dll</HintPath>
+      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.6.7f1/Editor/Data/Managed/UnityEngine/UnityEngine.StreamingModule.dll</HintPath>
       <Private>False</Private>
     </Reference>
     <Reference Include="UnityEngine.SubstanceModule">
-      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.5.9f1/Editor/Data/Managed/UnityEngine/UnityEngine.SubstanceModule.dll</HintPath>
+      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.6.7f1/Editor/Data/Managed/UnityEngine/UnityEngine.SubstanceModule.dll</HintPath>
       <Private>False</Private>
     </Reference>
     <Reference Include="UnityEngine.SubsystemsModule">
-      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.5.9f1/Editor/Data/Managed/UnityEngine/UnityEngine.SubsystemsModule.dll</HintPath>
+      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.6.7f1/Editor/Data/Managed/UnityEngine/UnityEngine.SubsystemsModule.dll</HintPath>
       <Private>False</Private>
     </Reference>
     <Reference Include="UnityEngine.TLSModule">
-      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.5.9f1/Editor/Data/Managed/UnityEngine/UnityEngine.TLSModule.dll</HintPath>
+      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.6.7f1/Editor/Data/Managed/UnityEngine/UnityEngine.TLSModule.dll</HintPath>
       <Private>False</Private>
     </Reference>
     <Reference Include="UnityEngine.TerrainModule">
-      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.5.9f1/Editor/Data/Managed/UnityEngine/UnityEngine.TerrainModule.dll</HintPath>
+      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.6.7f1/Editor/Data/Managed/UnityEngine/UnityEngine.TerrainModule.dll</HintPath>
       <Private>False</Private>
     </Reference>
     <Reference Include="UnityEngine.TerrainPhysicsModule">
-      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.5.9f1/Editor/Data/Managed/UnityEngine/UnityEngine.TerrainPhysicsModule.dll</HintPath>
+      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.6.7f1/Editor/Data/Managed/UnityEngine/UnityEngine.TerrainPhysicsModule.dll</HintPath>
       <Private>False</Private>
     </Reference>
     <Reference Include="UnityEngine.TextCoreFontEngineModule">
-      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.5.9f1/Editor/Data/Managed/UnityEngine/UnityEngine.TextCoreFontEngineModule.dll</HintPath>
+      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.6.7f1/Editor/Data/Managed/UnityEngine/UnityEngine.TextCoreFontEngineModule.dll</HintPath>
       <Private>False</Private>
     </Reference>
     <Reference Include="UnityEngine.TextCoreTextEngineModule">
-      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.5.9f1/Editor/Data/Managed/UnityEngine/UnityEngine.TextCoreTextEngineModule.dll</HintPath>
+      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.6.7f1/Editor/Data/Managed/UnityEngine/UnityEngine.TextCoreTextEngineModule.dll</HintPath>
       <Private>False</Private>
     </Reference>
     <Reference Include="UnityEngine.TextRenderingModule">
-      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.5.9f1/Editor/Data/Managed/UnityEngine/UnityEngine.TextRenderingModule.dll</HintPath>
+      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.6.7f1/Editor/Data/Managed/UnityEngine/UnityEngine.TextRenderingModule.dll</HintPath>
       <Private>False</Private>
     </Reference>
     <Reference Include="UnityEngine.TilemapModule">
-      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.5.9f1/Editor/Data/Managed/UnityEngine/UnityEngine.TilemapModule.dll</HintPath>
+      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.6.7f1/Editor/Data/Managed/UnityEngine/UnityEngine.TilemapModule.dll</HintPath>
       <Private>False</Private>
     </Reference>
     <Reference Include="UnityEngine.U2DRuntimeModule">
-      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.5.9f1/Editor/Data/Managed/UnityEngine/UnityEngine.U2DRuntimeModule.dll</HintPath>
+      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.6.7f1/Editor/Data/Managed/UnityEngine/UnityEngine.U2DRuntimeModule.dll</HintPath>
       <Private>False</Private>
     </Reference>
     <Reference Include="UnityEngine.UIModule">
-      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.5.9f1/Editor/Data/Managed/UnityEngine/UnityEngine.UIModule.dll</HintPath>
+      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.6.7f1/Editor/Data/Managed/UnityEngine/UnityEngine.UIModule.dll</HintPath>
       <Private>False</Private>
     </Reference>
     <Reference Include="UnityEngine.UIElementsModule">
-      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.5.9f1/Editor/Data/Managed/UnityEngine/UnityEngine.UIElementsModule.dll</HintPath>
+      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.6.7f1/Editor/Data/Managed/UnityEngine/UnityEngine.UIElementsModule.dll</HintPath>
       <Private>False</Private>
     </Reference>
     <Reference Include="UnityEngine.UmbraModule">
-      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.5.9f1/Editor/Data/Managed/UnityEngine/UnityEngine.UmbraModule.dll</HintPath>
+      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.6.7f1/Editor/Data/Managed/UnityEngine/UnityEngine.UmbraModule.dll</HintPath>
       <Private>False</Private>
     </Reference>
     <Reference Include="UnityEngine.UnityAnalyticsModule">
-      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.5.9f1/Editor/Data/Managed/UnityEngine/UnityEngine.UnityAnalyticsModule.dll</HintPath>
+      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.6.7f1/Editor/Data/Managed/UnityEngine/UnityEngine.UnityAnalyticsModule.dll</HintPath>
       <Private>False</Private>
     </Reference>
     <Reference Include="UnityEngine.UnityAnalyticsCommonModule">
-      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.5.9f1/Editor/Data/Managed/UnityEngine/UnityEngine.UnityAnalyticsCommonModule.dll</HintPath>
+      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.6.7f1/Editor/Data/Managed/UnityEngine/UnityEngine.UnityAnalyticsCommonModule.dll</HintPath>
       <Private>False</Private>
     </Reference>
     <Reference Include="UnityEngine.UnityConnectModule">
-      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.5.9f1/Editor/Data/Managed/UnityEngine/UnityEngine.UnityConnectModule.dll</HintPath>
+      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.6.7f1/Editor/Data/Managed/UnityEngine/UnityEngine.UnityConnectModule.dll</HintPath>
       <Private>False</Private>
     </Reference>
     <Reference Include="UnityEngine.UnityConsentModule">
-      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.5.9f1/Editor/Data/Managed/UnityEngine/UnityEngine.UnityConsentModule.dll</HintPath>
+      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.6.7f1/Editor/Data/Managed/UnityEngine/UnityEngine.UnityConsentModule.dll</HintPath>
       <Private>False</Private>
     </Reference>
     <Reference Include="UnityEngine.UnityCurlModule">
-      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.5.9f1/Editor/Data/Managed/UnityEngine/UnityEngine.UnityCurlModule.dll</HintPath>
+      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.6.7f1/Editor/Data/Managed/UnityEngine/UnityEngine.UnityCurlModule.dll</HintPath>
       <Private>False</Private>
     </Reference>
     <Reference Include="UnityEngine.UnityWebRequestModule">
-      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.5.9f1/Editor/Data/Managed/UnityEngine/UnityEngine.UnityWebRequestModule.dll</HintPath>
+      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.6.7f1/Editor/Data/Managed/UnityEngine/UnityEngine.UnityWebRequestModule.dll</HintPath>
       <Private>False</Private>
     </Reference>
     <Reference Include="UnityEngine.UnityWebRequestAssetBundleModule">
-      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.5.9f1/Editor/Data/Managed/UnityEngine/UnityEngine.UnityWebRequestAssetBundleModule.dll</HintPath>
+      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.6.7f1/Editor/Data/Managed/UnityEngine/UnityEngine.UnityWebRequestAssetBundleModule.dll</HintPath>
       <Private>False</Private>
     </Reference>
     <Reference Include="UnityEngine.UnityWebRequestAudioModule">
-      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.5.9f1/Editor/Data/Managed/UnityEngine/UnityEngine.UnityWebRequestAudioModule.dll</HintPath>
+      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.6.7f1/Editor/Data/Managed/UnityEngine/UnityEngine.UnityWebRequestAudioModule.dll</HintPath>
       <Private>False</Private>
     </Reference>
     <Reference Include="UnityEngine.UnityWebRequestTextureModule">
-      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.5.9f1/Editor/Data/Managed/UnityEngine/UnityEngine.UnityWebRequestTextureModule.dll</HintPath>
+      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.6.7f1/Editor/Data/Managed/UnityEngine/UnityEngine.UnityWebRequestTextureModule.dll</HintPath>
       <Private>False</Private>
     </Reference>
     <Reference Include="UnityEngine.UnityWebRequestWWWModule">
-      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.5.9f1/Editor/Data/Managed/UnityEngine/UnityEngine.UnityWebRequestWWWModule.dll</HintPath>
+      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.6.7f1/Editor/Data/Managed/UnityEngine/UnityEngine.UnityWebRequestWWWModule.dll</HintPath>
       <Private>False</Private>
     </Reference>
     <Reference Include="UnityEngine.VFXModule">
-      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.5.9f1/Editor/Data/Managed/UnityEngine/UnityEngine.VFXModule.dll</HintPath>
+      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.6.7f1/Editor/Data/Managed/UnityEngine/UnityEngine.VFXModule.dll</HintPath>
       <Private>False</Private>
     </Reference>
     <Reference Include="UnityEngine.VectorGraphicsModule">
-      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.5.9f1/Editor/Data/Managed/UnityEngine/UnityEngine.VectorGraphicsModule.dll</HintPath>
+      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.6.7f1/Editor/Data/Managed/UnityEngine/UnityEngine.VectorGraphicsModule.dll</HintPath>
       <Private>False</Private>
     </Reference>
     <Reference Include="UnityEngine.VehiclesModule">
-      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.5.9f1/Editor/Data/Managed/UnityEngine/UnityEngine.VehiclesModule.dll</HintPath>
+      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.6.7f1/Editor/Data/Managed/UnityEngine/UnityEngine.VehiclesModule.dll</HintPath>
       <Private>False</Private>
     </Reference>
     <Reference Include="UnityEngine.VideoModule">
-      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.5.9f1/Editor/Data/Managed/UnityEngine/UnityEngine.VideoModule.dll</HintPath>
+      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.6.7f1/Editor/Data/Managed/UnityEngine/UnityEngine.VideoModule.dll</HintPath>
       <Private>False</Private>
     </Reference>
     <Reference Include="UnityEngine.VirtualTexturingModule">
-      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.5.9f1/Editor/Data/Managed/UnityEngine/UnityEngine.VirtualTexturingModule.dll</HintPath>
+      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.6.7f1/Editor/Data/Managed/UnityEngine/UnityEngine.VirtualTexturingModule.dll</HintPath>
       <Private>False</Private>
     </Reference>
     <Reference Include="UnityEngine.WindModule">
-      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.5.9f1/Editor/Data/Managed/UnityEngine/UnityEngine.WindModule.dll</HintPath>
+      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.6.7f1/Editor/Data/Managed/UnityEngine/UnityEngine.WindModule.dll</HintPath>
       <Private>False</Private>
     </Reference>
     <Reference Include="UnityEngine.XRModule">
-      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.5.9f1/Editor/Data/Managed/UnityEngine/UnityEngine.XRModule.dll</HintPath>
+      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.6.7f1/Editor/Data/Managed/UnityEngine/UnityEngine.XRModule.dll</HintPath>
       <Private>False</Private>
     </Reference>
     <Reference Include="UnityEditor">
-      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.5.9f1/Editor/Data/Managed/UnityEngine/UnityEditor.dll</HintPath>
+      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.6.7f1/Editor/Data/Managed/UnityEngine/UnityEditor.dll</HintPath>
       <Private>False</Private>
     </Reference>
     <Reference Include="UnityEditor.AIModule">
-      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.5.9f1/Editor/Data/Managed/UnityEngine/UnityEditor.AIModule.dll</HintPath>
+      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.6.7f1/Editor/Data/Managed/UnityEngine/UnityEditor.AIModule.dll</HintPath>
       <Private>False</Private>
     </Reference>
     <Reference Include="UnityEditor.AccessibilityModule">
-      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.5.9f1/Editor/Data/Managed/UnityEngine/UnityEditor.AccessibilityModule.dll</HintPath>
+      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.6.7f1/Editor/Data/Managed/UnityEngine/UnityEditor.AccessibilityModule.dll</HintPath>
       <Private>False</Private>
     </Reference>
     <Reference Include="UnityEditor.AdaptivePerformanceModule">
-      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.5.9f1/Editor/Data/Managed/UnityEngine/UnityEditor.AdaptivePerformanceModule.dll</HintPath>
+      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.6.7f1/Editor/Data/Managed/UnityEngine/UnityEditor.AdaptivePerformanceModule.dll</HintPath>
+      <Private>False</Private>
+    </Reference>
+    <Reference Include="UnityEditor.AnimationWindowModule">
+      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.6.7f1/Editor/Data/Managed/UnityEngine/UnityEditor.AnimationWindowModule.dll</HintPath>
       <Private>False</Private>
     </Reference>
     <Reference Include="UnityEditor.AssetComplianceModule">
-      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.5.9f1/Editor/Data/Managed/UnityEngine/UnityEditor.AssetComplianceModule.dll</HintPath>
+      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.6.7f1/Editor/Data/Managed/UnityEngine/UnityEditor.AssetComplianceModule.dll</HintPath>
+      <Private>False</Private>
+    </Reference>
+    <Reference Include="UnityEditor.BuildAnalysisModule">
+      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.6.7f1/Editor/Data/Managed/UnityEngine/UnityEditor.BuildAnalysisModule.dll</HintPath>
       <Private>False</Private>
     </Reference>
     <Reference Include="UnityEditor.BuildProfileModule">
-      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.5.9f1/Editor/Data/Managed/UnityEngine/UnityEditor.BuildProfileModule.dll</HintPath>
+      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.6.7f1/Editor/Data/Managed/UnityEngine/UnityEditor.BuildProfileModule.dll</HintPath>
+      <Private>False</Private>
+    </Reference>
+    <Reference Include="UnityEditor.BurstModule">
+      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.6.7f1/Editor/Data/Managed/UnityEngine/UnityEditor.BurstModule.dll</HintPath>
       <Private>False</Private>
     </Reference>
     <Reference Include="UnityEditor.ClothModule">
-      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.5.9f1/Editor/Data/Managed/UnityEngine/UnityEditor.ClothModule.dll</HintPath>
+      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.6.7f1/Editor/Data/Managed/UnityEngine/UnityEditor.ClothModule.dll</HintPath>
       <Private>False</Private>
     </Reference>
     <Reference Include="UnityEditor.ContentLoadModule">
-      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.5.9f1/Editor/Data/Managed/UnityEngine/UnityEditor.ContentLoadModule.dll</HintPath>
+      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.6.7f1/Editor/Data/Managed/UnityEngine/UnityEditor.ContentLoadModule.dll</HintPath>
       <Private>False</Private>
     </Reference>
     <Reference Include="UnityEditor.CoreBusinessMetricsModule">
-      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.5.9f1/Editor/Data/Managed/UnityEngine/UnityEditor.CoreBusinessMetricsModule.dll</HintPath>
+      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.6.7f1/Editor/Data/Managed/UnityEngine/UnityEditor.CoreBusinessMetricsModule.dll</HintPath>
       <Private>False</Private>
     </Reference>
     <Reference Include="UnityEditor.CoreModule">
-      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.5.9f1/Editor/Data/Managed/UnityEngine/UnityEditor.CoreModule.dll</HintPath>
+      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.6.7f1/Editor/Data/Managed/UnityEngine/UnityEditor.CoreModule.dll</HintPath>
       <Private>False</Private>
     </Reference>
     <Reference Include="UnityEditor.DeviceSimulatorModule">
-      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.5.9f1/Editor/Data/Managed/UnityEngine/UnityEditor.DeviceSimulatorModule.dll</HintPath>
+      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.6.7f1/Editor/Data/Managed/UnityEngine/UnityEditor.DeviceSimulatorModule.dll</HintPath>
       <Private>False</Private>
     </Reference>
     <Reference Include="UnityEditor.DiagnosticsModule">
-      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.5.9f1/Editor/Data/Managed/UnityEngine/UnityEditor.DiagnosticsModule.dll</HintPath>
+      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.6.7f1/Editor/Data/Managed/UnityEngine/UnityEditor.DiagnosticsModule.dll</HintPath>
       <Private>False</Private>
     </Reference>
     <Reference Include="UnityEditor.EditorToolbarModule">
-      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.5.9f1/Editor/Data/Managed/UnityEngine/UnityEditor.EditorToolbarModule.dll</HintPath>
+      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.6.7f1/Editor/Data/Managed/UnityEngine/UnityEditor.EditorToolbarModule.dll</HintPath>
       <Private>False</Private>
     </Reference>
     <Reference Include="UnityEditor.EmbreeModule">
-      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.5.9f1/Editor/Data/Managed/UnityEngine/UnityEditor.EmbreeModule.dll</HintPath>
+      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.6.7f1/Editor/Data/Managed/UnityEngine/UnityEditor.EmbreeModule.dll</HintPath>
       <Private>False</Private>
     </Reference>
     <Reference Include="UnityEditor.GIModule">
-      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.5.9f1/Editor/Data/Managed/UnityEngine/UnityEditor.GIModule.dll</HintPath>
+      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.6.7f1/Editor/Data/Managed/UnityEngine/UnityEditor.GIModule.dll</HintPath>
       <Private>False</Private>
     </Reference>
     <Reference Include="UnityEditor.GenericRemoteModule">
-      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.5.9f1/Editor/Data/Managed/UnityEngine/UnityEditor.GenericRemoteModule.dll</HintPath>
+      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.6.7f1/Editor/Data/Managed/UnityEngine/UnityEditor.GenericRemoteModule.dll</HintPath>
       <Private>False</Private>
     </Reference>
     <Reference Include="UnityEditor.GraphToolkitModule">
-      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.5.9f1/Editor/Data/Managed/UnityEngine/UnityEditor.GraphToolkitModule.dll</HintPath>
+      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.6.7f1/Editor/Data/Managed/UnityEngine/UnityEditor.GraphToolkitModule.dll</HintPath>
       <Private>False</Private>
     </Reference>
     <Reference Include="UnityEditor.GraphViewModule">
-      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.5.9f1/Editor/Data/Managed/UnityEngine/UnityEditor.GraphViewModule.dll</HintPath>
+      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.6.7f1/Editor/Data/Managed/UnityEngine/UnityEditor.GraphViewModule.dll</HintPath>
       <Private>False</Private>
     </Reference>
     <Reference Include="UnityEditor.GraphicsStateCollectionSerializerModule">
-      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.5.9f1/Editor/Data/Managed/UnityEngine/UnityEditor.GraphicsStateCollectionSerializerModule.dll</HintPath>
+      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.6.7f1/Editor/Data/Managed/UnityEngine/UnityEditor.GraphicsStateCollectionSerializerModule.dll</HintPath>
       <Private>False</Private>
     </Reference>
     <Reference Include="UnityEditor.GridAndSnapModule">
-      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.5.9f1/Editor/Data/Managed/UnityEngine/UnityEditor.GridAndSnapModule.dll</HintPath>
+      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.6.7f1/Editor/Data/Managed/UnityEngine/UnityEditor.GridAndSnapModule.dll</HintPath>
       <Private>False</Private>
     </Reference>
     <Reference Include="UnityEditor.GridModule">
-      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.5.9f1/Editor/Data/Managed/UnityEngine/UnityEditor.GridModule.dll</HintPath>
+      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.6.7f1/Editor/Data/Managed/UnityEngine/UnityEditor.GridModule.dll</HintPath>
       <Private>False</Private>
     </Reference>
     <Reference Include="UnityEditor.HierarchyModule">
-      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.5.9f1/Editor/Data/Managed/UnityEngine/UnityEditor.HierarchyModule.dll</HintPath>
+      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.6.7f1/Editor/Data/Managed/UnityEngine/UnityEditor.HierarchyModule.dll</HintPath>
       <Private>False</Private>
     </Reference>
     <Reference Include="UnityEditor.LightingModule">
-      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.5.9f1/Editor/Data/Managed/UnityEngine/UnityEditor.LightingModule.dll</HintPath>
+      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.6.7f1/Editor/Data/Managed/UnityEngine/UnityEditor.LightingModule.dll</HintPath>
       <Private>False</Private>
     </Reference>
     <Reference Include="UnityEditor.MathematicsModule">
-      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.5.9f1/Editor/Data/Managed/UnityEngine/UnityEditor.MathematicsModule.dll</HintPath>
+      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.6.7f1/Editor/Data/Managed/UnityEngine/UnityEditor.MathematicsModule.dll</HintPath>
       <Private>False</Private>
     </Reference>
     <Reference Include="UnityEditor.MediaModule">
-      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.5.9f1/Editor/Data/Managed/UnityEngine/UnityEditor.MediaModule.dll</HintPath>
+      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.6.7f1/Editor/Data/Managed/UnityEngine/UnityEditor.MediaModule.dll</HintPath>
       <Private>False</Private>
     </Reference>
     <Reference Include="UnityEditor.MultiplayerModule">
-      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.5.9f1/Editor/Data/Managed/UnityEngine/UnityEditor.MultiplayerModule.dll</HintPath>
+      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.6.7f1/Editor/Data/Managed/UnityEngine/UnityEditor.MultiplayerModule.dll</HintPath>
       <Private>False</Private>
     </Reference>
     <Reference Include="UnityEditor.Physics2DModule">
-      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.5.9f1/Editor/Data/Managed/UnityEngine/UnityEditor.Physics2DModule.dll</HintPath>
+      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.6.7f1/Editor/Data/Managed/UnityEngine/UnityEditor.Physics2DModule.dll</HintPath>
       <Private>False</Private>
     </Reference>
     <Reference Include="UnityEditor.PhysicsCore2DModule">
-      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.5.9f1/Editor/Data/Managed/UnityEngine/UnityEditor.PhysicsCore2DModule.dll</HintPath>
+      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.6.7f1/Editor/Data/Managed/UnityEngine/UnityEditor.PhysicsCore2DModule.dll</HintPath>
       <Private>False</Private>
     </Reference>
     <Reference Include="UnityEditor.PhysicsModule">
-      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.5.9f1/Editor/Data/Managed/UnityEngine/UnityEditor.PhysicsModule.dll</HintPath>
+      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.6.7f1/Editor/Data/Managed/UnityEngine/UnityEditor.PhysicsModule.dll</HintPath>
       <Private>False</Private>
     </Reference>
     <Reference Include="UnityEditor.PlayModeModule">
-      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.5.9f1/Editor/Data/Managed/UnityEngine/UnityEditor.PlayModeModule.dll</HintPath>
+      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.6.7f1/Editor/Data/Managed/UnityEngine/UnityEditor.PlayModeModule.dll</HintPath>
       <Private>False</Private>
     </Reference>
     <Reference Include="UnityEditor.PresetsUIModule">
-      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.5.9f1/Editor/Data/Managed/UnityEngine/UnityEditor.PresetsUIModule.dll</HintPath>
+      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.6.7f1/Editor/Data/Managed/UnityEngine/UnityEditor.PresetsUIModule.dll</HintPath>
       <Private>False</Private>
     </Reference>
     <Reference Include="UnityEditor.ProjectAuditorModule">
-      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.5.9f1/Editor/Data/Managed/UnityEngine/UnityEditor.ProjectAuditorModule.dll</HintPath>
+      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.6.7f1/Editor/Data/Managed/UnityEngine/UnityEditor.ProjectAuditorModule.dll</HintPath>
       <Private>False</Private>
     </Reference>
     <Reference Include="UnityEditor.PropertiesModule">
-      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.5.9f1/Editor/Data/Managed/UnityEngine/UnityEditor.PropertiesModule.dll</HintPath>
+      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.6.7f1/Editor/Data/Managed/UnityEngine/UnityEditor.PropertiesModule.dll</HintPath>
       <Private>False</Private>
     </Reference>
     <Reference Include="UnityEditor.QuickInstallModule">
-      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.5.9f1/Editor/Data/Managed/UnityEngine/UnityEditor.QuickInstallModule.dll</HintPath>
+      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.6.7f1/Editor/Data/Managed/UnityEngine/UnityEditor.QuickInstallModule.dll</HintPath>
       <Private>False</Private>
     </Reference>
     <Reference Include="UnityEditor.QuickSearchModule">
-      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.5.9f1/Editor/Data/Managed/UnityEngine/UnityEditor.QuickSearchModule.dll</HintPath>
+      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.6.7f1/Editor/Data/Managed/UnityEngine/UnityEditor.QuickSearchModule.dll</HintPath>
       <Private>False</Private>
     </Reference>
     <Reference Include="UnityEditor.SafeModeModule">
-      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.5.9f1/Editor/Data/Managed/UnityEngine/UnityEditor.SafeModeModule.dll</HintPath>
+      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.6.7f1/Editor/Data/Managed/UnityEngine/UnityEditor.SafeModeModule.dll</HintPath>
       <Private>False</Private>
     </Reference>
     <Reference Include="UnityEditor.SceneTemplateModule">
-      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.5.9f1/Editor/Data/Managed/UnityEngine/UnityEditor.SceneTemplateModule.dll</HintPath>
+      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.6.7f1/Editor/Data/Managed/UnityEngine/UnityEditor.SceneTemplateModule.dll</HintPath>
       <Private>False</Private>
     </Reference>
     <Reference Include="UnityEditor.SceneViewModule">
-      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.5.9f1/Editor/Data/Managed/UnityEngine/UnityEditor.SceneViewModule.dll</HintPath>
+      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.6.7f1/Editor/Data/Managed/UnityEngine/UnityEditor.SceneViewModule.dll</HintPath>
       <Private>False</Private>
     </Reference>
     <Reference Include="UnityEditor.ShaderBuildSettingsModule">
-      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.5.9f1/Editor/Data/Managed/UnityEngine/UnityEditor.ShaderBuildSettingsModule.dll</HintPath>
+      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.6.7f1/Editor/Data/Managed/UnityEngine/UnityEditor.ShaderBuildSettingsModule.dll</HintPath>
       <Private>False</Private>
     </Reference>
     <Reference Include="UnityEditor.ShaderCompilationModule">
-      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.5.9f1/Editor/Data/Managed/UnityEngine/UnityEditor.ShaderCompilationModule.dll</HintPath>
+      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.6.7f1/Editor/Data/Managed/UnityEngine/UnityEditor.ShaderCompilationModule.dll</HintPath>
       <Private>False</Private>
     </Reference>
     <Reference Include="UnityEditor.ShaderFoundryModule">
-      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.5.9f1/Editor/Data/Managed/UnityEngine/UnityEditor.ShaderFoundryModule.dll</HintPath>
+      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.6.7f1/Editor/Data/Managed/UnityEngine/UnityEditor.ShaderFoundryModule.dll</HintPath>
+      <Private>False</Private>
+    </Reference>
+    <Reference Include="UnityEditor.ShaderPreprocessorModule">
+      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.6.7f1/Editor/Data/Managed/UnityEngine/UnityEditor.ShaderPreprocessorModule.dll</HintPath>
       <Private>False</Private>
     </Reference>
     <Reference Include="UnityEditor.SketchUpModule">
-      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.5.9f1/Editor/Data/Managed/UnityEngine/UnityEditor.SketchUpModule.dll</HintPath>
+      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.6.7f1/Editor/Data/Managed/UnityEngine/UnityEditor.SketchUpModule.dll</HintPath>
       <Private>False</Private>
     </Reference>
     <Reference Include="UnityEditor.SpriteMaskModule">
-      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.5.9f1/Editor/Data/Managed/UnityEngine/UnityEditor.SpriteMaskModule.dll</HintPath>
+      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.6.7f1/Editor/Data/Managed/UnityEngine/UnityEditor.SpriteMaskModule.dll</HintPath>
       <Private>False</Private>
     </Reference>
     <Reference Include="UnityEditor.SpriteShapeModule">
-      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.5.9f1/Editor/Data/Managed/UnityEngine/UnityEditor.SpriteShapeModule.dll</HintPath>
+      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.6.7f1/Editor/Data/Managed/UnityEngine/UnityEditor.SpriteShapeModule.dll</HintPath>
       <Private>False</Private>
     </Reference>
     <Reference Include="UnityEditor.SubstanceModule">
-      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.5.9f1/Editor/Data/Managed/UnityEngine/UnityEditor.SubstanceModule.dll</HintPath>
+      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.6.7f1/Editor/Data/Managed/UnityEngine/UnityEditor.SubstanceModule.dll</HintPath>
+      <Private>False</Private>
+    </Reference>
+    <Reference Include="UnityEditor.SyntaxTreeModule">
+      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.6.7f1/Editor/Data/Managed/UnityEngine/UnityEditor.SyntaxTreeModule.dll</HintPath>
       <Private>False</Private>
     </Reference>
     <Reference Include="UnityEditor.TerrainModule">
-      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.5.9f1/Editor/Data/Managed/UnityEngine/UnityEditor.TerrainModule.dll</HintPath>
+      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.6.7f1/Editor/Data/Managed/UnityEngine/UnityEditor.TerrainModule.dll</HintPath>
       <Private>False</Private>
     </Reference>
     <Reference Include="UnityEditor.TextCoreFontEngineModule">
-      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.5.9f1/Editor/Data/Managed/UnityEngine/UnityEditor.TextCoreFontEngineModule.dll</HintPath>
+      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.6.7f1/Editor/Data/Managed/UnityEngine/UnityEditor.TextCoreFontEngineModule.dll</HintPath>
       <Private>False</Private>
     </Reference>
     <Reference Include="UnityEditor.TextCoreTextEngineModule">
-      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.5.9f1/Editor/Data/Managed/UnityEngine/UnityEditor.TextCoreTextEngineModule.dll</HintPath>
+      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.6.7f1/Editor/Data/Managed/UnityEngine/UnityEditor.TextCoreTextEngineModule.dll</HintPath>
       <Private>False</Private>
     </Reference>
     <Reference Include="UnityEditor.TextRenderingModule">
-      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.5.9f1/Editor/Data/Managed/UnityEngine/UnityEditor.TextRenderingModule.dll</HintPath>
+      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.6.7f1/Editor/Data/Managed/UnityEngine/UnityEditor.TextRenderingModule.dll</HintPath>
       <Private>False</Private>
     </Reference>
     <Reference Include="UnityEditor.TilemapModule">
-      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.5.9f1/Editor/Data/Managed/UnityEngine/UnityEditor.TilemapModule.dll</HintPath>
+      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.6.7f1/Editor/Data/Managed/UnityEngine/UnityEditor.TilemapModule.dll</HintPath>
+      <Private>False</Private>
+    </Reference>
+    <Reference Include="UnityEditor.TimelineFoundationModule">
+      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.6.7f1/Editor/Data/Managed/UnityEngine/UnityEditor.TimelineFoundationModule.dll</HintPath>
       <Private>False</Private>
     </Reference>
     <Reference Include="UnityEditor.TreeModule">
-      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.5.9f1/Editor/Data/Managed/UnityEngine/UnityEditor.TreeModule.dll</HintPath>
+      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.6.7f1/Editor/Data/Managed/UnityEngine/UnityEditor.TreeModule.dll</HintPath>
       <Private>False</Private>
     </Reference>
     <Reference Include="UnityEditor.U2DModule">
-      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.5.9f1/Editor/Data/Managed/UnityEngine/UnityEditor.U2DModule.dll</HintPath>
+      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.6.7f1/Editor/Data/Managed/UnityEngine/UnityEditor.U2DModule.dll</HintPath>
       <Private>False</Private>
     </Reference>
     <Reference Include="UnityEditor.UIAutomationModule">
-      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.5.9f1/Editor/Data/Managed/UnityEngine/UnityEditor.UIAutomationModule.dll</HintPath>
+      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.6.7f1/Editor/Data/Managed/UnityEngine/UnityEditor.UIAutomationModule.dll</HintPath>
       <Private>False</Private>
     </Reference>
     <Reference Include="UnityEditor.UIBuilderModule">
-      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.5.9f1/Editor/Data/Managed/UnityEngine/UnityEditor.UIBuilderModule.dll</HintPath>
+      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.6.7f1/Editor/Data/Managed/UnityEngine/UnityEditor.UIBuilderModule.dll</HintPath>
       <Private>False</Private>
     </Reference>
     <Reference Include="UnityEditor.UIElementsModule">
-      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.5.9f1/Editor/Data/Managed/UnityEngine/UnityEditor.UIElementsModule.dll</HintPath>
+      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.6.7f1/Editor/Data/Managed/UnityEngine/UnityEditor.UIElementsModule.dll</HintPath>
       <Private>False</Private>
     </Reference>
     <Reference Include="UnityEditor.UIElementsSamplesModule">
-      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.5.9f1/Editor/Data/Managed/UnityEngine/UnityEditor.UIElementsSamplesModule.dll</HintPath>
+      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.6.7f1/Editor/Data/Managed/UnityEngine/UnityEditor.UIElementsSamplesModule.dll</HintPath>
       <Private>False</Private>
     </Reference>
     <Reference Include="UnityEditor.UIToolkitAuthoringModule">
-      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.5.9f1/Editor/Data/Managed/UnityEngine/UnityEditor.UIToolkitAuthoringModule.dll</HintPath>
+      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.6.7f1/Editor/Data/Managed/UnityEngine/UnityEditor.UIToolkitAuthoringModule.dll</HintPath>
       <Private>False</Private>
     </Reference>
     <Reference Include="UnityEditor.UmbraModule">
-      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.5.9f1/Editor/Data/Managed/UnityEngine/UnityEditor.UmbraModule.dll</HintPath>
+      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.6.7f1/Editor/Data/Managed/UnityEngine/UnityEditor.UmbraModule.dll</HintPath>
       <Private>False</Private>
     </Reference>
     <Reference Include="UnityEditor.UnityConnectModule">
-      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.5.9f1/Editor/Data/Managed/UnityEngine/UnityEditor.UnityConnectModule.dll</HintPath>
+      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.6.7f1/Editor/Data/Managed/UnityEngine/UnityEditor.UnityConnectModule.dll</HintPath>
       <Private>False</Private>
     </Reference>
     <Reference Include="UnityEditor.VFXModule">
-      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.5.9f1/Editor/Data/Managed/UnityEngine/UnityEditor.VFXModule.dll</HintPath>
+      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.6.7f1/Editor/Data/Managed/UnityEngine/UnityEditor.VFXModule.dll</HintPath>
       <Private>False</Private>
     </Reference>
     <Reference Include="UnityEditor.VectorGraphicsModule">
-      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.5.9f1/Editor/Data/Managed/UnityEngine/UnityEditor.VectorGraphicsModule.dll</HintPath>
+      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.6.7f1/Editor/Data/Managed/UnityEngine/UnityEditor.VectorGraphicsModule.dll</HintPath>
       <Private>False</Private>
     </Reference>
     <Reference Include="UnityEditor.VideoModule">
-      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.5.9f1/Editor/Data/Managed/UnityEngine/UnityEditor.VideoModule.dll</HintPath>
+      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.6.7f1/Editor/Data/Managed/UnityEngine/UnityEditor.VideoModule.dll</HintPath>
       <Private>False</Private>
     </Reference>
     <Reference Include="UnityEditor.XRModule">
-      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.5.9f1/Editor/Data/Managed/UnityEngine/UnityEditor.XRModule.dll</HintPath>
+      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.6.7f1/Editor/Data/Managed/UnityEngine/UnityEditor.XRModule.dll</HintPath>
       <Private>False</Private>
     </Reference>
     <Reference Include="VisualDesignCafe.Rendering.Nature">
@@ -957,7 +988,7 @@
       <Private>False</Private>
     </Reference>
     <Reference Include="Unity.Cecil.Awesome">
-      <HintPath>Library/PackageCache/com.unity.entities@074720327ec0/Unity.Entities.CodeGen/Unity.Cecil.Awesome.dll</HintPath>
+      <HintPath>Library/PackageCache/com.unity.entities@97d868586fc1/Unity.Entities.CodeGen/Unity.Cecil.Awesome.dll</HintPath>
       <Private>False</Private>
     </Reference>
     <Reference Include="VisualDesignCafe.Editor.Web">
@@ -965,7 +996,7 @@
       <Private>False</Private>
     </Reference>
     <Reference Include="Unity.Collections.LowLevel.ILSupport">
-      <HintPath>Library/PackageCache/com.unity.collections@c461d9198d5e/Unity.Collections.LowLevel.ILSupport/Unity.Collections.LowLevel.ILSupport.dll</HintPath>
+      <HintPath>Library/PackageCache/com.unity.collections@9e37b6853312/Unity.Collections.LowLevel.ILSupport/Unity.Collections.LowLevel.ILSupport.dll</HintPath>
       <Private>False</Private>
     </Reference>
     <Reference Include="ReportGeneratorMerged">
@@ -996,6 +1027,10 @@
       <HintPath>Assets/Visual Design Cafe/Nature Renderer/Plugins/VisualDesignCafe.Rendering.Instancing.Editor.dll</HintPath>
       <Private>False</Private>
     </Reference>
+    <Reference Include="Newtonsoft.Json">
+      <HintPath>Assets/ThirdParty/Newtonsoft.Json/Newtonsoft.Json.dll</HintPath>
+      <Private>False</Private>
+    </Reference>
     <Reference Include="VisualDesignCafe.Editor.Community">
       <HintPath>Assets/Visual Design Cafe/Package Manager/VisualDesignCafe.Editor.Community.dll</HintPath>
       <Private>False</Private>
@@ -1005,7 +1040,7 @@
       <Private>False</Private>
     </Reference>
     <Reference Include="nunit.framework">
-      <HintPath>Library/PackageCache/com.unity.ext.nunit@9054f8d1d690/net472/unity-custom/nunit.framework.dll</HintPath>
+      <HintPath>Library/PackageCache/com.unity.ext.nunit@508b95ff9afe/net472/unity-custom/nunit.framework.dll</HintPath>
       <Private>False</Private>
     </Reference>
     <Reference Include="MessagePack.Annotations">
@@ -1026,10 +1061,6 @@
     </Reference>
     <Reference Include="VisualDesignCafe.Rendering.Instancing">
       <HintPath>Assets/Visual Design Cafe/Nature Renderer/Plugins/VisualDesignCafe.Rendering.Instancing.dll</HintPath>
-      <Private>False</Private>
-    </Reference>
-    <Reference Include="Newtonsoft.Json">
-      <HintPath>Library/PackageCache/com.unity.nuget.newtonsoft-json@4dfd81071c64/Runtime/Newtonsoft.Json.dll</HintPath>
       <Private>False</Private>
     </Reference>
     <Reference Include="Mono.Cecil">
@@ -1053,543 +1084,543 @@
       <Private>False</Private>
     </Reference>
     <Reference Include="netstandard">
-      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.5.9f1/Editor/Data/NetStandard/ref/2.1.0/netstandard.dll</HintPath>
+      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.6.7f1/Editor/Data/NetStandard/ref/2.1.0/netstandard.dll</HintPath>
       <Private>False</Private>
     </Reference>
     <Reference Include="Microsoft.Win32.Primitives">
-      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.5.9f1/Editor/Data/NetStandard/compat/2.1.0/shims/netstandard/Microsoft.Win32.Primitives.dll</HintPath>
+      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.6.7f1/Editor/Data/NetStandard/compat/2.1.0/shims/netstandard/Microsoft.Win32.Primitives.dll</HintPath>
       <Private>False</Private>
     </Reference>
     <Reference Include="System.AppContext">
-      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.5.9f1/Editor/Data/NetStandard/compat/2.1.0/shims/netstandard/System.AppContext.dll</HintPath>
+      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.6.7f1/Editor/Data/NetStandard/compat/2.1.0/shims/netstandard/System.AppContext.dll</HintPath>
       <Private>False</Private>
     </Reference>
     <Reference Include="System.Buffers">
-      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.5.9f1/Editor/Data/NetStandard/compat/2.1.0/shims/netstandard/System.Buffers.dll</HintPath>
+      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.6.7f1/Editor/Data/NetStandard/compat/2.1.0/shims/netstandard/System.Buffers.dll</HintPath>
       <Private>False</Private>
     </Reference>
     <Reference Include="System.Collections.Concurrent">
-      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.5.9f1/Editor/Data/NetStandard/compat/2.1.0/shims/netstandard/System.Collections.Concurrent.dll</HintPath>
+      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.6.7f1/Editor/Data/NetStandard/compat/2.1.0/shims/netstandard/System.Collections.Concurrent.dll</HintPath>
       <Private>False</Private>
     </Reference>
     <Reference Include="System.Collections.NonGeneric">
-      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.5.9f1/Editor/Data/NetStandard/compat/2.1.0/shims/netstandard/System.Collections.NonGeneric.dll</HintPath>
+      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.6.7f1/Editor/Data/NetStandard/compat/2.1.0/shims/netstandard/System.Collections.NonGeneric.dll</HintPath>
       <Private>False</Private>
     </Reference>
     <Reference Include="System.Collections.Specialized">
-      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.5.9f1/Editor/Data/NetStandard/compat/2.1.0/shims/netstandard/System.Collections.Specialized.dll</HintPath>
+      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.6.7f1/Editor/Data/NetStandard/compat/2.1.0/shims/netstandard/System.Collections.Specialized.dll</HintPath>
       <Private>False</Private>
     </Reference>
     <Reference Include="System.Collections">
-      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.5.9f1/Editor/Data/NetStandard/compat/2.1.0/shims/netstandard/System.Collections.dll</HintPath>
+      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.6.7f1/Editor/Data/NetStandard/compat/2.1.0/shims/netstandard/System.Collections.dll</HintPath>
       <Private>False</Private>
     </Reference>
     <Reference Include="System.ComponentModel.EventBasedAsync">
-      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.5.9f1/Editor/Data/NetStandard/compat/2.1.0/shims/netstandard/System.ComponentModel.EventBasedAsync.dll</HintPath>
+      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.6.7f1/Editor/Data/NetStandard/compat/2.1.0/shims/netstandard/System.ComponentModel.EventBasedAsync.dll</HintPath>
       <Private>False</Private>
     </Reference>
     <Reference Include="System.ComponentModel.Primitives">
-      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.5.9f1/Editor/Data/NetStandard/compat/2.1.0/shims/netstandard/System.ComponentModel.Primitives.dll</HintPath>
+      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.6.7f1/Editor/Data/NetStandard/compat/2.1.0/shims/netstandard/System.ComponentModel.Primitives.dll</HintPath>
       <Private>False</Private>
     </Reference>
     <Reference Include="System.ComponentModel.TypeConverter">
-      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.5.9f1/Editor/Data/NetStandard/compat/2.1.0/shims/netstandard/System.ComponentModel.TypeConverter.dll</HintPath>
+      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.6.7f1/Editor/Data/NetStandard/compat/2.1.0/shims/netstandard/System.ComponentModel.TypeConverter.dll</HintPath>
       <Private>False</Private>
     </Reference>
     <Reference Include="System.ComponentModel">
-      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.5.9f1/Editor/Data/NetStandard/compat/2.1.0/shims/netstandard/System.ComponentModel.dll</HintPath>
+      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.6.7f1/Editor/Data/NetStandard/compat/2.1.0/shims/netstandard/System.ComponentModel.dll</HintPath>
       <Private>False</Private>
     </Reference>
     <Reference Include="System.Console">
-      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.5.9f1/Editor/Data/NetStandard/compat/2.1.0/shims/netstandard/System.Console.dll</HintPath>
+      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.6.7f1/Editor/Data/NetStandard/compat/2.1.0/shims/netstandard/System.Console.dll</HintPath>
       <Private>False</Private>
     </Reference>
     <Reference Include="System.Data.Common">
-      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.5.9f1/Editor/Data/NetStandard/compat/2.1.0/shims/netstandard/System.Data.Common.dll</HintPath>
+      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.6.7f1/Editor/Data/NetStandard/compat/2.1.0/shims/netstandard/System.Data.Common.dll</HintPath>
       <Private>False</Private>
     </Reference>
     <Reference Include="System.Diagnostics.Contracts">
-      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.5.9f1/Editor/Data/NetStandard/compat/2.1.0/shims/netstandard/System.Diagnostics.Contracts.dll</HintPath>
+      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.6.7f1/Editor/Data/NetStandard/compat/2.1.0/shims/netstandard/System.Diagnostics.Contracts.dll</HintPath>
       <Private>False</Private>
     </Reference>
     <Reference Include="System.Diagnostics.Debug">
-      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.5.9f1/Editor/Data/NetStandard/compat/2.1.0/shims/netstandard/System.Diagnostics.Debug.dll</HintPath>
+      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.6.7f1/Editor/Data/NetStandard/compat/2.1.0/shims/netstandard/System.Diagnostics.Debug.dll</HintPath>
       <Private>False</Private>
     </Reference>
     <Reference Include="System.Diagnostics.FileVersionInfo">
-      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.5.9f1/Editor/Data/NetStandard/compat/2.1.0/shims/netstandard/System.Diagnostics.FileVersionInfo.dll</HintPath>
+      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.6.7f1/Editor/Data/NetStandard/compat/2.1.0/shims/netstandard/System.Diagnostics.FileVersionInfo.dll</HintPath>
       <Private>False</Private>
     </Reference>
     <Reference Include="System.Diagnostics.Process">
-      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.5.9f1/Editor/Data/NetStandard/compat/2.1.0/shims/netstandard/System.Diagnostics.Process.dll</HintPath>
+      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.6.7f1/Editor/Data/NetStandard/compat/2.1.0/shims/netstandard/System.Diagnostics.Process.dll</HintPath>
       <Private>False</Private>
     </Reference>
     <Reference Include="System.Diagnostics.StackTrace">
-      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.5.9f1/Editor/Data/NetStandard/compat/2.1.0/shims/netstandard/System.Diagnostics.StackTrace.dll</HintPath>
+      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.6.7f1/Editor/Data/NetStandard/compat/2.1.0/shims/netstandard/System.Diagnostics.StackTrace.dll</HintPath>
       <Private>False</Private>
     </Reference>
     <Reference Include="System.Diagnostics.TextWriterTraceListener">
-      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.5.9f1/Editor/Data/NetStandard/compat/2.1.0/shims/netstandard/System.Diagnostics.TextWriterTraceListener.dll</HintPath>
+      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.6.7f1/Editor/Data/NetStandard/compat/2.1.0/shims/netstandard/System.Diagnostics.TextWriterTraceListener.dll</HintPath>
       <Private>False</Private>
     </Reference>
     <Reference Include="System.Diagnostics.Tools">
-      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.5.9f1/Editor/Data/NetStandard/compat/2.1.0/shims/netstandard/System.Diagnostics.Tools.dll</HintPath>
+      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.6.7f1/Editor/Data/NetStandard/compat/2.1.0/shims/netstandard/System.Diagnostics.Tools.dll</HintPath>
       <Private>False</Private>
     </Reference>
     <Reference Include="System.Diagnostics.TraceSource">
-      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.5.9f1/Editor/Data/NetStandard/compat/2.1.0/shims/netstandard/System.Diagnostics.TraceSource.dll</HintPath>
+      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.6.7f1/Editor/Data/NetStandard/compat/2.1.0/shims/netstandard/System.Diagnostics.TraceSource.dll</HintPath>
       <Private>False</Private>
     </Reference>
     <Reference Include="System.Diagnostics.Tracing">
-      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.5.9f1/Editor/Data/NetStandard/compat/2.1.0/shims/netstandard/System.Diagnostics.Tracing.dll</HintPath>
+      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.6.7f1/Editor/Data/NetStandard/compat/2.1.0/shims/netstandard/System.Diagnostics.Tracing.dll</HintPath>
       <Private>False</Private>
     </Reference>
     <Reference Include="System.Drawing.Primitives">
-      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.5.9f1/Editor/Data/NetStandard/compat/2.1.0/shims/netstandard/System.Drawing.Primitives.dll</HintPath>
+      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.6.7f1/Editor/Data/NetStandard/compat/2.1.0/shims/netstandard/System.Drawing.Primitives.dll</HintPath>
       <Private>False</Private>
     </Reference>
     <Reference Include="System.Dynamic.Runtime">
-      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.5.9f1/Editor/Data/NetStandard/compat/2.1.0/shims/netstandard/System.Dynamic.Runtime.dll</HintPath>
+      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.6.7f1/Editor/Data/NetStandard/compat/2.1.0/shims/netstandard/System.Dynamic.Runtime.dll</HintPath>
       <Private>False</Private>
     </Reference>
     <Reference Include="System.Globalization.Calendars">
-      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.5.9f1/Editor/Data/NetStandard/compat/2.1.0/shims/netstandard/System.Globalization.Calendars.dll</HintPath>
+      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.6.7f1/Editor/Data/NetStandard/compat/2.1.0/shims/netstandard/System.Globalization.Calendars.dll</HintPath>
       <Private>False</Private>
     </Reference>
     <Reference Include="System.Globalization.Extensions">
-      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.5.9f1/Editor/Data/NetStandard/compat/2.1.0/shims/netstandard/System.Globalization.Extensions.dll</HintPath>
+      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.6.7f1/Editor/Data/NetStandard/compat/2.1.0/shims/netstandard/System.Globalization.Extensions.dll</HintPath>
       <Private>False</Private>
     </Reference>
     <Reference Include="System.Globalization">
-      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.5.9f1/Editor/Data/NetStandard/compat/2.1.0/shims/netstandard/System.Globalization.dll</HintPath>
+      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.6.7f1/Editor/Data/NetStandard/compat/2.1.0/shims/netstandard/System.Globalization.dll</HintPath>
       <Private>False</Private>
     </Reference>
     <Reference Include="System.IO.Compression.ZipFile">
-      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.5.9f1/Editor/Data/NetStandard/compat/2.1.0/shims/netstandard/System.IO.Compression.ZipFile.dll</HintPath>
+      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.6.7f1/Editor/Data/NetStandard/compat/2.1.0/shims/netstandard/System.IO.Compression.ZipFile.dll</HintPath>
       <Private>False</Private>
     </Reference>
     <Reference Include="System.IO.Compression">
-      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.5.9f1/Editor/Data/NetStandard/compat/2.1.0/shims/netstandard/System.IO.Compression.dll</HintPath>
+      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.6.7f1/Editor/Data/NetStandard/compat/2.1.0/shims/netstandard/System.IO.Compression.dll</HintPath>
       <Private>False</Private>
     </Reference>
     <Reference Include="System.IO.FileSystem.DriveInfo">
-      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.5.9f1/Editor/Data/NetStandard/compat/2.1.0/shims/netstandard/System.IO.FileSystem.DriveInfo.dll</HintPath>
+      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.6.7f1/Editor/Data/NetStandard/compat/2.1.0/shims/netstandard/System.IO.FileSystem.DriveInfo.dll</HintPath>
       <Private>False</Private>
     </Reference>
     <Reference Include="System.IO.FileSystem.Primitives">
-      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.5.9f1/Editor/Data/NetStandard/compat/2.1.0/shims/netstandard/System.IO.FileSystem.Primitives.dll</HintPath>
+      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.6.7f1/Editor/Data/NetStandard/compat/2.1.0/shims/netstandard/System.IO.FileSystem.Primitives.dll</HintPath>
       <Private>False</Private>
     </Reference>
     <Reference Include="System.IO.FileSystem.Watcher">
-      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.5.9f1/Editor/Data/NetStandard/compat/2.1.0/shims/netstandard/System.IO.FileSystem.Watcher.dll</HintPath>
+      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.6.7f1/Editor/Data/NetStandard/compat/2.1.0/shims/netstandard/System.IO.FileSystem.Watcher.dll</HintPath>
       <Private>False</Private>
     </Reference>
     <Reference Include="System.IO.FileSystem">
-      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.5.9f1/Editor/Data/NetStandard/compat/2.1.0/shims/netstandard/System.IO.FileSystem.dll</HintPath>
+      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.6.7f1/Editor/Data/NetStandard/compat/2.1.0/shims/netstandard/System.IO.FileSystem.dll</HintPath>
       <Private>False</Private>
     </Reference>
     <Reference Include="System.IO.IsolatedStorage">
-      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.5.9f1/Editor/Data/NetStandard/compat/2.1.0/shims/netstandard/System.IO.IsolatedStorage.dll</HintPath>
+      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.6.7f1/Editor/Data/NetStandard/compat/2.1.0/shims/netstandard/System.IO.IsolatedStorage.dll</HintPath>
       <Private>False</Private>
     </Reference>
     <Reference Include="System.IO.MemoryMappedFiles">
-      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.5.9f1/Editor/Data/NetStandard/compat/2.1.0/shims/netstandard/System.IO.MemoryMappedFiles.dll</HintPath>
+      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.6.7f1/Editor/Data/NetStandard/compat/2.1.0/shims/netstandard/System.IO.MemoryMappedFiles.dll</HintPath>
       <Private>False</Private>
     </Reference>
     <Reference Include="System.IO.Pipes">
-      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.5.9f1/Editor/Data/NetStandard/compat/2.1.0/shims/netstandard/System.IO.Pipes.dll</HintPath>
+      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.6.7f1/Editor/Data/NetStandard/compat/2.1.0/shims/netstandard/System.IO.Pipes.dll</HintPath>
       <Private>False</Private>
     </Reference>
     <Reference Include="System.IO.UnmanagedMemoryStream">
-      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.5.9f1/Editor/Data/NetStandard/compat/2.1.0/shims/netstandard/System.IO.UnmanagedMemoryStream.dll</HintPath>
+      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.6.7f1/Editor/Data/NetStandard/compat/2.1.0/shims/netstandard/System.IO.UnmanagedMemoryStream.dll</HintPath>
       <Private>False</Private>
     </Reference>
     <Reference Include="System.IO">
-      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.5.9f1/Editor/Data/NetStandard/compat/2.1.0/shims/netstandard/System.IO.dll</HintPath>
+      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.6.7f1/Editor/Data/NetStandard/compat/2.1.0/shims/netstandard/System.IO.dll</HintPath>
       <Private>False</Private>
     </Reference>
     <Reference Include="System.Linq.Expressions">
-      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.5.9f1/Editor/Data/NetStandard/compat/2.1.0/shims/netstandard/System.Linq.Expressions.dll</HintPath>
+      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.6.7f1/Editor/Data/NetStandard/compat/2.1.0/shims/netstandard/System.Linq.Expressions.dll</HintPath>
       <Private>False</Private>
     </Reference>
     <Reference Include="System.Linq.Parallel">
-      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.5.9f1/Editor/Data/NetStandard/compat/2.1.0/shims/netstandard/System.Linq.Parallel.dll</HintPath>
+      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.6.7f1/Editor/Data/NetStandard/compat/2.1.0/shims/netstandard/System.Linq.Parallel.dll</HintPath>
       <Private>False</Private>
     </Reference>
     <Reference Include="System.Linq.Queryable">
-      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.5.9f1/Editor/Data/NetStandard/compat/2.1.0/shims/netstandard/System.Linq.Queryable.dll</HintPath>
+      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.6.7f1/Editor/Data/NetStandard/compat/2.1.0/shims/netstandard/System.Linq.Queryable.dll</HintPath>
       <Private>False</Private>
     </Reference>
     <Reference Include="System.Linq">
-      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.5.9f1/Editor/Data/NetStandard/compat/2.1.0/shims/netstandard/System.Linq.dll</HintPath>
+      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.6.7f1/Editor/Data/NetStandard/compat/2.1.0/shims/netstandard/System.Linq.dll</HintPath>
       <Private>False</Private>
     </Reference>
     <Reference Include="System.Memory">
-      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.5.9f1/Editor/Data/NetStandard/compat/2.1.0/shims/netstandard/System.Memory.dll</HintPath>
+      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.6.7f1/Editor/Data/NetStandard/compat/2.1.0/shims/netstandard/System.Memory.dll</HintPath>
       <Private>False</Private>
     </Reference>
     <Reference Include="System.Net.Http">
-      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.5.9f1/Editor/Data/NetStandard/compat/2.1.0/shims/netstandard/System.Net.Http.dll</HintPath>
+      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.6.7f1/Editor/Data/NetStandard/compat/2.1.0/shims/netstandard/System.Net.Http.dll</HintPath>
       <Private>False</Private>
     </Reference>
     <Reference Include="System.Net.NameResolution">
-      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.5.9f1/Editor/Data/NetStandard/compat/2.1.0/shims/netstandard/System.Net.NameResolution.dll</HintPath>
+      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.6.7f1/Editor/Data/NetStandard/compat/2.1.0/shims/netstandard/System.Net.NameResolution.dll</HintPath>
       <Private>False</Private>
     </Reference>
     <Reference Include="System.Net.NetworkInformation">
-      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.5.9f1/Editor/Data/NetStandard/compat/2.1.0/shims/netstandard/System.Net.NetworkInformation.dll</HintPath>
+      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.6.7f1/Editor/Data/NetStandard/compat/2.1.0/shims/netstandard/System.Net.NetworkInformation.dll</HintPath>
       <Private>False</Private>
     </Reference>
     <Reference Include="System.Net.Ping">
-      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.5.9f1/Editor/Data/NetStandard/compat/2.1.0/shims/netstandard/System.Net.Ping.dll</HintPath>
+      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.6.7f1/Editor/Data/NetStandard/compat/2.1.0/shims/netstandard/System.Net.Ping.dll</HintPath>
       <Private>False</Private>
     </Reference>
     <Reference Include="System.Net.Primitives">
-      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.5.9f1/Editor/Data/NetStandard/compat/2.1.0/shims/netstandard/System.Net.Primitives.dll</HintPath>
+      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.6.7f1/Editor/Data/NetStandard/compat/2.1.0/shims/netstandard/System.Net.Primitives.dll</HintPath>
       <Private>False</Private>
     </Reference>
     <Reference Include="System.Net.Requests">
-      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.5.9f1/Editor/Data/NetStandard/compat/2.1.0/shims/netstandard/System.Net.Requests.dll</HintPath>
+      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.6.7f1/Editor/Data/NetStandard/compat/2.1.0/shims/netstandard/System.Net.Requests.dll</HintPath>
       <Private>False</Private>
     </Reference>
     <Reference Include="System.Net.Security">
-      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.5.9f1/Editor/Data/NetStandard/compat/2.1.0/shims/netstandard/System.Net.Security.dll</HintPath>
+      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.6.7f1/Editor/Data/NetStandard/compat/2.1.0/shims/netstandard/System.Net.Security.dll</HintPath>
       <Private>False</Private>
     </Reference>
     <Reference Include="System.Net.Sockets">
-      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.5.9f1/Editor/Data/NetStandard/compat/2.1.0/shims/netstandard/System.Net.Sockets.dll</HintPath>
+      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.6.7f1/Editor/Data/NetStandard/compat/2.1.0/shims/netstandard/System.Net.Sockets.dll</HintPath>
       <Private>False</Private>
     </Reference>
     <Reference Include="System.Net.WebHeaderCollection">
-      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.5.9f1/Editor/Data/NetStandard/compat/2.1.0/shims/netstandard/System.Net.WebHeaderCollection.dll</HintPath>
+      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.6.7f1/Editor/Data/NetStandard/compat/2.1.0/shims/netstandard/System.Net.WebHeaderCollection.dll</HintPath>
       <Private>False</Private>
     </Reference>
     <Reference Include="System.Net.WebSockets.Client">
-      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.5.9f1/Editor/Data/NetStandard/compat/2.1.0/shims/netstandard/System.Net.WebSockets.Client.dll</HintPath>
+      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.6.7f1/Editor/Data/NetStandard/compat/2.1.0/shims/netstandard/System.Net.WebSockets.Client.dll</HintPath>
       <Private>False</Private>
     </Reference>
     <Reference Include="System.Net.WebSockets">
-      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.5.9f1/Editor/Data/NetStandard/compat/2.1.0/shims/netstandard/System.Net.WebSockets.dll</HintPath>
+      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.6.7f1/Editor/Data/NetStandard/compat/2.1.0/shims/netstandard/System.Net.WebSockets.dll</HintPath>
       <Private>False</Private>
     </Reference>
     <Reference Include="System.Numerics.Vectors">
-      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.5.9f1/Editor/Data/NetStandard/compat/2.1.0/shims/netstandard/System.Numerics.Vectors.dll</HintPath>
+      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.6.7f1/Editor/Data/NetStandard/compat/2.1.0/shims/netstandard/System.Numerics.Vectors.dll</HintPath>
       <Private>False</Private>
     </Reference>
     <Reference Include="System.ObjectModel">
-      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.5.9f1/Editor/Data/NetStandard/compat/2.1.0/shims/netstandard/System.ObjectModel.dll</HintPath>
+      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.6.7f1/Editor/Data/NetStandard/compat/2.1.0/shims/netstandard/System.ObjectModel.dll</HintPath>
       <Private>False</Private>
     </Reference>
     <Reference Include="System.Reflection.DispatchProxy">
-      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.5.9f1/Editor/Data/NetStandard/compat/2.1.0/shims/netstandard/System.Reflection.DispatchProxy.dll</HintPath>
+      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.6.7f1/Editor/Data/NetStandard/compat/2.1.0/shims/netstandard/System.Reflection.DispatchProxy.dll</HintPath>
       <Private>False</Private>
     </Reference>
     <Reference Include="System.Reflection.Emit.ILGeneration">
-      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.5.9f1/Editor/Data/NetStandard/compat/2.1.0/shims/netstandard/System.Reflection.Emit.ILGeneration.dll</HintPath>
+      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.6.7f1/Editor/Data/NetStandard/compat/2.1.0/shims/netstandard/System.Reflection.Emit.ILGeneration.dll</HintPath>
       <Private>False</Private>
     </Reference>
     <Reference Include="System.Reflection.Emit.Lightweight">
-      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.5.9f1/Editor/Data/NetStandard/compat/2.1.0/shims/netstandard/System.Reflection.Emit.Lightweight.dll</HintPath>
+      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.6.7f1/Editor/Data/NetStandard/compat/2.1.0/shims/netstandard/System.Reflection.Emit.Lightweight.dll</HintPath>
       <Private>False</Private>
     </Reference>
     <Reference Include="System.Reflection.Emit">
-      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.5.9f1/Editor/Data/NetStandard/compat/2.1.0/shims/netstandard/System.Reflection.Emit.dll</HintPath>
+      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.6.7f1/Editor/Data/NetStandard/compat/2.1.0/shims/netstandard/System.Reflection.Emit.dll</HintPath>
       <Private>False</Private>
     </Reference>
     <Reference Include="System.Reflection.Extensions">
-      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.5.9f1/Editor/Data/NetStandard/compat/2.1.0/shims/netstandard/System.Reflection.Extensions.dll</HintPath>
+      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.6.7f1/Editor/Data/NetStandard/compat/2.1.0/shims/netstandard/System.Reflection.Extensions.dll</HintPath>
       <Private>False</Private>
     </Reference>
     <Reference Include="System.Reflection.Primitives">
-      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.5.9f1/Editor/Data/NetStandard/compat/2.1.0/shims/netstandard/System.Reflection.Primitives.dll</HintPath>
+      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.6.7f1/Editor/Data/NetStandard/compat/2.1.0/shims/netstandard/System.Reflection.Primitives.dll</HintPath>
       <Private>False</Private>
     </Reference>
     <Reference Include="System.Reflection">
-      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.5.9f1/Editor/Data/NetStandard/compat/2.1.0/shims/netstandard/System.Reflection.dll</HintPath>
+      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.6.7f1/Editor/Data/NetStandard/compat/2.1.0/shims/netstandard/System.Reflection.dll</HintPath>
       <Private>False</Private>
     </Reference>
     <Reference Include="System.Resources.Reader">
-      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.5.9f1/Editor/Data/NetStandard/compat/2.1.0/shims/netstandard/System.Resources.Reader.dll</HintPath>
+      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.6.7f1/Editor/Data/NetStandard/compat/2.1.0/shims/netstandard/System.Resources.Reader.dll</HintPath>
       <Private>False</Private>
     </Reference>
     <Reference Include="System.Resources.ResourceManager">
-      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.5.9f1/Editor/Data/NetStandard/compat/2.1.0/shims/netstandard/System.Resources.ResourceManager.dll</HintPath>
+      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.6.7f1/Editor/Data/NetStandard/compat/2.1.0/shims/netstandard/System.Resources.ResourceManager.dll</HintPath>
       <Private>False</Private>
     </Reference>
     <Reference Include="System.Resources.Writer">
-      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.5.9f1/Editor/Data/NetStandard/compat/2.1.0/shims/netstandard/System.Resources.Writer.dll</HintPath>
+      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.6.7f1/Editor/Data/NetStandard/compat/2.1.0/shims/netstandard/System.Resources.Writer.dll</HintPath>
       <Private>False</Private>
     </Reference>
     <Reference Include="System.Runtime.CompilerServices.VisualC">
-      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.5.9f1/Editor/Data/NetStandard/compat/2.1.0/shims/netstandard/System.Runtime.CompilerServices.VisualC.dll</HintPath>
+      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.6.7f1/Editor/Data/NetStandard/compat/2.1.0/shims/netstandard/System.Runtime.CompilerServices.VisualC.dll</HintPath>
       <Private>False</Private>
     </Reference>
     <Reference Include="System.Runtime.Extensions">
-      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.5.9f1/Editor/Data/NetStandard/compat/2.1.0/shims/netstandard/System.Runtime.Extensions.dll</HintPath>
+      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.6.7f1/Editor/Data/NetStandard/compat/2.1.0/shims/netstandard/System.Runtime.Extensions.dll</HintPath>
       <Private>False</Private>
     </Reference>
     <Reference Include="System.Runtime.Handles">
-      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.5.9f1/Editor/Data/NetStandard/compat/2.1.0/shims/netstandard/System.Runtime.Handles.dll</HintPath>
+      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.6.7f1/Editor/Data/NetStandard/compat/2.1.0/shims/netstandard/System.Runtime.Handles.dll</HintPath>
       <Private>False</Private>
     </Reference>
     <Reference Include="System.Runtime.InteropServices.RuntimeInformation">
-      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.5.9f1/Editor/Data/NetStandard/compat/2.1.0/shims/netstandard/System.Runtime.InteropServices.RuntimeInformation.dll</HintPath>
+      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.6.7f1/Editor/Data/NetStandard/compat/2.1.0/shims/netstandard/System.Runtime.InteropServices.RuntimeInformation.dll</HintPath>
       <Private>False</Private>
     </Reference>
     <Reference Include="System.Runtime.InteropServices">
-      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.5.9f1/Editor/Data/NetStandard/compat/2.1.0/shims/netstandard/System.Runtime.InteropServices.dll</HintPath>
+      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.6.7f1/Editor/Data/NetStandard/compat/2.1.0/shims/netstandard/System.Runtime.InteropServices.dll</HintPath>
       <Private>False</Private>
     </Reference>
     <Reference Include="System.Runtime.Numerics">
-      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.5.9f1/Editor/Data/NetStandard/compat/2.1.0/shims/netstandard/System.Runtime.Numerics.dll</HintPath>
+      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.6.7f1/Editor/Data/NetStandard/compat/2.1.0/shims/netstandard/System.Runtime.Numerics.dll</HintPath>
       <Private>False</Private>
     </Reference>
     <Reference Include="System.Runtime.Serialization.Formatters">
-      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.5.9f1/Editor/Data/NetStandard/compat/2.1.0/shims/netstandard/System.Runtime.Serialization.Formatters.dll</HintPath>
+      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.6.7f1/Editor/Data/NetStandard/compat/2.1.0/shims/netstandard/System.Runtime.Serialization.Formatters.dll</HintPath>
       <Private>False</Private>
     </Reference>
     <Reference Include="System.Runtime.Serialization.Json">
-      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.5.9f1/Editor/Data/NetStandard/compat/2.1.0/shims/netstandard/System.Runtime.Serialization.Json.dll</HintPath>
+      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.6.7f1/Editor/Data/NetStandard/compat/2.1.0/shims/netstandard/System.Runtime.Serialization.Json.dll</HintPath>
       <Private>False</Private>
     </Reference>
     <Reference Include="System.Runtime.Serialization.Primitives">
-      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.5.9f1/Editor/Data/NetStandard/compat/2.1.0/shims/netstandard/System.Runtime.Serialization.Primitives.dll</HintPath>
+      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.6.7f1/Editor/Data/NetStandard/compat/2.1.0/shims/netstandard/System.Runtime.Serialization.Primitives.dll</HintPath>
       <Private>False</Private>
     </Reference>
     <Reference Include="System.Runtime.Serialization.Xml">
-      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.5.9f1/Editor/Data/NetStandard/compat/2.1.0/shims/netstandard/System.Runtime.Serialization.Xml.dll</HintPath>
+      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.6.7f1/Editor/Data/NetStandard/compat/2.1.0/shims/netstandard/System.Runtime.Serialization.Xml.dll</HintPath>
       <Private>False</Private>
     </Reference>
     <Reference Include="System.Runtime">
-      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.5.9f1/Editor/Data/NetStandard/compat/2.1.0/shims/netstandard/System.Runtime.dll</HintPath>
+      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.6.7f1/Editor/Data/NetStandard/compat/2.1.0/shims/netstandard/System.Runtime.dll</HintPath>
       <Private>False</Private>
     </Reference>
     <Reference Include="System.Security.Claims">
-      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.5.9f1/Editor/Data/NetStandard/compat/2.1.0/shims/netstandard/System.Security.Claims.dll</HintPath>
+      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.6.7f1/Editor/Data/NetStandard/compat/2.1.0/shims/netstandard/System.Security.Claims.dll</HintPath>
       <Private>False</Private>
     </Reference>
     <Reference Include="System.Security.Cryptography.Algorithms">
-      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.5.9f1/Editor/Data/NetStandard/compat/2.1.0/shims/netstandard/System.Security.Cryptography.Algorithms.dll</HintPath>
+      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.6.7f1/Editor/Data/NetStandard/compat/2.1.0/shims/netstandard/System.Security.Cryptography.Algorithms.dll</HintPath>
       <Private>False</Private>
     </Reference>
     <Reference Include="System.Security.Cryptography.Csp">
-      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.5.9f1/Editor/Data/NetStandard/compat/2.1.0/shims/netstandard/System.Security.Cryptography.Csp.dll</HintPath>
+      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.6.7f1/Editor/Data/NetStandard/compat/2.1.0/shims/netstandard/System.Security.Cryptography.Csp.dll</HintPath>
       <Private>False</Private>
     </Reference>
     <Reference Include="System.Security.Cryptography.Encoding">
-      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.5.9f1/Editor/Data/NetStandard/compat/2.1.0/shims/netstandard/System.Security.Cryptography.Encoding.dll</HintPath>
+      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.6.7f1/Editor/Data/NetStandard/compat/2.1.0/shims/netstandard/System.Security.Cryptography.Encoding.dll</HintPath>
       <Private>False</Private>
     </Reference>
     <Reference Include="System.Security.Cryptography.Primitives">
-      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.5.9f1/Editor/Data/NetStandard/compat/2.1.0/shims/netstandard/System.Security.Cryptography.Primitives.dll</HintPath>
+      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.6.7f1/Editor/Data/NetStandard/compat/2.1.0/shims/netstandard/System.Security.Cryptography.Primitives.dll</HintPath>
       <Private>False</Private>
     </Reference>
     <Reference Include="System.Security.Cryptography.X509Certificates">
-      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.5.9f1/Editor/Data/NetStandard/compat/2.1.0/shims/netstandard/System.Security.Cryptography.X509Certificates.dll</HintPath>
+      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.6.7f1/Editor/Data/NetStandard/compat/2.1.0/shims/netstandard/System.Security.Cryptography.X509Certificates.dll</HintPath>
       <Private>False</Private>
     </Reference>
     <Reference Include="System.Security.Principal">
-      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.5.9f1/Editor/Data/NetStandard/compat/2.1.0/shims/netstandard/System.Security.Principal.dll</HintPath>
+      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.6.7f1/Editor/Data/NetStandard/compat/2.1.0/shims/netstandard/System.Security.Principal.dll</HintPath>
       <Private>False</Private>
     </Reference>
     <Reference Include="System.Security.SecureString">
-      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.5.9f1/Editor/Data/NetStandard/compat/2.1.0/shims/netstandard/System.Security.SecureString.dll</HintPath>
+      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.6.7f1/Editor/Data/NetStandard/compat/2.1.0/shims/netstandard/System.Security.SecureString.dll</HintPath>
       <Private>False</Private>
     </Reference>
     <Reference Include="System.Text.Encoding.Extensions">
-      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.5.9f1/Editor/Data/NetStandard/compat/2.1.0/shims/netstandard/System.Text.Encoding.Extensions.dll</HintPath>
+      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.6.7f1/Editor/Data/NetStandard/compat/2.1.0/shims/netstandard/System.Text.Encoding.Extensions.dll</HintPath>
       <Private>False</Private>
     </Reference>
     <Reference Include="System.Text.Encoding">
-      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.5.9f1/Editor/Data/NetStandard/compat/2.1.0/shims/netstandard/System.Text.Encoding.dll</HintPath>
+      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.6.7f1/Editor/Data/NetStandard/compat/2.1.0/shims/netstandard/System.Text.Encoding.dll</HintPath>
       <Private>False</Private>
     </Reference>
     <Reference Include="System.Text.RegularExpressions">
-      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.5.9f1/Editor/Data/NetStandard/compat/2.1.0/shims/netstandard/System.Text.RegularExpressions.dll</HintPath>
+      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.6.7f1/Editor/Data/NetStandard/compat/2.1.0/shims/netstandard/System.Text.RegularExpressions.dll</HintPath>
       <Private>False</Private>
     </Reference>
     <Reference Include="System.Threading.Overlapped">
-      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.5.9f1/Editor/Data/NetStandard/compat/2.1.0/shims/netstandard/System.Threading.Overlapped.dll</HintPath>
+      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.6.7f1/Editor/Data/NetStandard/compat/2.1.0/shims/netstandard/System.Threading.Overlapped.dll</HintPath>
       <Private>False</Private>
     </Reference>
     <Reference Include="System.Threading.Tasks.Extensions">
-      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.5.9f1/Editor/Data/NetStandard/compat/2.1.0/shims/netstandard/System.Threading.Tasks.Extensions.dll</HintPath>
+      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.6.7f1/Editor/Data/NetStandard/compat/2.1.0/shims/netstandard/System.Threading.Tasks.Extensions.dll</HintPath>
       <Private>False</Private>
     </Reference>
     <Reference Include="System.Threading.Tasks.Parallel">
-      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.5.9f1/Editor/Data/NetStandard/compat/2.1.0/shims/netstandard/System.Threading.Tasks.Parallel.dll</HintPath>
+      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.6.7f1/Editor/Data/NetStandard/compat/2.1.0/shims/netstandard/System.Threading.Tasks.Parallel.dll</HintPath>
       <Private>False</Private>
     </Reference>
     <Reference Include="System.Threading.Tasks">
-      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.5.9f1/Editor/Data/NetStandard/compat/2.1.0/shims/netstandard/System.Threading.Tasks.dll</HintPath>
+      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.6.7f1/Editor/Data/NetStandard/compat/2.1.0/shims/netstandard/System.Threading.Tasks.dll</HintPath>
       <Private>False</Private>
     </Reference>
     <Reference Include="System.Threading.Thread">
-      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.5.9f1/Editor/Data/NetStandard/compat/2.1.0/shims/netstandard/System.Threading.Thread.dll</HintPath>
+      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.6.7f1/Editor/Data/NetStandard/compat/2.1.0/shims/netstandard/System.Threading.Thread.dll</HintPath>
       <Private>False</Private>
     </Reference>
     <Reference Include="System.Threading.ThreadPool">
-      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.5.9f1/Editor/Data/NetStandard/compat/2.1.0/shims/netstandard/System.Threading.ThreadPool.dll</HintPath>
+      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.6.7f1/Editor/Data/NetStandard/compat/2.1.0/shims/netstandard/System.Threading.ThreadPool.dll</HintPath>
       <Private>False</Private>
     </Reference>
     <Reference Include="System.Threading.Timer">
-      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.5.9f1/Editor/Data/NetStandard/compat/2.1.0/shims/netstandard/System.Threading.Timer.dll</HintPath>
+      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.6.7f1/Editor/Data/NetStandard/compat/2.1.0/shims/netstandard/System.Threading.Timer.dll</HintPath>
       <Private>False</Private>
     </Reference>
     <Reference Include="System.Threading">
-      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.5.9f1/Editor/Data/NetStandard/compat/2.1.0/shims/netstandard/System.Threading.dll</HintPath>
+      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.6.7f1/Editor/Data/NetStandard/compat/2.1.0/shims/netstandard/System.Threading.dll</HintPath>
       <Private>False</Private>
     </Reference>
     <Reference Include="System.ValueTuple">
-      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.5.9f1/Editor/Data/NetStandard/compat/2.1.0/shims/netstandard/System.ValueTuple.dll</HintPath>
+      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.6.7f1/Editor/Data/NetStandard/compat/2.1.0/shims/netstandard/System.ValueTuple.dll</HintPath>
       <Private>False</Private>
     </Reference>
     <Reference Include="System.Xml.ReaderWriter">
-      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.5.9f1/Editor/Data/NetStandard/compat/2.1.0/shims/netstandard/System.Xml.ReaderWriter.dll</HintPath>
+      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.6.7f1/Editor/Data/NetStandard/compat/2.1.0/shims/netstandard/System.Xml.ReaderWriter.dll</HintPath>
       <Private>False</Private>
     </Reference>
     <Reference Include="System.Xml.XDocument">
-      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.5.9f1/Editor/Data/NetStandard/compat/2.1.0/shims/netstandard/System.Xml.XDocument.dll</HintPath>
+      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.6.7f1/Editor/Data/NetStandard/compat/2.1.0/shims/netstandard/System.Xml.XDocument.dll</HintPath>
       <Private>False</Private>
     </Reference>
     <Reference Include="System.Xml.XPath.XDocument">
-      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.5.9f1/Editor/Data/NetStandard/compat/2.1.0/shims/netstandard/System.Xml.XPath.XDocument.dll</HintPath>
+      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.6.7f1/Editor/Data/NetStandard/compat/2.1.0/shims/netstandard/System.Xml.XPath.XDocument.dll</HintPath>
       <Private>False</Private>
     </Reference>
     <Reference Include="System.Xml.XPath">
-      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.5.9f1/Editor/Data/NetStandard/compat/2.1.0/shims/netstandard/System.Xml.XPath.dll</HintPath>
+      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.6.7f1/Editor/Data/NetStandard/compat/2.1.0/shims/netstandard/System.Xml.XPath.dll</HintPath>
       <Private>False</Private>
     </Reference>
     <Reference Include="System.Xml.XmlDocument">
-      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.5.9f1/Editor/Data/NetStandard/compat/2.1.0/shims/netstandard/System.Xml.XmlDocument.dll</HintPath>
+      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.6.7f1/Editor/Data/NetStandard/compat/2.1.0/shims/netstandard/System.Xml.XmlDocument.dll</HintPath>
       <Private>False</Private>
     </Reference>
     <Reference Include="System.Xml.XmlSerializer">
-      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.5.9f1/Editor/Data/NetStandard/compat/2.1.0/shims/netstandard/System.Xml.XmlSerializer.dll</HintPath>
+      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.6.7f1/Editor/Data/NetStandard/compat/2.1.0/shims/netstandard/System.Xml.XmlSerializer.dll</HintPath>
       <Private>False</Private>
     </Reference>
     <Reference Include="System.Runtime.InteropServices.WindowsRuntime">
-      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.5.9f1/Editor/Data/NetStandard/Extensions/2.0.0/System.Runtime.InteropServices.WindowsRuntime.dll</HintPath>
+      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.6.7f1/Editor/Data/NetStandard/Extensions/2.0.0/System.Runtime.InteropServices.WindowsRuntime.dll</HintPath>
       <Private>False</Private>
     </Reference>
     <Reference Include="System.ComponentModel.Composition">
-      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.5.9f1/Editor/Data/NetStandard/compat/2.1.0/shims/netfx/System.ComponentModel.Composition.dll</HintPath>
+      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.6.7f1/Editor/Data/NetStandard/compat/2.1.0/shims/netfx/System.ComponentModel.Composition.dll</HintPath>
       <Private>False</Private>
     </Reference>
     <Reference Include="System.Core">
-      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.5.9f1/Editor/Data/NetStandard/compat/2.1.0/shims/netfx/System.Core.dll</HintPath>
+      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.6.7f1/Editor/Data/NetStandard/compat/2.1.0/shims/netfx/System.Core.dll</HintPath>
       <Private>False</Private>
     </Reference>
     <Reference Include="System.Data">
-      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.5.9f1/Editor/Data/NetStandard/compat/2.1.0/shims/netfx/System.Data.dll</HintPath>
+      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.6.7f1/Editor/Data/NetStandard/compat/2.1.0/shims/netfx/System.Data.dll</HintPath>
       <Private>False</Private>
     </Reference>
     <Reference Include="System.Drawing">
-      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.5.9f1/Editor/Data/NetStandard/compat/2.1.0/shims/netfx/System.Drawing.dll</HintPath>
+      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.6.7f1/Editor/Data/NetStandard/compat/2.1.0/shims/netfx/System.Drawing.dll</HintPath>
       <Private>False</Private>
     </Reference>
     <Reference Include="System.IO.Compression.FileSystem">
-      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.5.9f1/Editor/Data/NetStandard/compat/2.1.0/shims/netfx/System.IO.Compression.FileSystem.dll</HintPath>
+      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.6.7f1/Editor/Data/NetStandard/compat/2.1.0/shims/netfx/System.IO.Compression.FileSystem.dll</HintPath>
       <Private>False</Private>
     </Reference>
     <Reference Include="System.Net">
-      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.5.9f1/Editor/Data/NetStandard/compat/2.1.0/shims/netfx/System.Net.dll</HintPath>
+      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.6.7f1/Editor/Data/NetStandard/compat/2.1.0/shims/netfx/System.Net.dll</HintPath>
       <Private>False</Private>
     </Reference>
     <Reference Include="System.Numerics">
-      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.5.9f1/Editor/Data/NetStandard/compat/2.1.0/shims/netfx/System.Numerics.dll</HintPath>
+      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.6.7f1/Editor/Data/NetStandard/compat/2.1.0/shims/netfx/System.Numerics.dll</HintPath>
       <Private>False</Private>
     </Reference>
     <Reference Include="System.Runtime.Serialization">
-      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.5.9f1/Editor/Data/NetStandard/compat/2.1.0/shims/netfx/System.Runtime.Serialization.dll</HintPath>
+      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.6.7f1/Editor/Data/NetStandard/compat/2.1.0/shims/netfx/System.Runtime.Serialization.dll</HintPath>
       <Private>False</Private>
     </Reference>
     <Reference Include="System.ServiceModel.Web">
-      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.5.9f1/Editor/Data/NetStandard/compat/2.1.0/shims/netfx/System.ServiceModel.Web.dll</HintPath>
+      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.6.7f1/Editor/Data/NetStandard/compat/2.1.0/shims/netfx/System.ServiceModel.Web.dll</HintPath>
       <Private>False</Private>
     </Reference>
     <Reference Include="System.Transactions">
-      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.5.9f1/Editor/Data/NetStandard/compat/2.1.0/shims/netfx/System.Transactions.dll</HintPath>
+      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.6.7f1/Editor/Data/NetStandard/compat/2.1.0/shims/netfx/System.Transactions.dll</HintPath>
       <Private>False</Private>
     </Reference>
     <Reference Include="System.Web">
-      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.5.9f1/Editor/Data/NetStandard/compat/2.1.0/shims/netfx/System.Web.dll</HintPath>
+      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.6.7f1/Editor/Data/NetStandard/compat/2.1.0/shims/netfx/System.Web.dll</HintPath>
       <Private>False</Private>
     </Reference>
     <Reference Include="System.Windows">
-      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.5.9f1/Editor/Data/NetStandard/compat/2.1.0/shims/netfx/System.Windows.dll</HintPath>
+      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.6.7f1/Editor/Data/NetStandard/compat/2.1.0/shims/netfx/System.Windows.dll</HintPath>
       <Private>False</Private>
     </Reference>
     <Reference Include="System.Xml.Linq">
-      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.5.9f1/Editor/Data/NetStandard/compat/2.1.0/shims/netfx/System.Xml.Linq.dll</HintPath>
+      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.6.7f1/Editor/Data/NetStandard/compat/2.1.0/shims/netfx/System.Xml.Linq.dll</HintPath>
       <Private>False</Private>
     </Reference>
     <Reference Include="System.Xml.Serialization">
-      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.5.9f1/Editor/Data/NetStandard/compat/2.1.0/shims/netfx/System.Xml.Serialization.dll</HintPath>
+      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.6.7f1/Editor/Data/NetStandard/compat/2.1.0/shims/netfx/System.Xml.Serialization.dll</HintPath>
       <Private>False</Private>
     </Reference>
     <Reference Include="System.Xml">
-      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.5.9f1/Editor/Data/NetStandard/compat/2.1.0/shims/netfx/System.Xml.dll</HintPath>
+      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.6.7f1/Editor/Data/NetStandard/compat/2.1.0/shims/netfx/System.Xml.dll</HintPath>
       <Private>False</Private>
     </Reference>
     <Reference Include="System">
-      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.5.9f1/Editor/Data/NetStandard/compat/2.1.0/shims/netfx/System.dll</HintPath>
+      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.6.7f1/Editor/Data/NetStandard/compat/2.1.0/shims/netfx/System.dll</HintPath>
       <Private>False</Private>
     </Reference>
     <Reference Include="mscorlib">
-      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.5.9f1/Editor/Data/NetStandard/compat/2.1.0/shims/netfx/mscorlib.dll</HintPath>
+      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.6.7f1/Editor/Data/NetStandard/compat/2.1.0/shims/netfx/mscorlib.dll</HintPath>
       <Private>False</Private>
     </Reference>
     <Reference Include="Microsoft.Bcl.AsyncInterfaces">
-      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.5.9f1/Editor/Data/BCLExtensions/TargetingPacks/netstandard2.1/ref/Microsoft.Bcl.AsyncInterfaces.dll</HintPath>
+      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.6.7f1/Editor/Data/BCLExtensions/TargetingPacks/netstandard2.1/ref/Microsoft.Bcl.AsyncInterfaces.dll</HintPath>
       <Private>False</Private>
     </Reference>
     <Reference Include="Microsoft.Extensions.DependencyInjection.Abstractions">
-      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.5.9f1/Editor/Data/BCLExtensions/TargetingPacks/netstandard2.1/ref/Microsoft.Extensions.DependencyInjection.Abstractions.dll</HintPath>
+      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.6.7f1/Editor/Data/BCLExtensions/TargetingPacks/netstandard2.1/ref/Microsoft.Extensions.DependencyInjection.Abstractions.dll</HintPath>
       <Private>False</Private>
     </Reference>
     <Reference Include="Microsoft.Extensions.Logging.Abstractions">
-      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.5.9f1/Editor/Data/BCLExtensions/TargetingPacks/netstandard2.1/ref/Microsoft.Extensions.Logging.Abstractions.dll</HintPath>
+      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.6.7f1/Editor/Data/BCLExtensions/TargetingPacks/netstandard2.1/ref/Microsoft.Extensions.Logging.Abstractions.dll</HintPath>
       <Private>False</Private>
     </Reference>
     <Reference Include="System.Collections.Immutable">
-      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.5.9f1/Editor/Data/BCLExtensions/TargetingPacks/netstandard2.1/ref/System.Collections.Immutable.dll</HintPath>
+      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.6.7f1/Editor/Data/BCLExtensions/TargetingPacks/netstandard2.1/ref/System.Collections.Immutable.dll</HintPath>
       <Private>False</Private>
     </Reference>
     <Reference Include="System.Diagnostics.DiagnosticSource">
-      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.5.9f1/Editor/Data/BCLExtensions/TargetingPacks/netstandard2.1/ref/System.Diagnostics.DiagnosticSource.dll</HintPath>
+      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.6.7f1/Editor/Data/BCLExtensions/TargetingPacks/netstandard2.1/ref/System.Diagnostics.DiagnosticSource.dll</HintPath>
       <Private>False</Private>
     </Reference>
     <Reference Include="System.IO.Hashing">
-      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.5.9f1/Editor/Data/BCLExtensions/TargetingPacks/netstandard2.1/ref/System.IO.Hashing.dll</HintPath>
+      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.6.7f1/Editor/Data/BCLExtensions/TargetingPacks/netstandard2.1/ref/System.IO.Hashing.dll</HintPath>
       <Private>False</Private>
     </Reference>
     <Reference Include="System.Reflection.Metadata">
-      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.5.9f1/Editor/Data/BCLExtensions/TargetingPacks/netstandard2.1/ref/System.Reflection.Metadata.dll</HintPath>
+      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.6.7f1/Editor/Data/BCLExtensions/TargetingPacks/netstandard2.1/ref/System.Reflection.Metadata.dll</HintPath>
       <Private>False</Private>
     </Reference>
     <Reference Include="System.Runtime.CompilerServices.Unsafe">
-      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.5.9f1/Editor/Data/BCLExtensions/TargetingPacks/netstandard2.1/ref/System.Runtime.CompilerServices.Unsafe.dll</HintPath>
+      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.6.7f1/Editor/Data/BCLExtensions/TargetingPacks/netstandard2.1/ref/System.Runtime.CompilerServices.Unsafe.dll</HintPath>
       <Private>False</Private>
     </Reference>
     <Reference Include="System.Text.Encodings.Web">
-      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.5.9f1/Editor/Data/BCLExtensions/TargetingPacks/netstandard2.1/ref/System.Text.Encodings.Web.dll</HintPath>
+      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.6.7f1/Editor/Data/BCLExtensions/TargetingPacks/netstandard2.1/ref/System.Text.Encodings.Web.dll</HintPath>
       <Private>False</Private>
     </Reference>
     <Reference Include="System.Text.Json">
-      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.5.9f1/Editor/Data/BCLExtensions/TargetingPacks/netstandard2.1/ref/System.Text.Json.dll</HintPath>
+      <HintPath>/var/home/rodrigo/Unity/Hub/Editor/6000.6.7f1/Editor/Data/BCLExtensions/TargetingPacks/netstandard2.1/ref/System.Text.Json.dll</HintPath>
       <Private>False</Private>
     </Reference>
     <Reference Include="Unity.VisualEffectGraph.Editor">
       <HintPath>Library/ScriptAssemblies/Unity.VisualEffectGraph.Editor.dll</HintPath>
       <Private>False</Private>
     </Reference>
-    <Reference Include="Unity.Entities">
-      <HintPath>Library/ScriptAssemblies/Unity.Entities.dll</HintPath>
-      <Private>False</Private>
-    </Reference>
     <Reference Include="Unity.Numerics.Memory">
       <HintPath>Library/ScriptAssemblies/Unity.Numerics.Memory.dll</HintPath>
+      <Private>False</Private>
+    </Reference>
+    <Reference Include="Unity.Entities">
+      <HintPath>Library/ScriptAssemblies/Unity.Entities.dll</HintPath>
       <Private>False</Private>
     </Reference>
     <Reference Include="Unity.2D.Sprite.Editor">
@@ -1634,6 +1665,10 @@
     </Reference>
     <Reference Include="Unity.AI.Navigation.Updater">
       <HintPath>Library/ScriptAssemblies/Unity.AI.Navigation.Updater.dll</HintPath>
+      <Private>False</Private>
+    </Reference>
+    <Reference Include="Unity.Collections.Tests.CoreCLR.PrivateJobNested">
+      <HintPath>Library/ScriptAssemblies/Unity.Collections.Tests.CoreCLR.PrivateJobNested.dll</HintPath>
       <Private>False</Private>
     </Reference>
     <Reference Include="Unity.TestTools.CodeCoverage.Editor.OpenCover.Model">
@@ -1704,10 +1739,6 @@
       <HintPath>Library/ScriptAssemblies/Unity.InferenceEngine.MacBLAS.dll</HintPath>
       <Private>False</Private>
     </Reference>
-    <Reference Include="Unity.Rider.Editor">
-      <HintPath>Library/ScriptAssemblies/Unity.Rider.Editor.dll</HintPath>
-      <Private>False</Private>
-    </Reference>
     <Reference Include="Unity.Toolchain.Linux-x86_64-Linux">
       <HintPath>Library/ScriptAssemblies/Unity.Toolchain.Linux-x86_64-Linux.dll</HintPath>
       <Private>False</Private>
@@ -1744,12 +1775,16 @@
       <HintPath>Library/ScriptAssemblies/Unity.Scenes.dll</HintPath>
       <Private>False</Private>
     </Reference>
+    <Reference Include="Unity.Physics.Editor">
+      <HintPath>Library/ScriptAssemblies/Unity.Physics.Editor.dll</HintPath>
+      <Private>False</Private>
+    </Reference>
     <Reference Include="Unity.VisualStudio.Editor">
       <HintPath>Library/ScriptAssemblies/Unity.VisualStudio.Editor.dll</HintPath>
       <Private>False</Private>
     </Reference>
-    <Reference Include="Unity.Physics.Editor">
-      <HintPath>Library/ScriptAssemblies/Unity.Physics.Editor.dll</HintPath>
+    <Reference Include="Unity.Collections.Tests.CoreCLR.ProtectedJobNested">
+      <HintPath>Library/ScriptAssemblies/Unity.Collections.Tests.CoreCLR.ProtectedJobNested.dll</HintPath>
       <Private>False</Private>
     </Reference>
     <Reference Include="Unity.RenderPipelines.GPUDriven.Runtime">
@@ -1928,10 +1963,6 @@
       <HintPath>Library/ScriptAssemblies/Unity.PlasticSCM.Editor.dll</HintPath>
       <Private>False</Private>
     </Reference>
-    <Reference Include="Unity.Burst.Editor">
-      <HintPath>Library/ScriptAssemblies/Unity.Burst.Editor.dll</HintPath>
-      <Private>False</Private>
-    </Reference>
     <Reference Include="Unity.VisualScripting.Core">
       <HintPath>Library/ScriptAssemblies/Unity.VisualScripting.Core.dll</HintPath>
       <Private>False</Private>
@@ -1952,6 +1983,10 @@
       <HintPath>Library/ScriptAssemblies/Unity.Entities.UI.Editor.dll</HintPath>
       <Private>False</Private>
     </Reference>
+    <Reference Include="Unity.Collections.Tests.CoreCLR.PublicJobPrivateGeneric">
+      <HintPath>Library/ScriptAssemblies/Unity.Collections.Tests.CoreCLR.PublicJobPrivateGeneric.dll</HintPath>
+      <Private>False</Private>
+    </Reference>
     <Reference Include="Unity.Services.Core.Analytics">
       <HintPath>Library/ScriptAssemblies/Unity.Services.Core.Analytics.dll</HintPath>
       <Private>False</Private>
@@ -1964,12 +1999,12 @@
       <HintPath>Library/ScriptAssemblies/Unity.RenderPipelines.Core.Runtime.dll</HintPath>
       <Private>False</Private>
     </Reference>
-    <Reference Include="Unity.AppUI.MVVM">
-      <HintPath>Library/ScriptAssemblies/Unity.AppUI.MVVM.dll</HintPath>
-      <Private>False</Private>
-    </Reference>
     <Reference Include="Unity.ProBuilder.Editor">
       <HintPath>Library/ScriptAssemblies/Unity.ProBuilder.Editor.dll</HintPath>
+      <Private>False</Private>
+    </Reference>
+    <Reference Include="Unity.AppUI.MVVM">
+      <HintPath>Library/ScriptAssemblies/Unity.AppUI.MVVM.dll</HintPath>
       <Private>False</Private>
     </Reference>
     <Reference Include="Unity.PlasticSCM.Editor.Assistant">
@@ -1982,6 +2017,10 @@
     </Reference>
     <Reference Include="Autodesk.Fbx">
       <HintPath>Library/ScriptAssemblies/Autodesk.Fbx.dll</HintPath>
+      <Private>False</Private>
+    </Reference>
+    <Reference Include="Unity.GraphAuthoring.Editor">
+      <HintPath>Library/ScriptAssemblies/Unity.GraphAuthoring.Editor.dll</HintPath>
       <Private>False</Private>
     </Reference>
     <Reference Include="Unity.Numerics.Random">
@@ -2020,16 +2059,16 @@
       <HintPath>Library/ScriptAssemblies/Unity.VisualEffectGraph.Runtime.dll</HintPath>
       <Private>False</Private>
     </Reference>
-    <Reference Include="Unity.Mathematics">
-      <HintPath>Library/ScriptAssemblies/Unity.Mathematics.dll</HintPath>
+    <Reference Include="Unity.InternalAPIEngineBridge.ObjectDispatcher.Runtime">
+      <HintPath>Library/ScriptAssemblies/Unity.InternalAPIEngineBridge.ObjectDispatcher.Runtime.dll</HintPath>
       <Private>False</Private>
     </Reference>
     <Reference Include="Unity.Mathematics.Extensions.Hybrid">
       <HintPath>Library/ScriptAssemblies/Unity.Mathematics.Extensions.Hybrid.dll</HintPath>
       <Private>False</Private>
     </Reference>
-    <Reference Include="Unity.Serialization">
-      <HintPath>Library/ScriptAssemblies/Unity.Serialization.dll</HintPath>
+    <Reference Include="Unity.Mathematics">
+      <HintPath>Library/ScriptAssemblies/Unity.Mathematics.dll</HintPath>
       <Private>False</Private>
     </Reference>
     <Reference Include="Unity.Multiplayer.Center.Common">
@@ -2080,16 +2119,16 @@
       <HintPath>Library/ScriptAssemblies/Unity.AppUI.Navigation.Editor.dll</HintPath>
       <Private>False</Private>
     </Reference>
+    <Reference Include="Unity.Collections.Tests.CoreCLR.InternalJobNestedPrivate">
+      <HintPath>Library/ScriptAssemblies/Unity.Collections.Tests.CoreCLR.InternalJobNestedPrivate.dll</HintPath>
+      <Private>False</Private>
+    </Reference>
     <Reference Include="Unity.Deformations">
       <HintPath>Library/ScriptAssemblies/Unity.Deformations.dll</HintPath>
       <Private>False</Private>
     </Reference>
     <Reference Include="Unity.Collections.Editor">
       <HintPath>Library/ScriptAssemblies/Unity.Collections.Editor.dll</HintPath>
-      <Private>False</Private>
-    </Reference>
-    <Reference Include="Unity.Serialization.Editor">
-      <HintPath>Library/ScriptAssemblies/Unity.Serialization.Editor.dll</HintPath>
       <Private>False</Private>
     </Reference>
     <Reference Include="Autodesk.Fbx.Editor">
@@ -2120,6 +2159,10 @@
       <HintPath>Library/ScriptAssemblies/UnityEditor.UI.dll</HintPath>
       <Private>False</Private>
     </Reference>
+    <Reference Include="Unity.AppUI.TextMateLib">
+      <HintPath>Library/ScriptAssemblies/Unity.AppUI.TextMateLib.dll</HintPath>
+      <Private>False</Private>
+    </Reference>
     <Reference Include="Unity.Services.Analytics">
       <HintPath>Library/ScriptAssemblies/Unity.Services.Analytics.dll</HintPath>
       <Private>False</Private>
@@ -2130,13 +2173,15 @@
     </Reference>
   </ItemGroup>
   <ItemGroup>
-    <ProjectReference Include="ROH.Shared.csproj" />
+    <ProjectReference Include="ROH.WorldBuilder.Editor.csproj" />
     <ProjectReference Include="JBooth.MicroSplat.Core.Editor.csproj" />
     <ProjectReference Include="Boxophobic.Utils.Scripts.csproj" />
+    <ProjectReference Include="ROH.Shared.Core.csproj" />
     <ProjectReference Include="sc.terrain.painter.runtime.csproj" />
     <ProjectReference Include="MessagePack.Unity.csproj" />
     <ProjectReference Include="sc.terrain.painter.editor.csproj" />
     <ProjectReference Include="Boxophobic.Utils.Editor.csproj" />
+    <ProjectReference Include="ROH.WorldBuilder.Runtime.csproj" />
     <ProjectReference Include="Boxophobic.TerrainDataBaker.Editor.csproj" />
     <ProjectReference Include="JBooth.MicroSplat.Core.csproj" />
   </ItemGroup>
