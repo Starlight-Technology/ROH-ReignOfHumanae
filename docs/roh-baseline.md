@@ -327,3 +327,46 @@ o PlayMode isolado passou 3/3. Nenhum teste foi ignorado. Continuam pendentes o
 catálogo artístico aprovado, a ligação do cliente Unity à cena/rede e a execução
 de dois clientes Unity simultâneos; a cena `MainWorld` é ignorada pelo Git e não
 foi editada.
+
+### Cliente de chunks e ponte realtime em 23/12/2026
+
+`ChunkClientSession<T>` monta respostas paginadas de snapshot e delta, valida
+ordem, revisão, limites, IDs e o teto de 64 KiB antes de publicar a visão completa
+no `ChunkStreamer<T>`. Lacunas de delta, páginas inconsistentes e revisões
+divergentes retornam `NeedsSnapshot` sem tocar na visão anterior. Um snapshot
+vazio na revisão zero agora é aceito pelo loader e pode receber delta na revisão
+seguinte. No descarregamento, o interesse removido cancela pedidos e aposenta o
+loader correspondente.
+
+`ChunkRealtimeClient<T>` é independente do transporte: enfileira pedidos
+`Smoke.Sync` com o DTO MessagePack fixo, consome apenas eventos `Smoke.Page`,
+limita resincronizações automáticas a três tentativas por chunk, preserva o
+interesse desejado entre quedas e pede snapshots novos na reconexão, descartando
+respostas antigas e drenando as instâncias com `Process`. O codec usa as mesmas
+chaves e a mesma validação de payload do Gateway de desenvolvimento.
+
+`ChunkRealtimeSocket<T>` liga o cliente ao `WebSocketService` já autenticado sem
+alterar a cena: assina conexão, desconexão e mensagens, envia os pedidos pelo
+mesmo socket e marshala as mutações de estado para a thread principal do Unity.
+O hospedeiro deve chamar `Tick` uma vez por quadro na thread principal. O catálogo
+artístico aprovado e o bootstrap da cena continuam dependendo de decisão do
+responsável; nenhum prefab ou ID de produção foi inventado.
+
+Validação executada:
+
+```bash
+export PATH="$HOME/.dotnet:$PATH"
+dotnet test src/Test/ROH.Test/ROH.Test.csproj --no-restore -c Debug --filter "FullyQualifiedName~ChunkRealtimeClientTests|FullyQualifiedName~ChunkClientSessionTests|FullyQualifiedName~ChunkPrefabLoaderTests"
+bash scripts/roh-unity-chunks.sh
+bash scripts/roh-realtime-smoke.sh --restart --no-restore -c Debug
+bash scripts/roh-realtime-smoke.sh --restart --no-restore -c Release
+dotnet test src/Launcher/Application.Tests/ROH.Launcher.Application.Tests.csproj --no-restore -c Release
+```
+
+Os 16 testes focados passaram. O PlayMode isolado passou 4/4, incluindo a sessão
+paginada alimentando loaders e colisores reais do Unity. O projeto Unity principal
+compilou em batch mode com saída 0 e sem erros CS (o `Assembly-CSharp.csproj`
+regenerado não foi mantido no diff). O backend passou 170/170 em Debug e 170/170
+em Release, antes e depois de reiniciar MongoDB e PostgreSQL; o launcher Release
+passou 2/2. Nenhum teste foi ignorado. Permanecem os avisos NU1902 e NU1903 e a
+ligação da cena/prefabs aprovados e de dois clientes Unity simultâneos.

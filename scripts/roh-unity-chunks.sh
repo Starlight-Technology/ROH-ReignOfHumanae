@@ -10,7 +10,7 @@ echo "Unity chunk test project and logs: $work"
 # Compile the actual runtime sources in a disposable project without any game scenes or third-party assets.
 mkdir -p "$work/Assets/Runtime" "$work/Assets/Tests" "$work/Packages" "$work/ProjectSettings"
 cp "$project/ProjectSettings/ProjectVersion.txt" "$work/ProjectSettings/"
-cp "$project"/Assets/_ROH/World/{ChunkInterest,ChunkPrefabLoader,ChunkStreamer,UnityChunkPrefabs}.cs "$work/Assets/Runtime/"
+cp "$project"/Assets/_ROH/World/{ChunkClientSession,ChunkInterest,ChunkPrefabLoader,ChunkStreamer,UnityChunkPrefabs}.cs "$work/Assets/Runtime/"
 cp src/Unity/Tests/ChunkPrefabPlayModeTests.cs "$work/Assets/Tests/"
 echo '{"name":"ROH.ChunkRuntime"}' > "$work/Assets/Runtime/ROH.ChunkRuntime.asmdef"
 echo '{"name":"ROH.ChunkTests","references":["ROH.ChunkRuntime"],"optionalUnityReferences":["TestAssemblies"]}' > "$work/Assets/Tests/ROH.ChunkTests.asmdef"

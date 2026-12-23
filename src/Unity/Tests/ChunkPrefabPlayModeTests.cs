@@ -123,6 +123,64 @@ public sealed class ChunkPrefabPlayModeTests
         }
     }
 
+    [UnityTest]
+    public IEnumerator ClientSessionAppliesPagedSnapshotAndDeltaToUnityLoaders()
+    {
+        Assert.IsTrue(Application.isPlaying);
+        string path = AssetDatabase.GenerateUniqueAssetPath("Assets/ROHTestSessionPiece.prefab");
+        GameObject source = new GameObject("TestSessionPiece");
+        GameObject parent = new GameObject("SessionRoot");
+        var collider = source.AddComponent<BoxCollider>();
+        collider.size = new Vector3(2, 2, 2);
+        collider.center = Vector3.up;
+        var prefab = PrefabUtility.SaveAsPrefabAsset(source, path);
+        source.SetActive(false);
+        try
+        {
+            Assert.IsNotNull(prefab);
+            var catalog = new Dictionary<string, GameObject> { ["piece"] = prefab };
+            var world = new ChunkWorldInfo("world", 1, 1, 42, 256, 1);
+            var streamer = new ChunkStreamer<GameObject>(key =>
+                UnityChunkPrefabs.Create(key.X, key.Z, 256, catalog, parent.transform));
+            var session = new ChunkClientSession<GameObject>(world, streamer);
+            var chunk = new ChunkCoord(0, 0);
+            Assert.IsTrue(session.SetPosition(0, 0, 0).Length == 1);
+            Assert.IsTrue(session.TryCreateSyncRequest(chunk, false, out var snapshot));
+            var first = new ChunkPiece(Guid.NewGuid(), "piece", 10, 0, 10);
+            var second = new ChunkPiece(Guid.NewGuid(), "piece", 30, 0, 10);
+            Assert.AreEqual(ChunkClientOutcome.Downloading, session.AcceptPage(
+                new ChunkPageData(snapshot.RequestId, ChunkUpdateStatus.Snapshot, null, 1, 0, 2, new[] { first })));
+            Assert.AreEqual(ChunkClientOutcome.Applied, session.AcceptPage(
+                new ChunkPageData(snapshot.RequestId, ChunkUpdateStatus.Snapshot, null, 1, 1, 2, new[] { second })));
+            Assert.AreEqual(1, session.Process(1));
+            Assert.AreEqual(1, session.Process(1));
+            Physics.SyncTransforms();
+            Assert.IsTrue(Physics.CheckSphere(new Vector3(10, 1, 10), 0.1f));
+            Assert.IsTrue(Physics.CheckSphere(new Vector3(30, 1, 10), 0.1f));
+
+            Assert.IsTrue(session.TryCreateSyncRequest(chunk, false, out var delta));
+            Assert.AreEqual(1, delta.KnownRevision);
+            var third = new ChunkPiece(Guid.NewGuid(), "piece", 50, 0, 10);
+            Assert.AreEqual(ChunkClientOutcome.Applied, session.AcceptPage(
+                new ChunkPageData(delta.RequestId, ChunkUpdateStatus.Delta, 1, 2, 0, 1, new[] { third })));
+            Assert.AreEqual(1, session.Process(1));
+            Physics.SyncTransforms();
+            Assert.IsTrue(Physics.CheckSphere(new Vector3(50, 1, 10), 0.1f));
+
+            Assert.IsTrue(session.SetInterest(Array.Empty<ChunkCoord>()).Length == 0);
+            Assert.AreEqual(3, session.Process(10));
+            yield return null;
+            Assert.AreEqual(0, parent.transform.childCount);
+        }
+        finally
+        {
+            Object.Destroy(parent);
+            Object.Destroy(source);
+            if (prefab)
+                AssetDatabase.DeleteAsset(path);
+        }
+    }
+
     [Test]
     public void RejectsSceneObjectsAndTriggerOnlyPrefabs()
     {

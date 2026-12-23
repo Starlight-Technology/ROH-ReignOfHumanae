@@ -26,9 +26,13 @@
     </PackageReference>
   </ItemGroup>
   <ItemGroup>
+    <Compile Include="..\..\Unity\ReignOfHumanae.Unity\Assets\_ROH\World\ChunkClientSession.cs" Link="World\ChunkClientSession.cs" />
     <Compile Include="..\..\Unity\ReignOfHumanae.Unity\Assets\_ROH\World\ChunkInterest.cs" Link="World\ChunkInterest.cs" />
     <Compile Include="..\..\Unity\ReignOfHumanae.Unity\Assets\_ROH\World\ChunkPrefabLoader.cs" Link="World\ChunkPrefabLoader.cs" />
+    <Compile Include="..\..\Unity\ReignOfHumanae.Unity\Assets\_ROH\World\ChunkRealtimeClient.cs" Link="World\ChunkRealtimeClient.cs" />
     <Compile Include="..\..\Unity\ReignOfHumanae.Unity\Assets\_ROH\World\ChunkStreamer.cs" Link="World\ChunkStreamer.cs" />
+    <Compile Include="..\..\Unity\ReignOfHumanae.Unity\Assets\_ROH\World\ChunkWireCodec.cs" Link="World\ChunkWireCodec.cs" />
+    <Compile Include="..\..\Unity\ReignOfHumanae.Unity\Assets\_ROH\World\ChunkWireMessages.cs" Link="World\ChunkWireMessages.cs" />
     <ProjectReference Include="..\..\Api\ROH.Api.Login\ROH.Api.Login.csproj" />
     <ProjectReference Include="..\..\Service\ROH.Service.World\ROH.Service.World.csproj" />
     <ProjectReference Include="..\..\Common\ROH.Contracts\ROH.Contracts.csproj" />

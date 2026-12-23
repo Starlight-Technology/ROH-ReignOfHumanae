@@ -42,6 +42,21 @@ public class ChunkPrefabLoaderTests
     }
 
     [Fact]
+    public void EmptySnapshotAtZeroIsAcceptedButZeroReceiverWithPiecesRejected()
+    {
+        Assert.False(_loader.SetView(0, [First]));
+        Assert.Equal(0, _loader.Pending);
+        Assert.True(_loader.SetView(0, Array.Empty<ChunkPiece>()));
+        Assert.Equal(0, _loader.Revision);
+        Assert.Equal(0, _loader.Process(1));
+        Assert.Empty(_live);
+        Assert.False(_loader.SetView(0, Array.Empty<ChunkPiece>()));
+        Assert.True(_loader.SetView(1, [First]));
+        Assert.Equal(1, _loader.Process(1));
+        Assert.Single(_live);
+    }
+
+    [Fact]
     public void InvalidViewPreservesQueueAndUnloadRejectsLateResponses()
     {
         Assert.True(_loader.SetView(1, [First, Second]));

@@ -70,12 +70,14 @@ namespace Assets.Scripts.World
             var next = new Dictionary<Guid, ChunkPiece>();
             foreach (var item in pieces)
             {
-                if (revision == 0 || next.Count >= 1024 || item.Id == Guid.Empty ||
+                if (next.Count >= 1024 || item.Id == Guid.Empty ||
                     string.IsNullOrEmpty(item.PrefabId) || !_catalog.ContainsKey(item.PrefabId) ||
                     !(item.LocalX >= 0 && item.LocalX < _size && item.LocalZ >= 0 && item.LocalZ < _size) ||
                     !(item.Y >= -float.MaxValue && item.Y <= float.MaxValue) || !next.TryAdd(item.Id, item))
                     return false;
             }
+            if (revision == 0 && next.Count != 0)
+                return false;
 
             _removals.Clear();
             _additions.Clear();
