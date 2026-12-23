@@ -370,3 +370,49 @@ regenerado não foi mantido no diff). O backend passou 170/170 em Debug e 170/17
 em Release, antes e depois de reiniciar MongoDB e PostgreSQL; o launcher Release
 passou 2/2. Nenhum teste foi ignorado. Permanecem os avisos NU1902 e NU1903 e a
 ligação da cena/prefabs aprovados e de dois clientes Unity simultâneos.
+
+### Patches de terreno e rollback em 23/12/2026
+
+`TerrainPatches.cs` define `TerrainPatchSpec`, áreas de altura, paint, holes e
+detalhes, comandos, recibos e `TerrainTileState`. O `TerrainStateCodec` serializa
+o estado em blob little-endian determinístico com cabeçalho versionado, limite de
+12 MiB, validação de dimensões e SHA-256. Os construtores de área copiam os arrays;
+o `TerrainPatchEngine` valida limites, faixas de altura, holes binários, camadas,
+revisão esperada, quantidade de células e aplica todas as edições em uma cópia
+antes de publicar o novo estado, sem alterar a base.
+
+O `TerrainRepository` persiste uma revisão completa por documento na coleção
+MongoDB `world_terrain`, com chave mundo/versão base/X/Z/revisão e índice único
+por mutação. Cada documento guarda o spec codificado, hash e bytes do estado,
+autor, tipo, revisão esperada e alvo de rollback. Leituras validam esquema,
+versão do gerador, seed, tamanho do chunk, versão do catálogo, hash do estado e
+recusam histórico corrompido. Rollback cria uma nova revisão apontando para a
+revisão alvo, inclusive a revisão zero (base determinística), sem deletar ou
+reescrever documentos anteriores; outra versão base usa outro namespace.
+
+O `TerrainSandbox` expõe `ApplyAsync` e `RollbackAsync` por chunk: exige dono
+autenticado na sessão e endereço compatível, limita a 16 operações por segundo,
+rejeita comandos inválidos antes de ler o armazenamento, trata repetição pelo
+`MutationId`, detecta reutilização do ID com comando diferente, conflitos de
+revisão concorrente e alvo inexistente. Patches aplicam sobre o estado da revisão
+atual (ou base na revisão zero) e rollback também pode voltar a revisão zero.
+Testes cobrem codec, aplicação atômica das quatro camadas, limites, autenticação,
+idempotência, corrida entre escritores, rollback preservando histórico, chunks de
+objetos intactos, isolamento de versão base, hash adulterado e restart do Mongo.
+
+Validação executada:
+
+```bash
+export PATH="$HOME/.dotnet:$PATH"
+bash scripts/roh-world-restart.sh --no-restore -c Debug
+bash scripts/roh-realtime-smoke.sh --restart --no-restore -c Debug
+bash scripts/roh-realtime-smoke.sh --restart --no-restore -c Release
+dotnet test src/Launcher/Application.Tests/ROH.Launcher.Application.Tests.csproj --no-restore -c Release
+```
+
+A suíte de mundo passou 58/58 em Debug antes e depois de reiniciar o MongoDB e
+os 9 testes focados de terreno passaram. O backend passou 179/179 em Debug e
+179/179 em Release, antes e depois de reiniciar MongoDB e PostgreSQL; o launcher
+Release passou 2/2. Nenhum teste foi ignorado. Permanecem os avisos NU1902/NU1903
+e, fora do escopo deste incremento, o transporte/renderização Unity dos patches
+de terreno, aplicação multi-chunk/streaming e integração visual com HDRP.
