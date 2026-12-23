@@ -1,5 +1,7 @@
 # ROH - Reign of Humanae
 
+> **Legacy technical reference:** [AGENTS.md](AGENTS.md) is the authoritative repository-wide agent guidance and [PLAN.md](PLAN.md) is the current roadmap. Read both first. Some names, SDKs, launcher paths and conventions below are historical; verify against the current checkout. When instructions conflict, follow AGENTS.md and the current task authorization. Preserve the original technical notes for reference.
+
 MMORPG com backend em microsserviços .NET 10 + cliente Unity 6 (HDRP).
 
 ## Estrutura do Projeto

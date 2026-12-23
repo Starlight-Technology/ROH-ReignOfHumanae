@@ -1,8 +1,51 @@
 # AGENTS.md
 
+## 0. Development mission and agent operating contract
+
+**Read [PLAN.md](PLAN.md) first.** It is the living roadmap, scope, priorities, acceptance criteria and handoff record for the playable ROH alpha and Living World Engine. This file defines mandatory engineering rules. [AGENT.md](AGENT.md) is a legacy reference; if it conflicts, follow this file and the current code. Read scoped instructions when present. Ask Rodrigo for creative, production, destructive or consequential changes; do not silently alter the game's vision.
+
+### Current priorities
+
+- Build a small, end-to-end playable MMORPG region before expanding the entire world: login/character selection, authoritative multiplayer, exploration, combat, loot/inventory, XP/quest, persistent player housing, and a first Demon Architect. Use the vertical slice acceptance checklist and task IDs in PLAN.md.
+- Roughly 80% of development effort goes to ROH; the other 20% is for gradual, isolated Nebula experiments. **Nebula is not production-ready and must not block ROH.** Do not require it to build, run, play or deploy the game.
+- Codex, OpenCode and Claude Code are interchangeable professional developer agents. **Only one professional agent may actively modify the project at a time.** Do not automatically delegate or start other paid agents. Nebula may run small read-only/test tasks concurrently only in an isolated clone/worktree and disposable development environment. Never share an active branch, Unity scene or database between writers.
+- Preserve the original Humanæ lore, four races (Human, Elf, Dwarf, Demon), and original assets. Anime/game influences are inspirations, not specifications to reproduce. Ask for unknown canonical details instead of inventing facts. Prioritize playable features, not speculative breadth.
+- This repository already contains `src/Unity/ROH.WorldBuilder`; read its README and implementation before changing terrain generation. Extend the existing package’s deterministic terrain, biome, vegetation, water, cave and NavMesh capabilities; do not build a competing generator. Inspect `src/Service/ROH.Service.World` before adding a new world service. The architecture in PLAN.md is proposed and must be implemented incrementally.
+
+### How to work on a task
+
+1. Inspect the current branch/status, task IDs and recent commits/PRs; read the affected files, tests and nested instructions. Do not discard local changes or assume documentation proves a feature works.
+2. Select the highest-priority ready item in PLAN.md; make an isolated branch or worktree from the current authorized base; use a short plan with scope, tests, expected result and blockers. Use a distinct branch for Nebula experiments.
+3. Implement the smallest complete, testable increment with existing C# conventions; reuse domain services/contracts, avoid unnecessary dependencies or wholesale rewrites. For broad tasks, deliver and verify several bounded increments in sequence.
+4. Run focused checks, then relevant build/integration tests. On Unity changes, run Unity EditMode/PlayMode or a real client when available; a C# project build is not proof of Unity scene, HDRP or IL2CPP correctness. Test two clients for multiplayer/persistence; record exact commands, logs/results and blockers. Do not claim a check ran if it did not.
+5. Review the diff for correctness, ownership/security, backward compatibility, race conditions, performance, generated files and unexpected changes. Work through failed tests with a bounded repair loop; stop and report repeated blockers, limits of usage/time or missing environment/decision rather than hiding errors.
+6. Update the PLAN.md progress record or associated issue/PR with task ID, observable evidence, changed behavior, limitations and next steps. Mark done only when acceptance criteria are met; partial work remains in progress.
+7. Commit and publish PRs when authorized. Never push directly to master, force-push, merge, close unrelated PRs, deploy production, delete data, change secrets or overwrite uncommitted work without explicit authorization. Leave clean handoff notes so the next professional agent can continue sequentially.
+
+For a long authorized session, continue through independent ready tasks in priority order when the preceding increment is validated and scope/time/usage allow; do not wait for a new prompt after every trivial step. Stop at a genuine blocker, a required creative or high-risk decision, cancellation or the session budget. Do not run unbounded loops or make meaningless commits. Do not disable tests, fake success or widen permissions for convenience.
+
+### Living World Engine invariants
+
+- Development agents write code/tools; in-game NPC architects are **domain actors**, not shell/coding agents. Use a provider-agnostic planner with typed, bounded, validated commands; never execute arbitrary shell, filesystem paths, SQL, C# or editor scripting from runtime NPC/LLM output. Never give NPCs developer credentials or access to production admin APIs. Default to deterministic behavior if AI is off/unavailable.
+- World state is server-authoritative. Client previews are untrusted; the server verifies identity, ownership, resource costs, bounds, permissions, collision/occupancy, rate limits, expected revision and idempotency. Preserve movement validation and WebSocket/gRPC compatibility.
+- Use versioned, deterministic base-world data plus durable chunk state/patches and stable IDs for objects. Apply multi-chunk edits consistently; maintain revisions, recovery, audit and rollback. Redis is cache, not durable truth. Explicitly design transactional/reservation boundaries for costs and writes spanning databases.
+- Share one validated construction pipeline for players and NPCs. NPC territory authority must not silently override player property. Development mode allows reviewed previews/exports; live mode respects economy, ownership, quotas and moderation. Large or irreversible changes need approval. An offline provider must not stop the game.
+- Keep generation incremental, seeded and reproducible. Test negative coordinates, chunk boundaries, rolling/base version changes, restart/reconnect, duplicate commands and race conditions. Budget streaming bandwidth, update collider/NavMesh in bounded batches and profile costs before increasing scale. Do not introduce voxel terrain as a prerequisite.
+- Use Unity Editor APIs for asset/scene/prefab changes and preserve GUID/.meta references, materials and licensed assets. Use the existing UPM package, appropriate runtime/editor assembly boundaries and Unity version from ProjectVersion.txt. Do not include Library, Temp, Obj, logs, generated IDE projects or uncontrolled binary assets in commits; respect current tracked-file and Git LFS policy, do not delete legacy tracked files without approval.
+- Build an Editor Bridge with explicit tool schemas, preview, validation, Undo/rollback and safe local execution. Start with deterministic APIs and CLI before adding MCP or an LLM. Separate tool catalog for developer-only operations (build, scene save) and runtime NPC operations. Assets must resolve through approved catalog IDs.
+- Never run an LLM per frame or depend on its output for validated gameplay. Prefer state machines/Utility AI/behavior trees for moment-to-moment NPC logic and tick-based abstract simulation in unloaded areas. Set limits, cancellation/fallback, and record decisions.
+
+### Validation and environments
+
+- Use repository `global.json` (.NET 10), initialize the Corona submodule, and inspect CI before changes: `git submodule update --init --recursive`.
+- Backend known test project: `dotnet test src/Test/ROH.Test/ROH.Test.csproj`; shared launcher: `dotnet test src/Launcher/Application.Tests/ROH.Launcher.Application.Tests.csproj`. Use project-specific builds if platform MAUI workloads are absent. Preserve Avalonia and MAUI legacy projects; the current portable CI excludes MAUI only from its temporary runner solution.
+- Unity project: `src/Unity/ReignOfHumanae.Unity`; use the installed version specified in ProjectSettings/ProjectVersion.txt, HDRP and .NET Standard 2.1/IL2CPP-compatible dependencies/serialization. Refer to package guide for the WorldBuilder. Never edit generated Assembly-CSharp.csproj as the primary means of integrating code.
+- Run the heavyweight Unity Editor/builds/visual tests on the appropriate GPU-enabled workstation; lightweight server tasks and disposable databases may run on NebulaServer. Use no production credentials, tokens or real player datasets in tests. Respect local Podman/Docker restrictions; do not bypass sandbox/approval.
+- Be honest about capabilities: the roadmap, UI, AI integrations and future tools are not implemented just because they are named. If hardware/SDK/Unity license, assets or runtime service are unavailable, record exact blockers and reproducible validation steps. Human playtest and approval are required for alpha/release.
+
 ## 1. Project Overview
 
-**ROH - Reign Of Humanae** is a lightweight, modular set of microservices and clients that make up a multiplayer game backend and tools used during development.
+**ROH - Reign Of Humanae** is an original MMORPG built on a modular .NET backend, Unity client and development tools.
 
 This repository contains multiple projects:
 - Gateway: API gateway that forwards HTTP and gRPC calls to backend services
@@ -11,7 +54,7 @@ This repository contains multiple projects:
 - Blazor Server: Admin and dashboards UI
 - Common libraries: Shared utilities, contracts, models, and mapping
 - Database contexts: PostgreSQL and MongoDB contexts
-- Unity client integration samples
+- Unity game client and reusable ROH.WorldBuilder UPM package
 - Test projects
 
 **Problem solved**: Provides the backend infrastructure for a multiplayer game with player management, authentication, real-time communication, and data persistence.
@@ -37,7 +80,7 @@ This repository contains multiple projects:
 │   │   ├── ROH.Utils/       # Utilities, Newtonsoft.Json
 │   │   ├── ROH.Models/      # Response models
 │   │   ├── ROH.StandardModels/ # Domain models
-│   │   ├── ROH.Mapping/     # AutoMapper profiles
+│   │   ├── ROH.Mapper/      # AutoMapper profiles (ROH.Mapping project)
 │   │   └── ROH.Protos/      # Protobuf definitions
 │   ├── Database/         # Entity Framework contexts
 │   │   ├── ROH.Context.Account/
@@ -60,7 +103,8 @@ This repository contains multiple projects:
 │   │   ├── ROH.Service.Version/
 │   │   └── ROH.Service.Exception/
 │   ├── Test/             # xUnit unit tests
-│   ├── Launcher/         # UI clients (Maui, Avalonia, Unity)
+│   ├── Launcher/         # Avalonia launcher, shared application, legacy MAUI
+│   ├── Unity/            # ReignOfHumanae.Unity and ROH.WorldBuilder
 │   ├── Site/             # Blazor Server app
 │   └── Worker/           # Background worker service
 ├── docker/               # Docker configurations
@@ -79,7 +123,9 @@ This repository contains multiple projects:
 - `src/Common/*`: Shared libraries and utilities
 - `src/Test/ROH.Test`: Unit tests
 - `src/Launcher/`: Desktop/Mobile UI clients
-- `src/Site/ROH.Blazor.Server`: Blazor admin UI
+- `src/Site/ROH.Site/`: Blazor admin UI
+- `src/Unity/ReignOfHumanae.Unity/`: Unity game client (Unity 6 HDRP)
+- `src/Unity/ROH.WorldBuilder/`: shared world-authoring UPM package
 
 ## 3. Architecture
 
@@ -122,7 +168,7 @@ This repository contains multiple projects:
 | Area | Technology |
 |------|-----------|
 | Language | C# |
-| Framework | .NET 10.0 (primary), .NET Standard 2.1 (Utils), .NET 7.0 (Models) |
+| Framework | .NET 10.0 (primary); .NET Standard 2.1 for Unity-compatible shared libraries; verify specific project TFMs |
 | Runtime | .NET 10.0 |
 | Web Framework | ASP.NET Core Minimal APIs |
 | gRPC | Grpc.AspNetCore, Grpc.Core |
@@ -132,7 +178,9 @@ This repository contains multiple projects:
 | Authentication | JWT (System.IdentityModel.Tokens.Jwt) |
 | Validation | FluentValidation |
 | Testing | xUnit, Moq, coverlet |
-| Containerization | Docker, Docker Compose |
+| Containerization | Docker/Podman where supported, Compose |
+| Game engine | Unity 6 HDRP, IL2CPP; pin to ProjectVersion.txt |
+| Launcher | Avalonia + shared application; MAUI legacy |
 | Build | .NET MSBuild, Visual Studio Solution |
 
 ## 5. Development Environment
@@ -200,7 +248,7 @@ dotnet publish src/Gateway/ROH.Gateway/ROH.Gateway.csproj -c Release -o ./publis
 ```bash
 docker-compose up -d
 # Or using the file name:
-docker up -d
+docker compose up -d
 ```
 
 **Start individual services**:
@@ -410,13 +458,13 @@ dotnet test src/Test/ROH.Test/ROH.Test.csproj --collect:"XPlat Code Coverage"
 
 ## 14. Git and Contribution Guidelines
 
-**Branch strategy**: Not explicitly documented. Based on README, active development on branch `Feature/GetOtherPlayerPosition`.
+**Branch strategy**: Use the authorized current base (normally `master`) and short-lived, isolated feature/task branches. Follow section 0 and PLAN.md; review via PR before merging.
 
-**Commit messages**: Not explicitly documented. Standard convention expected.
+**Commit messages**: Use clear, scoped messages including task IDs where helpful. Commit/push only when authorized.
 
 **Pull Requests**: Contributions welcome via PRs. Follow existing code style and include tests where possible (from README).
 
-**CI/CD**: GitHub Actions configured (`.github/` directory exists). Check workflows for build/test pipelines.
+**CI/CD**: Read the current GitHub Actions workflows; use the .NET 10 SDK and recursive Corona checkout. CI must preserve actual Debug/Release validation where configured. Report Unity test coverage separately.
 
 **Code style**: 
 - EditorConfig supported (`.editorconfig` at root)
