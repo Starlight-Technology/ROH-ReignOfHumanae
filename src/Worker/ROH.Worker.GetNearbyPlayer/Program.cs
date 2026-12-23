@@ -11,10 +11,10 @@ using ROH.Contracts.GRPC.Worker.PlayerSocket;
 using ROH.Service.Exception;
 using ROH.Service.Exception.Communication;
 using ROH.Utils.ApiConfiguration;
+using ROH.Worker.GetNearbyPlayer;
 
 using static ROH.Utils.ApiConfiguration.ApiConfigReader;
 
-const int DEFAULT_NEARBY_RANGE = 100;
 int nearbyUpdateIntervalMs = int.TryParse(
     Environment.GetEnvironmentVariable("ROH_NEARBY_UPDATE_INTERVAL_MS"),
     out int configuredIntervalMs)
@@ -68,30 +68,12 @@ NearbyPlayerService.NearbyPlayerServiceClient nearbyPlayerApi = new(
 LogService logService = new();
 ExceptionHandler exceptionHandler = new(logService);
 
+NearbyPlayerPublisher publisher = new(playerSocketGrpc, nearbyPlayerApi);
 while (!cts.Token.IsCancellationRequested)
 {
     try
     {
-        PlayersConnected connectedPlayers =
-            await playerSocketGrpc.GetConnectedPlayersAsync(new Default(), cancellationToken: cts.Token);
-
-        IEnumerable<Task> tasks = connectedPlayers.PlayersId
-            .Select(
-                async player =>
-                {
-                    NearbyPlayersResponse nearbyPlayers =
-                await nearbyPlayerApi.GetNearbyPlayersAsync(
-                        new NearbyPlayersRequest
-                        {
-                            PlayerId = player.Id,
-                            Radius = Math.Max(player.NearbyRadius, DEFAULT_NEARBY_RANGE)
-                        },
-                        cancellationToken: cts.Token);
-
-                    await playerSocketGrpc.SendNearbyPlayersAsync(nearbyPlayers, cancellationToken: cts.Token);
-                });
-
-        await Task.WhenAll(tasks);
+        await publisher.PublishAsync(cts.Token);
     }
     catch (Exception e)
     {

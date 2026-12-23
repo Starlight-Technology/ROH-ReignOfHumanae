@@ -14,10 +14,7 @@ namespace ROH.Service.Player.Grpc.Player;
 public class PlayerValidPositionService : IPlayerValidPositionService
 {
     private const float MAX_ABSOLUTE_COORDINATE = 1_000_000f;
-    // The client supports a 10 m/s run speed; leave modest allowance for network jitter.
-    private const float MAX_SPEED = 12f; // m/s
     private const float MAX_TELEPORT_DISTANCE = 15f;
-    private const float MAX_TIME_DESYNC = 0.5f;
 
     public PlayerPositionValidationResult Validate(PlayerPositionInput input)
     {
@@ -42,7 +39,7 @@ public class PlayerValidPositionService : IPlayerValidPositionService
 
         float deltaTime = (float)(input.ServerTimestamp - input.LastServerTimestamp).TotalSeconds;
 
-        if (deltaTime is <= 0 or > MAX_TIME_DESYNC)
+        if (deltaTime is <= 0 or > MovementLimits.MaxSampleSeconds)
             return PlayerPositionValidationResult.InvalidTimestamp;
 
         float distance = Vector3.Distance(input.LastServerPosition, input.ClientReportedPosition);
@@ -51,7 +48,7 @@ public class PlayerValidPositionService : IPlayerValidPositionService
 
         return distance > MAX_TELEPORT_DISTANCE
             ? PlayerPositionValidationResult.InvalidTeleport
-            : speed > MAX_SPEED ? PlayerPositionValidationResult.InvalidSpeed : PlayerPositionValidationResult.Valid;
+            : speed > MovementLimits.MaxSpeed ? PlayerPositionValidationResult.InvalidSpeed : PlayerPositionValidationResult.Valid;
     }
 
     private static bool IsFinite(float value) => !float.IsNaN(value) && !float.IsInfinity(value);

@@ -59,21 +59,32 @@ public class SavePosition(
         try
         {
             PlayerState? lastPlayerPosition = await playersPersistenceService.GetPlayerState(request.PlayerId);
+            // A service restart or eviction must not turn the next packet into a free teleport.
+            var saved = lastPlayerPosition is null
+                ? await repository.GetPlayerPositionAsync(request.PlayerId, context.CancellationToken).ConfigureAwait(false)
+                : null;
+            string? knownWorld = lastPlayerPosition?.WorldId ?? saved?.WorldId;
+            if (!string.IsNullOrWhiteSpace(knownWorld) && knownWorld != request.WorldId)
+                return new SaveResponse { Success = false };
+
             DateTime nowUtc = DateTime.UtcNow;
             Vector3 currentPositionVector = new(request.Position.X, request.Position.Y, request.Position.Z);
-            Vector3 lastPositionVector = lastPlayerPosition is null
-                ? currentPositionVector
-                : new Vector3(
-                    lastPlayerPosition.PositionX,
-                    lastPlayerPosition.PositionY,
-                    lastPlayerPosition.PositionZ);
+            Vector3 lastPositionVector = lastPlayerPosition is not null
+                ? new(lastPlayerPosition.PositionX, lastPlayerPosition.PositionY, lastPlayerPosition.PositionZ)
+                : saved is not null
+                    ? new(saved.PositionX, saved.PositionY, saved.PositionZ)
+                    : currentPositionVector; // First spawn is checked against the session by the gateway.
+
+            // After a pause grant at most one validation window, never the full idle time.
+            DateTime earliest = nowUtc.AddSeconds(-MovementLimits.MaxSampleSeconds);
+            DateTime previous = lastPlayerPosition?.Timestamp ?? saved?.UpdatedAtUtc ?? earliest;
 
             PlayerPositionInput playerPositionInput = new(
                 new Guid(request.PlayerId),
                 lastPositionVector,
                 currentPositionVector,
                 new Vector4(request.Rotation.X, request.Rotation.Y, request.Rotation.Z, request.Rotation.W),
-                lastPlayerPosition?.Timestamp ?? nowUtc.AddMilliseconds(-1),
+                previous < earliest ? earliest : previous,
                 nowUtc);
 
             PlayerPositionValidationResult isPositionValid = positionService.Validate(playerPositionInput);

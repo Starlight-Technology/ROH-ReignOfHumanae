@@ -19,6 +19,7 @@ public class PlayersPersistenceService : IPlayersPersistenceService
     private static PlayerState CreateState(PlayerRequest player) => new()
     {
         PlayerId = player.PlayerId,
+        WorldId = player.WorldId,
 
         PositionX = player.Position.X,
         PositionY = player.Position.Y,
@@ -59,7 +60,7 @@ public class PlayersPersistenceService : IPlayersPersistenceService
             }
 
             PlayerState p = kv.Value;
-            if (p.PlayerId == playerId)
+            if (p.PlayerId == playerId || p.WorldId != mainPlayer.WorldId)
                 continue;
 
             float dx = p.PositionX - mainPlayer.PositionX;

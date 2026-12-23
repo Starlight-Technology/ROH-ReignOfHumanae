@@ -4,27 +4,11 @@
 //     Copyright (c) Starlight-Technology. All rights reserved.
 // </copyright>
 //-----------------------------------------------------------------------
-using AutoMapper;
-
-using FluentValidation;
-
 using Microsoft.AspNetCore.Server.Kestrel.Core;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.Logging.Abstractions;
 
-using ROH.Context.Account;
+using ROH.Api.Login;
 using ROH.Context.Account.Interface;
-using ROH.Context.Account.Repository;
-using ROH.Mapping.Account;
-using ROH.Service.Account;
-using ROH.Service.Account.Interface;
-using ROH.Service.Authentication;
-using ROH.Service.Authentication.Interface;
-using ROH.Service.Exception;
-using ROH.Service.Exception.Communication;
-using ROH.Service.Exception.Interface;
-using ROH.StandardModels.Account;
-using ROH.Validations.Account;
 
 WebApplicationBuilder builder = WebApplication.CreateBuilder(args);
 
@@ -33,31 +17,7 @@ WebApplicationBuilder builder = WebApplication.CreateBuilder(args);
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen();
 
-//Registry Interfaces
-builder.Services.AddScoped<IAccountContext, AccountContext>();
-builder.Services.AddScoped<IUserRepository, UserRepository>();
-
-builder.Services.AddScoped<ILoginService, LoginService>();
-builder.Services.AddScoped<IUserService, UserService>();
-builder.Services.AddScoped<IAuthService, AuthService>();
-
-builder.Services.AddScoped<IValidator<UserModel>, UserModelValidator>();
-builder.Services.AddScoped<IValidator<LoginModel>, LoginModelValidator>();
-
-builder.Services.AddScoped<IExceptionHandler, ExceptionHandler>();
-builder.Services.AddScoped<ILogService, LogService>();
-
-// Auto Mapper Configurations
-MapperConfiguration mappingConfig = new(
-    mc =>
-    {
-        mc.AddProfile(new UserMapping());
-        mc.AddProfile(new AccountMapping());
-    },
-    NullLoggerFactory.Instance);
-
-IMapper mapper = mappingConfig.CreateMapper();
-builder.Services.AddSingleton(mapper);
+builder.Services.AddLoginServices();
 
 builder.WebHost
     .ConfigureKestrel(
@@ -93,10 +53,6 @@ if (app.Environment.IsDevelopment())
     _ = app.UseSwaggerUI();
 }
 
-app.MapPost(
-    "Login",
-    async (ILoginService loginService, LoginModel model) => await loginService.LoginAsync(model).ConfigureAwait(false)
-)
-    .WithName("Login");
+app.MapLogin();
 
 await app.RunAsync().ConfigureAwait(false);

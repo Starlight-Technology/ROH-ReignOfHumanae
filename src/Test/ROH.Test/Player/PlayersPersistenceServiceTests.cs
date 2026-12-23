@@ -75,11 +75,24 @@ public class PlayersPersistenceServiceTests
             cancellation.Token));
     }
 
-    private static Task SavePlayerAsync(PlayersPersistenceService service, string playerId, float x) =>
+    [Fact]
+    public async Task NearbyPlayersExcludeOtherWorldsBeforeApplyingLimit()
+    {
+        PlayersPersistenceService service = new();
+        await SavePlayerAsync(service, "main", 0, "world");
+        await SavePlayerAsync(service, "other", 0, "elsewhere");
+        await SavePlayerAsync(service, "local", 2, "world");
+
+        var nearby = await service.GetNearbyPlayerAsync("main", 10, 1, CancellationToken.None);
+        Assert.Equal("local", Assert.Single(nearby).PlayerId);
+    }
+
+    private static Task SavePlayerAsync(PlayersPersistenceService service, string playerId, float x, string world = "") =>
         service.SavePlayerPosition(
             new PlayerRequest
             {
                 PlayerId = playerId,
+                WorldId = world,
                 Position = new Position { X = x },
                 Rotation = new Rotation { W = 1 }
             },

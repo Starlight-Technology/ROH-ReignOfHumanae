@@ -26,6 +26,12 @@ public class PlayerPositionServiceSocket(TimeSpan persistenceInterval) : IPlayer
     private readonly ConcurrentDictionary<string, System.Net.WebSockets.WebSocket> _playerConnections = new();
     private readonly Lazy<PlayerService.PlayerServiceClient> _savePlayerPositionApi = new(CreateClient);
 
+    public PlayerPositionServiceSocket(TimeSpan persistenceInterval, PlayerService.PlayerServiceClient client)
+        : this(persistenceInterval)
+    {
+        _savePlayerPositionApi = new(() => client);
+    }
+
     public Task<ConcurrentDictionary<string, System.Net.WebSockets.WebSocket>> GetPlayersClient() =>
         Task.FromResult(_playerConnections);
 

@@ -17,8 +17,10 @@ using ROH.Gateway.Realtime;
 using ROH.Service.Exception.Interface;
 using ROH.Service.Player.WebSocket.Interface;
 using ROH.Service.WebSocket;
+using ROH.StandardModels.Character.Position;
 
 using System.Net.WebSockets;
+using System.Numerics;
 
 namespace ROH.Gateway.Controllers.Websocket;
 
@@ -117,7 +119,16 @@ public class RealtimeConnectionManager(
         switch (envelope.Type)
         {
             case RealtimeEventTypes.SavePlayerPosition:
-                await playerPositionService
+                if (session.PendingSpawn is { } spawn)
+                {
+                    var position = MessagePackSerializer.Deserialize<PlayerPositionMessage>(envelope.Payload);
+                    Vector3 delta = new(position.X - spawn.X, position.Y - spawn.Y, position.Z - spawn.Z);
+                    float distance = delta.Length();
+                    if (!float.IsFinite(distance) || distance > MovementLimits.MaxSampleDistance)
+                        return;
+                }
+
+                var result = await playerPositionService
                     .HandlePlayerPosition(
                         envelope.Payload,
                         session.CharacterId,
@@ -126,6 +137,8 @@ public class RealtimeConnectionManager(
                         session.Socket,
                         cancellationToken)
                     .ConfigureAwait(false);
+                if (result.Success)
+                    session.PendingSpawn = null;
                 break;
             case RealtimeEventTypes.ChatSend:
                 await chatService.HandleSendAsync(session, envelope.Payload, cancellationToken).ConfigureAwait(false);
@@ -213,13 +226,15 @@ public class RealtimeConnectionManager(
                 persistedPosition.RotationW)
             : session.InitialTransform;
 
+        if (!string.IsNullOrWhiteSpace(persistedPosition?.WorldId))
+            session.WorldId = persistedPosition.WorldId;
+
+        session.PendingSpawn = transform;
         InitialPlayerStateMessage message = new()
         {
             CharacterId = session.CharacterId,
             RestoredFromPersistence = restored,
-            WorldId = restored && !string.IsNullOrWhiteSpace(persistedPosition!.WorldId)
-                ? persistedPosition.WorldId
-                : session.WorldId,
+            WorldId = session.WorldId,
             X = transform.X,
             Y = transform.Y,
             Z = transform.Z,

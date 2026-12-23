@@ -14,6 +14,8 @@ namespace ROH.StandardModels.Character.Position
 
         public string PlayerId { get; set; } = string.Empty;
 
+        public string WorldId { get; set; } = string.Empty;
+
         public float PositionX { get; set; }
 
         public float PositionY { get; set; }

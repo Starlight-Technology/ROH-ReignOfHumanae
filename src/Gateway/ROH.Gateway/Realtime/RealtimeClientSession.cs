@@ -36,9 +36,11 @@ public sealed class RealtimeClientSession
 
     public RealtimePlayerTransform InitialTransform { get; }
 
+    internal RealtimePlayerTransform? PendingSpawn { get; set; }
+
     public WebSocket Socket { get; }
 
-    public string WorldId { get; }
+    public string WorldId { get; internal set; }
 
     public async Task CloseAsync(
         WebSocketCloseStatus closeStatus,
