@@ -26,6 +26,8 @@
     </PackageReference>
   </ItemGroup>
   <ItemGroup>
+    <ProjectReference Include="..\..\Api\ROH.Api.Login\ROH.Api.Login.csproj" />
+    <ProjectReference Include="..\..\Service\ROH.Service.World\ROH.Service.World.csproj" />
     <ProjectReference Include="..\..\Common\ROH.Contracts\ROH.Contracts.csproj" />
     <ProjectReference Include="..\..\Common\ROH.StandardModels\ROH.StandardModels.csproj" />
     <ProjectReference Include="..\..\Common\ROH.Utils\ROH.Utils.csproj" />
@@ -44,6 +46,7 @@
     <ProjectReference Include="..\..\Service\ROH.Service.Player.Grpc\ROH.Service.Player.Grpc.csproj" />
     <ProjectReference Include="..\..\Service\ROH.Service.Player\ROH.Service.Player.csproj" />
     <ProjectReference Include="..\..\Service\ROH.Service.Version\ROH.Service.Version.csproj" />
+    <ProjectReference Include="..\..\Worker\ROH.Worker.GetNearbyPlayer\ROH.Worker.GetNearbyPlayer.csproj" />
     <ProjectReference Include="..\..\Validation\ROH.Validations\ROH.Validations.csproj" />
   </ItemGroup>
 </Project>
