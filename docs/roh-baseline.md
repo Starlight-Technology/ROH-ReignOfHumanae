@@ -1,0 +1,175 @@
+# ROH-001 · Auditoria de 23/12/2026
+
+Base master 5a9f6b34 (#56), branch ai/roh-001-baseline, Corona d96e0e57.
+Inventário local com `git ls-files '*.csproj'` (46 arquivos, inclui projetos gerados),
+`git ls-files '*.unity' '*.prefab'`, `git check-ignore -v` e `podman ps`.
+Nenhuma instância ROH ativa no Podman no início. Não usar os bancos Nebula.
+
+| Área | Evidência | Lacuna |
+|---|---|---|
+| CI | .github/workflows/dotnet-CI.yml usa checkout recursivo, SDK 10, matriz Debug/Release e remove MAUI da solução temporária | Execução local por projeto. Pipeline remoto e solução inteira não verificados |
+| Backend | Gateway/Program.cs escuta 9001/9002. RealtimeIdentityService valida JWT e personagem. RealtimeConnectionManager inicializa sessão, GlobalChatService distribui mensagens. SavePosition usa PlayerValidPositionService e PositionRepository Mongo | compose.yml inclui PostgreSQL e Mongo, mas não Redis, registrado em ROH.Api.PlayerSync.State/Program.cs. O serviço de proximidade usa PlayersPersistenceService em memória. Redis não participa do caminho testado |
+| Mundo | ROH.Service.World.csproj referencia Contracts e StandardModels, sem implementação C# rastreada no projeto | Estender esse projeto para 004. Modelos de inventário e status no cliente não comprovam gameplay |
+| Cliente | ProjectVersion 6000.6.7f1, HDRP 17.6.0, Test Framework 1.7.0. Assets/_ROH contém ApiLoginService, ApiCharacterService, WebSocketService, GlobalChatController e RemotePlayerInterpolator | InitialConfiguration aponta por padrão para gateway externo. Configurar endpoints locais antes do playtest. Sem testes próprios de Unity identificados ou build CLI confirmado |
+| Assets | EditorBuildSettings lista Login e MainWorld. As duas cenas existem localmente. 810 prefabs locais em Assets | Zero cenas e só Updater.prefab rastreados. .gitignore exclui cenas. Falta definir distribuição autorizada de assets e catálogo estável antes de reproduzir o cliente em checkout limpo |
+| WorldBuilder | Packages/manifest.json referencia o UPM local. Editor/WorldBuilderGenerator.cs contém Generate, ApplyToExistingTerrains, árvores, rios, cavernas e BuildNavMesh. WorldBuilderProfile.chunkSize padrão 512 | Autoria de Editor. Validar bordas, colliders, NavMesh e custo de streaming em execução |
+| Launcher | Application.Tests e build de UI/ROH.Launcher.Avalonia passaram | Sem execução gráfica, atualização real ou teste MAUI |
+
+## Reprodução na raiz
+
+Logs locais em /tmp são transitórios. SDK usado 10.0.401 via global.json.
+
+```bash
+export PATH="$HOME/.dotnet:$PATH"
+git submodule update --init --recursive
+dotnet test src/Test/ROH.Test > /tmp/roh-ROH.Test.log 2>&1
+dotnet test src/Launcher/Application.Tests > /tmp/roh-Application.Tests.log 2>&1
+dotnet build src/Launcher/UI/ROH.Launcher.Avalonia -c Release > /tmp/roh-avalonia.log 2>&1
+~/Unity/Hub/Editor/6000.6.7f1/Editor/Unity -batchmode -nographics -projectPath "$PWD/src/Unity/ReignOfHumanae.Unity" -runTests -testPlatform EditMode -testResults /tmp/roh-edit.xml -logFile /tmp/roh-edit.log
+```
+
+Baseline Debug antes das mudanças deu 114/114 e 2/2, Avalonia sem erros ou avisos.
+Unity saiu com 198, “No valid Unity Editor license found”. Nenhum resultado EditMode.
+Ativar licença na estação, repetir e executar PlayMode com log e XML próprios. HDRP exige validação gráfica.
+NuGet apontou NU1903 em AutoMapper e Microsoft.Bcl.Cryptography e NU1902 em Microsoft.AspNetCore.WebUtilities. Revisar dependências antes de release.
+
+## ROH-002 · Integração do backend
+
+Com Podman, OpenSSL e SDK no PATH, executar em sequência na raiz.
+
+```bash
+dotnet restore src/Test/ROH.Test
+bash scripts/roh-realtime-smoke.sh --restart --no-restore -c Debug > /tmp/roh-new-Debug.log 2>&1
+bash scripts/roh-realtime-smoke.sh --restart --no-restore -c Release > /tmp/roh-new-Release.log 2>&1
+dotnet test src/Launcher/Application.Tests --no-restore -c Release > /tmp/roh-launcher-release.log 2>&1
+```
+
+Resultados em 23/12/2026 na branch ai/roh-001-baseline com mudanças locais.
+Debug e Release passaram 129/129 tanto antes quanto depois do reinício, sem testes
+ignorados. Launcher Release passou 2/2. `git diff --check` passou.
+
+O script cria PostgreSQL 16 e MongoDB 7.0 descartáveis em loopback, com bancos separados
+para contas, personagens, tempo real e mundo. Credenciais de teste são geradas por execução.
+Sem as variáveis do script, os testes de integração ficam explicitamente ignorados.
+Com `--restart`, a segunda execução recupera os dados da primeira em processos novos
+depois de reiniciar os dois contêineres. A primeira execução já testa reconexão sem reinício.
+
+Antes de isolar o diretório temporário, Release deu 118/121 (/tmp/roh-final.log).
+Três testes GameVersionFileServiceTest usavam o caminho de contêiner
+/app/ROH/updateFiles/_uploadTemp em uma estação sem /app. Cada teste agora limpa seu
+próprio diretório. Caminhos padrão do serviço preservados.
+
+RealtimeSmokeTests usa servidores Kestrel locais com o endpoint Login da API, migrações
+EF, UserService, repositórios de personagens e RealtimeIdentityService. Verifica senha
+incorreta, login por nome e e-mail, JWT, rejeição de personagem alheio, dois WebSockets,
+MessagePack, entrega do chat e histórico. A criação e a seleção usam o repositório.
+NearbyPlayerPublisher executa ciclos reais via gRPC, inclusive a remoção do vizinho
+após desconexão. O teste hospeda os componentes em portas efêmeras, sem carregar
+o roteamento externo, certificados, temporizador do worker ou as cenas Unity.
+
+O teste reproduziu uma primeira posição de 500 m aceita a partir da origem.
+O Gateway agora confere o deslocamento inicial com a posição enviada ao cliente e
+preserva o mundo restaurado. SavePosition consulta Mongo ao perder o estado em memória.
+Ao retomar após uma pausa, limita o tempo creditado à janela existente de 0,5 s a 12 m/s.
+Um salto de 99 m foi rejeitado e um passo de 1 m aceito após 600 ms. A gravação final
+ao sair preservou X = -2. A proximidade filtra o mundo antes de limitar os resultados.
+
+Ainda faltam playtest com dois clientes Unity, interpolação visual, configuração real
+da pilha e tratamento de correção do cliente após rejeição. O primeiro mundo de um
+personagem sem gravação ainda vem da consulta sanitizada. Antes de liberar múltiplos
+mundos, vincular admissão e transferências a uma regra de servidor. O serviço gRPC
+interno pressupõe entrada pelo Gateway. Nenhuma porta ou mensagem pública mudou.
+
+## ROH-003 · Contratos
+
+WorldManifest e PrefabCatalog em ROH.StandardModels/World usam .NET Standard 2.1 e
+chaves MessagePack fixas. Origem X/Z (0,0) em metros. Índice por piso, intervalo fechado
+à esquerda e aberto à direita. Coordenada local é global menos índice vezes tamanho.
+Mudança de mundo, base, gerador, seed, tamanho ou catálogo invalida a reutilização da base.
+Os 12 testes de contratos cobrem negativos, bordas, 256/512, versões, serialização,
+IDs duplicados, caminhos de arquivo, dimensões inválidas e referências ausentes.
+IDs de teste usam até 64 letras minúsculas, dígitos, hífen ou sublinhado. Dimensões
+em metros, pivô no centro da base. Validar catálogo real, origem e IL2CPP no Editor.
+
+## ROH-004 · Persistência isolada
+
+ROH.Service.World/State/ChunkRepository usa a versão de MongoDB.Driver já adotada
+no projeto. Cada documento de world_chunks tem chave composta por mundo, versão base,
+X e Z. O repositório rejeita metadados incompatíveis, duplicatas de GUID no chunk,
+prefabs desconhecidos e limites atravessando a borda. Criação exclusiva na revisão
+zero e substituição condicional por revisão evitam sobrescrever o vencedor concorrente.
+O teto inicial de 1024 objetos é um limite técnico de teste, sem medição de desempenho.
+Apenas objetos alinhados aos eixos e contidos em um chunk. Não expor TrySaveAsync
+diretamente a clientes ou NPCs. PostgreSQL permanece responsável por economia e propriedade.
+
+`bash scripts/roh-world-restart.sh --no-restore` permite repetir a suíte de mundo.
+Em (-1,0), duas gravações disputaram a revisão 1 e uma venceu. O teste salvou a revisão 3,
+reiniciou o Mongo e recuperou o mesmo objeto, com isolamento entre versões da base.
+Próximo incremento ROH-005 é validar comandos tipados com identidade de servidor,
+permissões, idempotência durável, registro de alterações e recuperação de lacunas.
+Planejar atomicidade antes de custos, exclusões ou operações multichunk.
+
+## ROH-005 · Colocação e sincronização de um chunk em sandbox
+
+Branch `ai/roh-005-chunk-sync`, criada sobre 5a9f6b34 com as mudanças locais de 001–004.
+O host de teste instancia `RealtimeChunkSandbox` com o registro de sessões do Gateway.
+A cada chamada o adaptador confere a conexão atual, extrai personagem e mundo da
+sessão e encaminha a operação a `ChunkSandbox`. O servidor atribui um dono e leitores
+ao lote. O comando contém ID de mutação, revisão esperada, prefab e coordenadas locais X/Z.
+A altura é zero no lote plano. As peças são alinhadas aos eixos e podem encostar.
+O servidor rejeita área sobreposta, peça fora dos limites, catálogo ou manifesto
+incompatível e personagem sem permissão. O limite local é de 16 consultas e comandos
+somados por segundo por personagem e instância do lote.
+
+A primeira colocação promove o documento do esquema 1 ao 2 ou cria diretamente o esquema 2.
+Uma escrita condicional em `world_chunks` acrescenta a peça, avança a revisão e registra
+o ID da mutação, personagem, objeto, nova revisão e hora UTC. O escopo do ID é o chunk
+na versão base daquele mundo. Uma repetição idêntica recupera o ID e a revisão originais,
+mesmo depois de outras escritas ou de um reinício. Reutilizar o ID com outro conteúdo
+válido é rejeitado. Após conflito, consultar o estado antes de emitir novo comando.
+O importador `TrySaveAsync` não substitui documentos com histórico. Leitores antigos
+precisam ser atualizados antes de usar o esquema 2. Não houve migração em produção.
+
+A consulta sem revisão recebe um snapshot. Com revisão conhecida, o serviço retorna
+apenas as adições contíguas (até 32), indica que nada mudou ou devolve o snapshot
+se faltar histórico, se a lacuna for maior ou se a revisão informada estiver adiantada.
+`ChunkReplica` em .NET Standard 2.1 valida o lote antes de publicá-lo, ignora revisões
+repetidas ou antigas e pede um snapshot para recuperar lacunas. Descartar a réplica
+quando mudar a base ou se o servidor confirmar restauração a uma revisão anterior.
+O teto de 1024 objetos limita também o histórico de adições. Ainda se lê o documento
+inteiro por consulta. Medir custo e definir orçamento de transporte antes de ampliar.
+
+O teste de dois clientes usa login, JWT e WebSockets reais para estabelecer sessões.
+As operações de mundo usam o adaptador em processo e duas réplicas em memória.
+Nenhuma mensagem de mundo foi transmitida pelo socket. Pendente aprovação do protocolo
+para ligar consulta e colocação ao transporte, testar o limite de bytes e a reconexão
+com cliente Unity. O sandbox usa permissões locais, sem terreno real, débito, remoção,
+operação multichunk ou registro no host de produção.
+
+### Validação local
+
+Com SDK .NET 10, Podman e OpenSSL na estação de desenvolvimento, executar na raiz.
+
+```bash
+export PATH="$HOME/.dotnet:$PATH"
+git submodule update --init --recursive
+dotnet restore src/Test/ROH.Test -m:1 --force > /tmp/roh-005-nuget.log 2>&1
+dotnet build src/Test/ROH.Test --no-restore -m:1 > /tmp/roh-005-replica-build.log 2>&1
+bash scripts/roh-world-restart.sh --no-build -c Debug > /tmp/roh-005-world-final.log 2>&1
+bash scripts/roh-realtime-smoke.sh --restart --no-restore -c Debug > /tmp/roh-005-Debug-final.log 2>&1
+bash scripts/roh-realtime-smoke.sh --restart --no-restore -c Release > /tmp/roh-005-Release-final.log 2>&1
+dotnet test src/Launcher/Application.Tests --no-restore -c Release > /tmp/roh-005-launcher-final.log 2>&1
+git diff --check
+```
+
+Em 23/12/2026 passaram 19/19 testes de mundo em Debug antes e depois de reiniciar o MongoDB.
+Na suíte completa passaram 135/135 em Debug e 135/135 em Release, em ambas as fases de cada
+execução. Launcher Release passou 2/2. Nenhum teste ignorado. Os testes confirmaram uma única
+gravação para duas cópias do comando, um vencedor para duas operações diferentes na mesma
+revisão, recuperação do ID original após reinício, rejeição de histórico inconsistente e
+convergência das réplicas do dono e do leitor. A sessão anterior perdeu acesso após reconexão.
+
+O sandbox de execução bloqueou inicialmente o socket do VSTest, o Podman e a consulta de
+alertas do NuGet. Os comandos de integração e o restore foram repetidos fora dessa restrição.
+Permanecem os avisos de dependências NU1902 e NU1903 da auditoria inicial. Não foi executado
+o Unity nesta etapa.

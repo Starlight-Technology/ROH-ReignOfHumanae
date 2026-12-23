@@ -20,7 +20,7 @@
 4. Run focused checks, then relevant build/integration tests. On Unity changes, run Unity EditMode/PlayMode or a real client when available; a C# project build is not proof of Unity scene, HDRP or IL2CPP correctness. Test two clients for multiplayer/persistence; record exact commands, logs/results and blockers. Do not claim a check ran if it did not.
 5. Review the diff for correctness, ownership/security, backward compatibility, race conditions, performance, generated files and unexpected changes. Work through failed tests with a bounded repair loop; stop and report repeated blockers, limits of usage/time or missing environment/decision rather than hiding errors.
 6. Update the PLAN.md progress record or associated issue/PR with task ID, observable evidence, changed behavior, limitations and next steps. Mark done only when acceptance criteria are met; partial work remains in progress.
-7. Commit and publish PRs when authorized. Never push directly to master, force-push, merge, close unrelated PRs, deploy production, delete data, change secrets or overwrite uncommitted work without explicit authorization. Leave clean handoff notes so the next professional agent can continue sequentially.
+7. Create a local commit at the end of each completed stage after validation and diff review. Include only changes that belong to that stage. Push or publish a PR only when separately authorized. Never push directly to master, force-push, merge, close unrelated PRs, deploy production, delete data, change secrets or overwrite uncommitted work without explicit authorization. Leave clean handoff notes so the next professional agent can continue sequentially.
 
 For a long authorized session, continue through independent ready tasks in priority order when the preceding increment is validated and scope/time/usage allow; do not wait for a new prompt after every trivial step. Stop at a genuine blocker, a required creative or high-risk decision, cancellation or the session budget. Do not run unbounded loops or make meaningless commits. Do not disable tests, fake success or widen permissions for convenience.
 
@@ -156,6 +156,10 @@ This repository contains multiple projects:
 2. Gateway → Services (gRPC)
 3. Services → Database (EF Core PostgreSQL / MongoDB)
 4. Responses flow back through the same path
+
+For realtime movement, the Gateway checks the first sample against the session spawn or restored transform. PlayerSync validates subsequent samples against live state or the MongoDB position after eviction. NearbyPlayerPublisher distributes positions within a world. PlayersPersistenceService is in-process, so test the single-instance path before assuming distributed behavior.
+
+In the development smoke host, RealtimeChunkSandbox binds current authenticated Gateway sessions to ChunkSandbox for one server-assigned plot. ChunkRepository stores snapshots and placement receipts in one MongoDB document. TrySaveAsync imports snapshots only before the first placement. ChunkReplica consumes snapshots or contiguous additions. These calls run in-process with no public chunk route or WebSocket event.
 
 **Communication**:
 - **gRPC**: Between services and gateway (HTTP/2)
@@ -293,7 +297,8 @@ docker compose up -d
 **Test categories** (located in `src/Test/ROH.Test/`):
 - `Account/` - User service tests (LoginServiceTest, UserServiceTest, AccountServiceTest)
 - `Authentication/` - JWT token tests (AuthServiceTest)
-- `Realtime/` - Chat and session rate limiter tests
+- `Realtime/` - Chat, session and two-client smoke tests
+- `World/` - Manifest, prefab catalog, chunk persistence, placement, replay and replica tests
 - `Version/` - Game version service tests
 - `Player/` - Player position service tests
 - `GameFile/` - Game file service tests
@@ -301,6 +306,8 @@ docker compose up -d
 **Running tests**:
 ```bash
 dotnet test src/Test/ROH.Test/ROH.Test.csproj
+# Include disposable loopback PostgreSQL and MongoDB, restart both and rerun
+bash scripts/roh-realtime-smoke.sh --restart -c Release
 # With verbose output:
 dotnet test --verbosity normal
 # With coverage:
@@ -460,7 +467,7 @@ dotnet test src/Test/ROH.Test/ROH.Test.csproj --collect:"XPlat Code Coverage"
 
 **Branch strategy**: Use the authorized current base (normally `master`) and short-lived, isolated feature/task branches. Follow section 0 and PLAN.md; review via PR before merging.
 
-**Commit messages**: Use clear, scoped messages including task IDs where helpful. Commit/push only when authorized.
+**Commit messages**: Use clear, scoped messages including task IDs where helpful. Commit locally at the end of each completed stage. Push only when separately authorized.
 
 **Pull Requests**: Contributions welcome via PRs. Follow existing code style and include tests where possible (from README).
 
