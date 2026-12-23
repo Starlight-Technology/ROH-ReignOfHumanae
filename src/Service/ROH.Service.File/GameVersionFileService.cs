@@ -32,7 +32,8 @@ public class GameVersionFileService(
     IGameVersionFileRepository versionFileRepository,
     IValidator<GameVersionFileModel> validator,
     IMapper mapper,
-    IExceptionHandler exceptionHandler) : IGameVersionFileService
+    IExceptionHandler exceptionHandler,
+    DirectoryInfo? uploadTempRoot = null) : IGameVersionFileService
 {
     private static readonly ConcurrentDictionary<Guid, BuildUploadData> _pendingAnalyses = new();
 
@@ -434,7 +435,7 @@ public class GameVersionFileService(
             string versionPath = GetFilePath(versionInfo);
 
             Guid analysisId = Guid.NewGuid();
-            tempRoot = Path.Combine(GetTempRoot(), analysisId.ToString());
+            tempRoot = Path.Combine(uploadTempRoot?.FullName ?? GetTempRoot(), analysisId.ToString());
 
             List<FileAnalysis> files = [];
             List<string> errors = [];

@@ -27,8 +27,12 @@ using System.Text;
 
 namespace ROH.Test.Version;
 
-public class GameVersionFileServiceTest
+public class GameVersionFileServiceTest : IDisposable
 {
+    private readonly DirectoryInfo _uploadTempRoot = Directory.CreateTempSubdirectory("roh-upload-");
+
+    public void Dispose() => _uploadTempRoot.Delete(recursive: true);
+
     private readonly Mock<IExceptionHandler> _mockExceptionHandler;
     private readonly Mock<IGameFileService> _mockGameFileService;
     private readonly Mock<IGameVersionFileRepository> _mockGameVersionFileRepository;
@@ -66,7 +70,8 @@ public class GameVersionFileServiceTest
             _mockGameVersionFileRepository.Object,
             _mockValidator.Object,
             _mockMapper.Object,
-            _mockExceptionHandler.Object);
+            _mockExceptionHandler.Object,
+            _uploadTempRoot);
     }
 
     [Fact]
@@ -628,8 +633,6 @@ public class GameVersionFileServiceTest
         Assert.Empty(analysis.DeactivatedFiles);
         Assert.Empty(analysis.Errors);
 
-        // Cleanup temp files created during analysis
-        CleanupAnalysisTemp(analysis.AnalysisId);
     }
 
     [Fact]
@@ -679,9 +682,6 @@ public class GameVersionFileServiceTest
         BuildUploadAnalysis analysis = Assert.IsType<BuildUploadAnalysis>(result.ObjectResponse);
         Assert.Single(analysis.NewFiles);
         Assert.Equal("validFile.txt", analysis.NewFiles[0].RelativePath);
-
-        // Cleanup
-        CleanupAnalysisTemp(analysis.AnalysisId);
     }
 
     [Fact]
@@ -757,19 +757,5 @@ public class GameVersionFileServiceTest
         BuildUploadResult confirmResult = Assert.IsType<BuildUploadResult>(result.ObjectResponse);
         Assert.True(confirmResult.Success);
         Assert.Equal(1, confirmResult.Added);
-
-        // Cleanup
-        CleanupAnalysisTemp(analysis.AnalysisId);
-    }
-
-    /// <summary>
-    /// Cleans up temp files created during build upload analysis.
-    /// </summary>
-    private static void CleanupAnalysisTemp(Guid analysisId)
-    {
-        string tempRoot = @".\ROHUpdateFiles\_uploadTemp";
-        string analysisDir = Path.Combine(tempRoot, analysisId.ToString());
-        if (Directory.Exists(analysisDir))
-            Directory.Delete(analysisDir, recursive: true);
     }
 }
