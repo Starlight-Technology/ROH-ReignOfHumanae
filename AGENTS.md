@@ -161,6 +161,8 @@ For realtime movement, the Gateway checks the first sample against the session s
 
 In the development smoke host, RealtimeChunkSandbox binds current authenticated Gateway sessions to ChunkSandbox for one server-assigned plot. ChunkRepository stores snapshots and placement receipts in one MongoDB document. TrySaveAsync imports snapshots only before the first placement. ChunkReplica consumes snapshots or contiguous additions. Only the test host supplies IRealtimeSandboxHandler. It sends MessagePack pages of up to 256 objects over the authenticated sockets. ChunkTransfer applies complete responses in order. The default Gateway has no sandbox handler or public chunk events.
 
+The .NET smoke clients feed complete replicas to the Unity client's ChunkPrefabLoader scheduling code with in-memory instances. The UnityChunkPrefabs adapter binds approved local GameObjects and checks colliders. Its isolated PlayMode tests run separately from the network smoke. MainWorld does not yet bind the loader to the socket.
+
 **Communication**:
 - **gRPC**: Between services and gateway (HTTP/2)
 - **WebSockets**: Real-time player position, chat (port not explicitly defined, configured in code)
@@ -308,6 +310,8 @@ docker compose up -d
 dotnet test src/Test/ROH.Test/ROH.Test.csproj
 # Include disposable loopback PostgreSQL and MongoDB, restart both and rerun
 bash scripts/roh-realtime-smoke.sh --restart -c Release
+# Run isolated chunk prefab and physics tests with the Unity Editor from ProjectVersion.txt
+bash scripts/roh-unity-chunks.sh
 # With verbose output:
 dotnet test --verbosity normal
 # With coverage:

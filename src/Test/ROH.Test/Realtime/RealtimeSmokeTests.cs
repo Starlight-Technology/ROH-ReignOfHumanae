@@ -1,5 +1,7 @@
 using Character = ROH.Context.Player.Entities.Characters.Character;
 
+using Assets.Scripts.World;
+
 using Grpc.Net.Client;
 
 using MessagePack;
@@ -199,6 +201,8 @@ public class RealtimeSmokeTests
         var writer = Assert.Single(sessions.Snapshot(), s => s.CharacterId == character);
         ChunkReplica ownerView = new(world, catalog, 0, 0);
         ChunkReplica readerView = new(world, catalog, 0, 0);
+        var ownerLoader = new SmokeChunkLoader(world, catalog);
+        var readerLoader = new SmokeChunkLoader(world, catalog);
         SmokePlace command = new(new("626db51d-a977-4f63-8254-a546d4b06c00"), world, 0, 0, 1, "piece", 2, 3);
         async Task<SmokeReceipt> Place(WebSocket socket, SmokePlace request)
         {
@@ -233,6 +237,7 @@ public class RealtimeSmokeTests
 
         await Sync(second, readerView, ChunkStatus.Snapshot);
         Assert.Equal(restart ? 2 : 1, readerView.Revision);
+        readerLoader.Load(readerView);
         Assert.Equal(ChunkStatus.Denied, (await Place(second, command)).Status);
         Assert.Equal(ChunkStatus.Incompatible, (await Place(first, command with { X = -1 })).Status);
         await Send(first, ChunkSmokeTransport.Place, new string('a', 1025), token);
@@ -248,6 +253,16 @@ public class RealtimeSmokeTests
         Assert.Equal(513, ownerView.Objects.Count);
         Assert.Equal(ownerView.Revision, readerView.Revision);
         Assert.Equal(ownerView.Objects, readerView.Objects);
+        if (!restart)
+            readerLoader.Load(readerView);
+        ownerLoader.Load(ownerView);
+        Assert.Equal(513, readerLoader.Spawns);
+        Assert.Equal(513, ownerLoader.Spawns);
+        Assert.True(ownerLoader.Visible.SetEquals(readerLoader.Visible));
+        Assert.Contains(("piece", 2d, 0d, 3d), ownerLoader.Visible);
+        readerLoader.Unload();
+        Assert.Equal(513, ownerLoader.Visible.Count);
+        ownerLoader.Unload();
         if (restart)
         {
             Assert.Equal(-2f, initialOne.X);
@@ -335,6 +350,51 @@ public class RealtimeSmokeTests
         await returning.CloseAsync(WebSocketCloseStatus.NormalClosure, "Done", token);
         await second.CloseAsync(WebSocketCloseStatus.NormalClosure, "Done", token);
         await app.StopAsync(token);
+    }
+
+    // Drive the Unity loader's scheduling code using the complete socket replicas.
+    // Real GameObjects and physics are exercised separately in PlayMode.
+    private sealed class SmokeChunkLoader
+    {
+        private sealed record Model(string Id, double X, double Y, double Z);
+        private readonly ChunkPrefabLoader<Model> _loader;
+        public HashSet<(string Id, double X, double Y, double Z)> Visible { get; } = [];
+        public int Spawns { get; private set; }
+
+        public SmokeChunkLoader(WorldManifest world, PrefabCatalog catalog)
+        {
+            _loader = new(0, 0, world.ChunkSizeMeters,
+                catalog.Entries.ToDictionary(p => p.Id, p => new Model(p.Id, 0, 0, 0)),
+                (prefab, x, y, z) =>
+                {
+                    Spawns++;
+                    Assert.True(Visible.Add((prefab.Id, x, y, z)));
+                    return new Model(prefab.Id, x, y, z);
+                }, item => Assert.True(Visible.Remove((item.Id, item.X, item.Y, item.Z))));
+        }
+
+        public void Load(ChunkReplica replica)
+        {
+            Assert.True(_loader.SetView(replica.Revision!.Value, replica.Objects.Select(pair =>
+                new ChunkPiece(pair.Key, pair.Value.PrefabId, pair.Value.LocalX, pair.Value.Y, pair.Value.LocalZ))));
+            Drain();
+            Assert.Equal(replica.Objects.Count, _loader.InstanceCount);
+        }
+
+        public void Unload()
+        {
+            _loader.BeginUnload();
+            Drain();
+            Assert.Equal(0, _loader.InstanceCount);
+            Assert.Empty(Visible);
+        }
+
+        private void Drain()
+        {
+            for (int i = 0; i < 64 && _loader.Pending > 0; i++)
+                Assert.InRange(_loader.Process(16), 1, 16);
+            Assert.Equal(0, _loader.Pending);
+        }
     }
 
     private static async Task<(UserModel, UserModel)> LoginPlayers(string postgres, bool restart, CancellationToken token)

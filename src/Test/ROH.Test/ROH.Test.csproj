@@ -26,6 +26,7 @@
     </PackageReference>
   </ItemGroup>
   <ItemGroup>
+    <Compile Include="..\..\Unity\ReignOfHumanae.Unity\Assets\_ROH\World\ChunkPrefabLoader.cs" Link="World\ChunkPrefabLoader.cs" />
     <ProjectReference Include="..\..\Api\ROH.Api.Login\ROH.Api.Login.csproj" />
     <ProjectReference Include="..\..\Service\ROH.Service.World\ROH.Service.World.csproj" />
     <ProjectReference Include="..\..\Common\ROH.Contracts\ROH.Contracts.csproj" />

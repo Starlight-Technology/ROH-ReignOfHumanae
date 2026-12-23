@@ -206,3 +206,58 @@ de transferência, 1/1 de integração nas duas fases e 142/142 em cada execuç�
 antes e depois dos reinícios, sem testes ignorados. A primeira compilação intermediária
 iniciou antes de incluir ChunkTransfer e falhou com CS0103. A recompilação com a classe
 incluída passou. Persistem os avisos NU1902 e NU1903.
+
+## ROH-006 · Carregamento incremental de prefabs
+
+`Assets/_ROH/World/ChunkPrefabLoader.cs` controla as instâncias de um único chunk
+e versão de base na thread principal. O host deve fornecer as peças da réplica completa
+já validada, inclusive após um delta. `SetView` compara o GUID, prefab e posição com
+as instâncias existentes. Uma revisão mais nova substitui ações pendentes e conserva
+objetos inalterados. Revisões antigas, coordenadas inválidas, IDs duplicados e prefabs
+ausentes são rejeitados antes de mudar a fila. A revisão aceita pode estar à frente
+da apresentação enquanto houver trabalho em `Pending`.
+
+Criar um carregador com `UnityChunkPrefabs.Create`, as coordenadas, o tamanho em metros,
+o mapa local de IDs aprovados para assets e um pai de escala unitária. O adaptador
+valida um colisor sólido e ativo na hierarquia, instancia sem rotação em posição global
+e desativa antes de destruir. Chamar `Process` com o orçamento restante por quadro.
+Para sair, chamar `BeginUnload` e continuar processando até esvaziar a fila.
+Usar um carregador novo na reentrada. O orçamento limita o número de operações com
+objetos. O cálculo das diferenças ainda percorre a réplica completa.
+
+### Validação em 23/12/2026
+
+```bash
+export PATH="$HOME/.dotnet:$PATH"
+~/Unity/Hub/Editor/6000.6.7f1/Editor/Unity -batchmode -nographics -projectPath "$PWD/src/Unity/ReignOfHumanae.Unity" -runTests -testPlatform EditMode -testResults /tmp/roh-006-edit.xml -logFile /tmp/roh-006-edit.log
+bash scripts/roh-unity-chunks.sh
+dotnet test src/Test/ROH.Test --no-restore -c Debug --filter FullyQualifiedName~ChunkPrefabLoaderTests
+bash scripts/roh-realtime-smoke.sh --restart --no-build -c Debug
+bash scripts/roh-realtime-smoke.sh --restart --no-restore -c Release
+dotnet test src/Launcher/Application.Tests --no-restore -c Release
+```
+
+O Editor 6000.6.7f1 aceitou a licença nessa execução. EditMode no projeto principal
+saiu com código 0 e **zero testes descobertos**. O log registrou versões duplicadas
+de System.IO.Pipelines. As alterações automáticas de Assembly-CSharp.csproj e
+ProjectSettings.asset foram revertidas após inspeção. Nenhuma cena foi gravada.
+
+O script de PlayMode monta um projeto temporário com os dois fontes do cliente e
+as versões do Test Framework e da física do arquivo de lock. Requer Bash, Python 3
+e o Editor instalado (variável UNITY opcional). O script rejeita XML ausente ou
+menos de dois testes. Passaram 2/2 em `/tmp/roh-chunk-playmode.7nBio1ks/results.xml`,
+com log em `editor.log` na mesma pasta. Um prefab de teste ocupou as duas margens
+da borda X = 0. A física detectou os dois colisores e depois apenas o do chunk
+ainda carregado. Objetos de cena e prefabs apenas com trigger foram recusados.
+
+O smoke de rede usa dois clientes .NET e o mesmo fonte do carregador, com instâncias
+em memória e orçamento de 16 operações por chamada. A validação PlayMode foi separada.
+Faltam catálogo artístico aprovado, integração da rede ao ciclo da cena, seleção de
+chunks por proximidade e dois clientes Unity simultâneos. HDRP, IL2CPP e desempenho
+gráfico não foram validados.
+
+Em `/tmp/roh-006-all.log` passaram os testes focados do carregador (2/2), a suíte
+do backend (144/144 em Debug e Release, antes e depois de reiniciar os dois bancos)
+e o launcher Release (2/2). Cada réplica gerou exatamente 513 instâncias em memória.
+Descarregar uma preservou a outra. Nenhum teste .NET foi ignorado. Permanecem os
+avisos NU1902 e NU1903.
