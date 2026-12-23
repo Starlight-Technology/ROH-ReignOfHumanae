@@ -64,6 +64,65 @@ public sealed class ChunkPrefabPlayModeTests
         }
     }
 
+    [UnityTest]
+    public IEnumerator StreamerUnloadsDistantChunkBeforeSpawningReplacement()
+    {
+        Assert.IsTrue(Application.isPlaying);
+        string path = AssetDatabase.GenerateUniqueAssetPath("Assets/ROHTestStreamPiece.prefab");
+        GameObject source = new GameObject("TestStreamPiece");
+        GameObject parent = new GameObject("StreamRoot");
+        var collider = source.AddComponent<BoxCollider>();
+        collider.size = new Vector3(2, 2, 2);
+        collider.center = Vector3.up;
+        var prefab = PrefabUtility.SaveAsPrefabAsset(source, path);
+        source.SetActive(false);
+        try
+        {
+            Assert.IsNotNull(prefab);
+            var catalog = new Dictionary<string, GameObject> { ["piece"] = prefab };
+            var streamer = new ChunkStreamer<GameObject>(key =>
+                UnityChunkPrefabs.Create(key.X, key.Z, 256, catalog, parent.transform));
+            var left = new ChunkCoord(0, 0);
+            var right = new ChunkCoord(1, 0);
+            Assert.IsTrue(streamer.SetInterest(new[] { left }));
+            Assert.IsTrue(streamer.SetView(left, 1, new[]
+            {
+                new ChunkPiece(Guid.NewGuid(), "piece", 1, 0, 2)
+            }));
+            Assert.AreEqual(1, streamer.Process(1));
+            Physics.SyncTransforms();
+            Assert.IsTrue(Physics.CheckSphere(new Vector3(1, 1, 2), 0.1f));
+            Assert.IsFalse(Physics.CheckSphere(new Vector3(257, 1, 2), 0.1f));
+
+            Assert.IsTrue(streamer.SetInterest(new[] { right }));
+            Assert.IsTrue(streamer.SetView(right, 1, new[]
+            {
+                new ChunkPiece(Guid.NewGuid(), "piece", 1, 0, 2)
+            }));
+            Assert.AreEqual(1, streamer.Process(1));
+            yield return null;
+            Assert.IsFalse(Physics.CheckSphere(new Vector3(1, 1, 2), 0.1f));
+            Assert.IsFalse(Physics.CheckSphere(new Vector3(257, 1, 2), 0.1f));
+
+            Assert.AreEqual(1, streamer.Process(1));
+            Physics.SyncTransforms();
+            Assert.IsTrue(Physics.CheckSphere(new Vector3(257, 1, 2), 0.1f));
+
+            Assert.IsTrue(streamer.SetInterest(Array.Empty<ChunkCoord>()));
+            Assert.AreEqual(1, streamer.Process(1));
+            yield return null;
+            Assert.IsFalse(Physics.CheckSphere(new Vector3(257, 1, 2), 0.1f));
+            Assert.AreEqual(0, parent.transform.childCount);
+        }
+        finally
+        {
+            Object.Destroy(parent);
+            Object.Destroy(source);
+            if (prefab)
+                AssetDatabase.DeleteAsset(path);
+        }
+    }
+
     [Test]
     public void RejectsSceneObjectsAndTriggerOnlyPrefabs()
     {

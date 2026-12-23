@@ -406,7 +406,9 @@ src/Unity/ReignOfHumanae.Unity/Assets/*
 src/Unity/ReignOfHumanae.Unity/Assets/_ROH/*
 !src/Unity/ReignOfHumanae.Unity/Assets/_ROH/World/
 src/Unity/ReignOfHumanae.Unity/Assets/_ROH/World/*
+!src/Unity/ReignOfHumanae.Unity/Assets/_ROH/World/ChunkInterest.cs
 !src/Unity/ReignOfHumanae.Unity/Assets/_ROH/World/ChunkPrefabLoader.cs
+!src/Unity/ReignOfHumanae.Unity/Assets/_ROH/World/ChunkStreamer.cs
 !src/Unity/ReignOfHumanae.Unity/Assets/_ROH/World/UnityChunkPrefabs.cs
 !src/Unity/ReignOfHumanae.Unity/Assets/_ROH/Core/
 src/Unity/ReignOfHumanae.Unity/Assets/_ROH/Core/*

@@ -242,7 +242,7 @@ saiu com código 0 e **zero testes descobertos**. O log registrou versões dupli
 de System.IO.Pipelines. As alterações automáticas de Assembly-CSharp.csproj e
 ProjectSettings.asset foram revertidas após inspeção. Nenhuma cena foi gravada.
 
-O script de PlayMode monta um projeto temporário com os dois fontes do cliente e
+O script de PlayMode monta um projeto temporário com os fontes puros do cliente e
 as versões do Test Framework e da física do arquivo de lock. Requer Bash, Python 3
 e o Editor instalado (variável UNITY opcional). O script rejeita XML ausente ou
 menos de dois testes. Passaram 2/2 em `/tmp/roh-chunk-playmode.7nBio1ks/results.xml`,
@@ -261,3 +261,34 @@ do backend (144/144 em Debug e Release, antes e depois de reiniciar os dois banc
 e o launcher Release (2/2). Cada réplica gerou exatamente 513 instâncias em memória.
 Descarregar uma preservou a outra. Nenhum teste .NET foi ignorado. Permanecem os
 avisos NU1902 e NU1903.
+
+### Streaming por proximidade em 23/12/2026
+
+`ChunkInterest.ForPosition` converte uma posição global em um quadrado de chunks
+ao redor do chunk atual, com `Math.Floor` também para coordenadas negativas,
+raio limitado a 32 chunks e ordem determinística por X e depois Z. `ChunkStreamer<T>`
+mantém um loader por chunk ativo, aplica a mesma réplica validada via `SetView` e
+distribui o orçamento de operações entre os loaders. Ao trocar o interesse, o loader
+removido entra em descarga; enquanto houver instâncias antigas, nenhum spawn novo é
+processado, inclusive quando o mesmo chunk é reaberto durante a descarga. Repositórios
+e coordenadas inválidas são rejeitados antes de alterar a coleção ativa.
+
+Validação executada:
+
+```bash
+export PATH="$HOME/.dotnet:$PATH"
+dotnet test src/Test/ROH.Test/ROH.Test.csproj --no-restore -c Debug --filter "FullyQualifiedName~ChunkInterestTests|FullyQualifiedName~ChunkStreamerTests|FullyQualifiedName~ChunkPrefabLoaderTests"
+bash scripts/roh-unity-chunks.sh
+bash scripts/roh-realtime-smoke.sh --restart --no-restore -c Debug
+bash scripts/roh-realtime-smoke.sh --restart --no-restore -c Release
+dotnet test src/Launcher/Application.Tests/ROH.Launcher.Application.Tests.csproj --no-restore -c Release
+```
+
+Os testes focados passaram (9/9). O PlayMode passou 3/3 no projeto temporário,
+incluindo a remoção do colisor do chunk distante antes do spawn do chunk vizinho.
+A suíte do backend passou 151/151 em Debug e Release, antes e depois de reiniciar
+MongoDB e PostgreSQL; o launcher Release passou 2/2. Nenhum teste foi ignorado.
+Continuam pendentes o catálogo artístico aprovado, a ligação ao ciclo de rede e à
+cena `MainWorld`, a habilitação das mensagens no Gateway de desenvolvimento e a
+execução de dois clientes Unity simultâneos. A cena principal é ignorada pelo
+Git e não foi editada.
