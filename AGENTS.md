@@ -159,7 +159,7 @@ This repository contains multiple projects:
 
 For realtime movement, the Gateway checks the first sample against the session spawn or restored transform. PlayerSync validates subsequent samples against live state or the MongoDB position after eviction. NearbyPlayerPublisher distributes positions within a world. PlayersPersistenceService is in-process, so test the single-instance path before assuming distributed behavior.
 
-In the development smoke host, RealtimeChunkSandbox binds current authenticated Gateway sessions to ChunkSandbox for one server-assigned plot. ChunkRepository stores snapshots and placement receipts in one MongoDB document. TrySaveAsync imports snapshots only before the first placement. ChunkReplica consumes snapshots or contiguous additions. These calls run in-process with no public chunk route or WebSocket event.
+In the development smoke host, RealtimeChunkSandbox binds current authenticated Gateway sessions to ChunkSandbox for one server-assigned plot. ChunkRepository stores snapshots and placement receipts in one MongoDB document. TrySaveAsync imports snapshots only before the first placement. ChunkReplica consumes snapshots or contiguous additions. Only the test host supplies IRealtimeSandboxHandler. It sends MessagePack pages of up to 256 objects over the authenticated sockets. ChunkTransfer applies complete responses in order. The default Gateway has no sandbox handler or public chunk events.
 
 **Communication**:
 - **gRPC**: Between services and gateway (HTTP/2)

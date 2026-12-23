@@ -173,3 +173,36 @@ O sandbox de execução bloqueou inicialmente o socket do VSTest, o Podman e a c
 alertas do NuGet. Os comandos de integração e o restore foram repetidos fora dessa restrição.
 Permanecem os avisos de dependências NU1902 e NU1903 da auditoria inicial. Não foi executado
 o Unity nesta etapa.
+
+## ROH-005 · Transporte isolado
+
+Em 23/12/2026 o teste de integração passou a enviar colocação, consulta e respostas
+por WebSocket/MessagePack. O host de teste injeta `ChunkSmokeTransport` na conexão
+autenticada. Os DTOs e os nomes de eventos experimentais ficam no projeto de testes.
+O Gateway padrão continua ignorando eventos desconhecidos. A exposição em desenvolvimento
+aguarda decisão sobre o protocolo. A entrega usa consulta por revisão, sem assinatura
+automática de alterações.
+
+O teste começa com 512 peças de IDs de catálogo de 64 caracteres. O dono recebe o
+snapshot de 513 objetos em três páginas após construir, e o leitor aplica um delta.
+Ambos chegam à revisão 2. O teste verifica rejeição de gravação pelo leitor, chunk alheio,
+mensagem acima de 1 KiB, reutilização do ID com novo conteúdo e revisão vencida.
+A reconexão e o reinício recuperam o mesmo objeto. Cada envio usa o bloqueio do socket.
+`ChunkTransfer` retém o lote até a última página, descarta respostas para outro pedido
+e pede um snapshot se houver lacuna ou mudança de metadados. Descartar a transferência
+interrompida ao perder conexão. Um teste serializa os quatro envelopes de um chunk
+de 1024 objetos, com teto de 64 KiB por envelope.
+
+```bash
+export PATH="$HOME/.dotnet:$PATH"
+dotnet test src/Test/ROH.Test --no-restore -c Debug --filter FullyQualifiedName~ChunkTransferTests
+bash scripts/roh-realtime-smoke.sh --restart --no-build -c Debug --filter FullyQualifiedName~RealtimeSmokeTests
+bash scripts/roh-realtime-smoke.sh --restart --no-build -c Debug
+bash scripts/roh-realtime-smoke.sh --restart --no-restore -c Release
+```
+
+Resultados em `/tmp/roh-wire-focused.log` e `/tmp/roh-wire-all.log` com 7/7 testes
+de transferência, 1/1 de integração nas duas fases e 142/142 em cada execução completa,
+antes e depois dos reinícios, sem testes ignorados. A primeira compilação intermediária
+iniciou antes de incluir ChunkTransfer e falhou com CS0103. A recompilação com a classe
+incluída passou. Persistem os avisos NU1902 e NU1903.

@@ -32,7 +32,8 @@ public class RealtimeConnectionManager(
     IPositionRepository positionRepository,
     IGlobalChatService chatService,
     IOptions<RealtimeOptions> options,
-    ILogger<RealtimeConnectionManager> logger) : IRealtimeConnectionManager
+    ILogger<RealtimeConnectionManager> logger,
+    IRealtimeSandboxHandler? sandboxHandler = null) : IRealtimeConnectionManager
 {
     private const int MaximumMessageBytes = 64 * 1024;
     private readonly RealtimeOptions _options = options.Value;
@@ -147,6 +148,10 @@ public class RealtimeConnectionManager(
                 await chatService
                     .HandleHistoryRequestAsync(session, envelope.Payload, cancellationToken)
                     .ConfigureAwait(false);
+                break;
+            default:
+                if (sandboxHandler is not null)
+                    await sandboxHandler.HandleAsync(session, envelope, cancellationToken).ConfigureAwait(false);
                 break;
         }
     }
