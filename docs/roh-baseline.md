@@ -803,8 +803,8 @@ o replay de loot e a recuperação do personagem na reconexão e após reinício
 O relógio simulado avança após a disputa para separar o teste de alcance do
 intervalo entre ataques.
 
-A exclusão mútua vale para uma instância do handler. Uma falha entre escritas
-MongoDB ainda pode deixar estado parcial. A réplica do lote é validada nos
+A exclusão mútua vale para uma instância do handler. A seção sobre escritas
+atômicas abaixo descreve a proteção adicional das ações no replica set. A réplica do lote é validada nos
 clientes .NET e ainda precisa ser ligada à cena Unity. Nenhum cliente Unity ou playtest humano foi executado nesta etapa.
 
 Comandos a partir da raiz com .NET 10 e Podman em 24/12/2026
@@ -881,3 +881,39 @@ No modo standalone passaram 106 em cada fase e o teste de transação foi
 ignorado por exigir replica set. Logs locais em `/tmp/roh-atomic-building.log`
 e `/tmp/roh-atomic-building-full.log`. Estes testes cobrem falhas durante uma
 nova operação. Não reparam automaticamente inconsistências preexistentes.
+
+#### Combate e recompensas
+
+O host habilita o mesmo modo transacional no `GameplayEngine`. Cada ataque
+lê o estado, altera a criatura e o personagem e grava o recibo na mesma
+transação. Equipamento, uso de consumíveis, mudanças de missão e a rotina
+de renascimento também usam sessões próprias quando executados nesse modo.
+A lista de eventos acessíveis pelos sockets permanece igual.
+
+O teste `CombatFailureRollsBackKillAndRewardsAndOnlyOneContenderCanWin`
+provoca uma rejeição do recibo de combate pelo servidor MongoDB. A criatura
+continua viva e o personagem preserva inventário, XP, progresso de missão,
+revisão e horário do último ataque. Em seguida, duas instâncias do motor
+disputam a mesma criatura com jogadores diferentes. Apenas o vencedor ganha
+loot e pode concluir a missão. Duas entregas simultâneas geram uma única
+recompensa. Após reiniciar os bancos, o teste lê o recibo, repete o ataque e
+confere o estado persistido dos dois personagens e da criatura.
+
+```bash
+bash scripts/roh-realtime-smoke.sh --restart --no-restore -c Debug --filter 'FullyQualifiedName~AtomicWorldTests|FullyQualifiedName~RealtimeSmokeTests|FullyQualifiedName~GameplayLoopTests'
+bash scripts/roh-realtime-smoke.sh --restart --no-restore --no-build -c Debug
+bash scripts/roh-realtime-smoke.sh --restart --no-restore -c Release
+bash scripts/roh-world-restart.sh --no-restore --no-build -c Release
+dotnet test src/Launcher/Application.Tests --no-restore -c Release
+```
+
+O teste usa uma única instância MongoDB. Ele não simula perda do primário
+durante o commit, transação entre PostgreSQL e MongoDB ou distribuição do
+Gateway. Os dados iniciais do cenário continuam sendo preparados antes de
+aceitar conexões. O Gateway normal permanece sem as rotas de jogo.
+
+O filtro passou 6/6 nas duas fases. A suíte completa passou 242/242 em Debug
+e Release antes e depois de reiniciar os bancos. No modo standalone passaram
+106 e os dois testes específicos de replica set foram ignorados em cada fase.
+Launcher Release 2/2. Logs em `/tmp/roh-atomic-combat.log` e
+`/tmp/roh-atomic-combat-full.log`.

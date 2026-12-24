@@ -1,4 +1,5 @@
 using MongoDB.Driver;
+using ROH.Service.World.State;
 using ROH.StandardModels.Gameplay;
 
 namespace ROH.Service.World.Gameplay;
@@ -55,7 +56,7 @@ public interface IGameplayStore
     Task SaveReceiptAsync(GameplayReceipt receipt, CancellationToken token);
 }
 
-public sealed class MongoGameplayStore : IGameplayStore
+public sealed class MongoGameplayStore : IGameplayStore, ITransactionalStore<IGameplayStore>
 {
     private sealed record CharacterDoc(
         string Id, string CharacterId, string WorldId, int Level, int Xp, int Hp, int MaxHp,
@@ -77,16 +78,32 @@ public sealed class MongoGameplayStore : IGameplayStore
         public InventoryStack[]? Loot { get; init; }
     }
 
-    private readonly IMongoCollection<CharacterDoc> _characters;
-    private readonly IMongoCollection<CreatureDoc> _creatures;
-    private readonly IMongoCollection<ReceiptDoc> _receipts;
+    private readonly MongoWorldCollection<CharacterDoc> _characters;
+    private readonly MongoWorldCollection<CreatureDoc> _creatures;
+    private readonly MongoWorldCollection<ReceiptDoc> _receipts;
 
-    public MongoGameplayStore(IMongoDatabase database)
+    private readonly IMongoDatabase _database;
+    private readonly bool _inTransaction;
+    public bool UseTransactions { get; }
+
+    public MongoGameplayStore(IMongoDatabase database) : this(database, useTransactions: false) { }
+
+    public MongoGameplayStore(IMongoDatabase database, bool useTransactions)
+        : this(database, null) => UseTransactions = useTransactions;
+
+    private MongoGameplayStore(IMongoDatabase database, IClientSessionHandle? session)
     {
-        _characters = database.GetCollection<CharacterDoc>("gameplay_characters").WithWriteConcern(WriteConcern.WMajority);
-        _creatures = database.GetCollection<CreatureDoc>("gameplay_creatures").WithWriteConcern(WriteConcern.WMajority);
-        _receipts = database.GetCollection<ReceiptDoc>("gameplay_receipts").WithWriteConcern(WriteConcern.WMajority);
+        _database = database;
+        _inTransaction = session is not null;
+        _characters = new(database.GetCollection<CharacterDoc>("gameplay_characters").WithWriteConcern(WriteConcern.WMajority), session);
+        _creatures = new(database.GetCollection<CreatureDoc>("gameplay_creatures").WithWriteConcern(WriteConcern.WMajority), session);
+        _receipts = new(database.GetCollection<ReceiptDoc>("gameplay_receipts").WithWriteConcern(WriteConcern.WMajority), session);
     }
+
+    Task<TResult> ITransactionalStore<IGameplayStore>.RunAsync<TResult>(
+        Func<IGameplayStore, CancellationToken, Task<TResult>> operation, CancellationToken token) =>
+        MongoWorldTransaction.RunAsync(_database.Client,
+            (session, ct) => operation(new MongoGameplayStore(_database, session), ct), token);
 
     private static string CharKey(string worldId, Guid characterId) => $"{worldId}:{characterId:D}";
 
@@ -146,7 +163,7 @@ public sealed class MongoGameplayStore : IGameplayStore
         {
             await _receipts.InsertOneAsync(doc, cancellationToken: token).ConfigureAwait(false);
         }
-        catch (MongoWriteException ex) when (ex.WriteError.Category == ServerErrorCategory.DuplicateKey)
+        catch (MongoWriteException ex) when (!_inTransaction && ex.WriteError.Category == ServerErrorCategory.DuplicateKey)
         {
             // Idempotent receipt already stored.
         }

@@ -1,3 +1,4 @@
+using ROH.Service.World.State;
 using ROH.StandardModels.Gameplay;
 
 namespace ROH.Service.World.Gameplay;
@@ -54,7 +55,26 @@ public sealed class GameplayEngine
 
     public static int XpRequiredForNextLevel(int currentLevel) => Math.Max(50, currentLevel * 100);
 
-    public async Task<CombatResult> AttackCreatureAsync(
+    // Each attempt reads fresh state from its own store. All writes, including
+    // the receipt, must use that same store so concurrent actions cannot lose XP.
+    private Task<TResult> MutateAsync<TResult>(Func<IGameplayStore, CancellationToken, Task<TResult>> operation,
+        CancellationToken token) =>
+        _store is ITransactionalStore<IGameplayStore> { UseTransactions: true } transactions
+            ? transactions.RunAsync(operation, token)
+            : operation(_store, token);
+
+    public Task<CombatResult> AttackCreatureAsync(
+        Guid characterId,
+        string worldId,
+        string creatureId,
+        Guid mutationId,
+        double actorX,
+        double actorY,
+        double actorZ,
+        CancellationToken token) =>
+        MutateAsync((store, ct) => AttackCreatureCoreAsync(store, characterId, worldId, creatureId, mutationId, actorX, actorY, actorZ, ct), token);
+
+    private async Task<CombatResult> AttackCreatureCoreAsync(IGameplayStore store,
         Guid characterId,
         string worldId,
         string creatureId,
@@ -70,7 +90,7 @@ public sealed class GameplayEngine
             return new CombatResult(CombatResultStatus.Invalid, reason: "Invalid attack parameters.");
 
         string mutationKey = mutationId.ToString("D");
-        var previous = await _store.FindReceiptAsync(mutationKey, token).ConfigureAwait(false);
+        var previous = await store.FindReceiptAsync(mutationKey, token).ConfigureAwait(false);
         if (previous is not null)
         {
             // A legacy receipt cannot prove the original target. Never reapply it.
@@ -82,11 +102,11 @@ public sealed class GameplayEngine
                 previous.Loot?.Select(item => new LootDrop(item.ItemId, item.Quantity)).ToArray(), "Replayed attack.");
         }
 
-        var player = await _store.GetCharacterAsync(characterId, worldId, token).ConfigureAwait(false);
+        var player = await store.GetCharacterAsync(characterId, worldId, token).ConfigureAwait(false);
         if (player is null) return new CombatResult(CombatResultStatus.NotFound, reason: "Character not found.");
         if (player.Hp <= 0) return new CombatResult(CombatResultStatus.ActorDead, reason: "Character is defeated.");
 
-        var creature = await _store.GetCreatureAsync(creatureId, token).ConfigureAwait(false);
+        var creature = await store.GetCreatureAsync(creatureId, token).ConfigureAwait(false);
         if (creature is null || creature.WorldId != worldId) return new CombatResult(CombatResultStatus.NotFound, reason: "Creature not found.");
         if (!creature.IsAlive || creature.Hp <= 0) return new CombatResult(CombatResultStatus.TargetDead, reason: "Creature is already defeated.");
 
@@ -155,7 +175,7 @@ public sealed class GameplayEngine
                 }
             }
 
-            await _store.SaveCreatureAsync(creature with
+            await store.SaveCreatureAsync(creature with
             {
                 Hp = 0,
                 IsAlive = false,
@@ -165,14 +185,14 @@ public sealed class GameplayEngine
         }
         else
         {
-            await _store.SaveCreatureAsync(creature with
+            await store.SaveCreatureAsync(creature with
             {
                 Hp = remainingHp,
                 Revision = creature.Revision + 1
             }, token).ConfigureAwait(false);
         }
 
-        await _store.SaveCharacterAsync(player with
+        await store.SaveCharacterAsync(player with
         {
             Level = newLevel,
             Xp = newXp,
@@ -186,18 +206,22 @@ public sealed class GameplayEngine
         }, token).ConfigureAwait(false);
 
         var status = defeated ? CombatResultStatus.Defeated : CombatResultStatus.Hit;
-        await _store.SaveReceiptAsync(new GameplayReceipt(mutationKey, characterId, status, damage, remainingHp,
+        await store.SaveReceiptAsync(new GameplayReceipt(mutationKey, characterId, status, damage, remainingHp,
             xpAwarded, leveledUp, newLevel, now, worldId, creatureId,
             drops.Select(item => new InventoryStack(item.ItemId, item.Quantity)).ToArray()), token).ConfigureAwait(false);
         return new CombatResult(status, damage, remainingHp, xpAwarded, leveledUp, newLevel, drops, defeated ? "Defeated." : "Hit.");
     }
 
-    public async Task<bool> EquipItemAsync(Guid characterId, string worldId, string itemId, CancellationToken token)
+    public Task<bool> EquipItemAsync(Guid characterId, string worldId, string itemId, CancellationToken token) =>
+        MutateAsync((store, ct) => EquipItemCoreAsync(store, characterId, worldId, itemId, ct), token);
+
+    private async Task<bool> EquipItemCoreAsync(IGameplayStore store,
+        Guid characterId, string worldId, string itemId, CancellationToken token)
     {
         if (!_items.TryGetValue(itemId, out var item) || item.Slot == ItemSlot.None)
             return false;
 
-        var player = await _store.GetCharacterAsync(characterId, worldId, token).ConfigureAwait(false);
+        var player = await store.GetCharacterAsync(characterId, worldId, token).ConfigureAwait(false);
         if (player is null) return false;
         if (!player.Inventory.Any(s => s.ItemId == itemId && s.Quantity > 0))
             return false;
@@ -208,16 +232,20 @@ public sealed class GameplayEngine
             ItemSlot.Armor => player with { EquippedArmorId = itemId, Revision = player.Revision + 1 },
             _ => player
         };
-        await _store.SaveCharacterAsync(updated, token).ConfigureAwait(false);
+        await store.SaveCharacterAsync(updated, token).ConfigureAwait(false);
         return true;
     }
 
-    public async Task<bool> UseConsumableAsync(Guid characterId, string worldId, string itemId, CancellationToken token)
+    public Task<bool> UseConsumableAsync(Guid characterId, string worldId, string itemId, CancellationToken token) =>
+        MutateAsync((store, ct) => UseConsumableCoreAsync(store, characterId, worldId, itemId, ct), token);
+
+    private async Task<bool> UseConsumableCoreAsync(IGameplayStore store,
+        Guid characterId, string worldId, string itemId, CancellationToken token)
     {
         if (!_items.TryGetValue(itemId, out var item) || item.HealAmount <= 0)
             return false;
 
-        var player = await _store.GetCharacterAsync(characterId, worldId, token).ConfigureAwait(false);
+        var player = await store.GetCharacterAsync(characterId, worldId, token).ConfigureAwait(false);
         if (player is null || player.Hp <= 0) return false;
 
         var inv = player.Inventory.ToList();
@@ -228,26 +256,34 @@ public sealed class GameplayEngine
         else inv[idx] = inv[idx] with { Quantity = inv[idx].Quantity - 1 };
 
         int healed = Math.Min(player.MaxHp, player.Hp + item.HealAmount);
-        await _store.SaveCharacterAsync(player with { Hp = healed, Inventory = inv.ToArray(), Revision = player.Revision + 1 }, token).ConfigureAwait(false);
+        await store.SaveCharacterAsync(player with { Hp = healed, Inventory = inv.ToArray(), Revision = player.Revision + 1 }, token).ConfigureAwait(false);
         return true;
     }
 
-    public async Task<bool> AcceptQuestAsync(Guid characterId, string worldId, string questId, CancellationToken token)
+    public Task<bool> AcceptQuestAsync(Guid characterId, string worldId, string questId, CancellationToken token) =>
+        MutateAsync((store, ct) => AcceptQuestCoreAsync(store, characterId, worldId, questId, ct), token);
+
+    private async Task<bool> AcceptQuestCoreAsync(IGameplayStore store,
+        Guid characterId, string worldId, string questId, CancellationToken token)
     {
         if (!_quests.ContainsKey(questId)) return false;
-        var player = await _store.GetCharacterAsync(characterId, worldId, token).ConfigureAwait(false);
+        var player = await store.GetCharacterAsync(characterId, worldId, token).ConfigureAwait(false);
         if (player is null) return false;
         if (player.Quests.Any(q => q.QuestId == questId)) return false;
 
         var quests = player.Quests.Append(new QuestProgress(questId, QuestStatus.Active, 0)).ToArray();
-        await _store.SaveCharacterAsync(player with { Quests = quests, Revision = player.Revision + 1 }, token).ConfigureAwait(false);
+        await store.SaveCharacterAsync(player with { Quests = quests, Revision = player.Revision + 1 }, token).ConfigureAwait(false);
         return true;
     }
 
-    public async Task<bool> TurnInQuestAsync(Guid characterId, string worldId, string questId, CancellationToken token)
+    public Task<bool> TurnInQuestAsync(Guid characterId, string worldId, string questId, CancellationToken token) =>
+        MutateAsync((store, ct) => TurnInQuestCoreAsync(store, characterId, worldId, questId, ct), token);
+
+    private async Task<bool> TurnInQuestCoreAsync(IGameplayStore store,
+        Guid characterId, string worldId, string questId, CancellationToken token)
     {
         if (!_quests.TryGetValue(questId, out var def)) return false;
-        var player = await _store.GetCharacterAsync(characterId, worldId, token).ConfigureAwait(false);
+        var player = await store.GetCharacterAsync(characterId, worldId, token).ConfigureAwait(false);
         if (player is null) return false;
 
         var quests = player.Quests.ToList();
@@ -273,7 +309,7 @@ public sealed class GameplayEngine
             newBaseAtk += 3;
         }
 
-        await _store.SaveCharacterAsync(player with
+        await store.SaveCharacterAsync(player with
         {
             Level = newLevel,
             Xp = newXp,
@@ -287,16 +323,20 @@ public sealed class GameplayEngine
         return true;
     }
 
-    public async Task<int> TickRespawnsAsync(string worldId, CancellationToken token)
+    public Task<int> TickRespawnsAsync(string worldId, CancellationToken token) =>
+        MutateAsync((store, ct) => TickRespawnsCoreAsync(store, worldId, ct), token);
+
+    private async Task<int> TickRespawnsCoreAsync(IGameplayStore store,
+        string worldId, CancellationToken token)
     {
         DateTime now = _clock.GetUtcNow().UtcDateTime;
-        var creatures = await _store.ListCreaturesAsync(worldId, token).ConfigureAwait(false);
+        var creatures = await store.ListCreaturesAsync(worldId, token).ConfigureAwait(false);
         int respawned = 0;
         foreach (var c in creatures)
         {
             if (!c.IsAlive && c.RespawnAtUtc is DateTime due && now >= due)
             {
-                await _store.SaveCreatureAsync(c with { Hp = c.MaxHp, IsAlive = true, RespawnAtUtc = null, Revision = c.Revision + 1 }, token).ConfigureAwait(false);
+                await store.SaveCreatureAsync(c with { Hp = c.MaxHp, IsAlive = true, RespawnAtUtc = null, Revision = c.Revision + 1 }, token).ConfigureAwait(false);
                 respawned++;
             }
         }

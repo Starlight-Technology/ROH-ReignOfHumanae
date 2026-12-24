@@ -47,8 +47,8 @@ public sealed class WorldActionsOptions
             ? new TerrainSandbox(new TerrainRepository(database, world), Terrain.X, Terrain.Z,
                 Guid.ParseExact(Terrain.OwnerCharacterId, "D"), Terrain.CreateBaseState(), clock)
             : null;
-        return new WorldActionService(this, new MongoBuildingStore(database, useTransactions: true), new MongoGameplayStore(database),
-            terrain, clock);
+        return new WorldActionService(this, new MongoBuildingStore(database, useTransactions: true),
+            new MongoGameplayStore(database, useTransactions: true), terrain, clock);
     }
 
     public void Validate()
