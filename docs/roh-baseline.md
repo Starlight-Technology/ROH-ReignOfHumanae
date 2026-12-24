@@ -596,3 +596,29 @@ bash scripts/roh-world-restart.sh -c Debug
 
 A suíte `ROH.Test.World` passou 83/83 em Debug antes e depois de reiniciar o
 MongoDB.
+
+### Consolidação do vertical slice em 24/12/2026
+
+Matriz executada sobre o branch `ai/roh-009-worldbuilder` (commits `7cb350c3`..`654f74ef`):
+
+```bash
+export PATH="$HOME/.dotnet:$PATH"
+bash scripts/roh-realtime-smoke.sh --restart --no-restore -c Debug
+bash scripts/roh-realtime-smoke.sh --restart --no-restore -c Release
+dotnet test src/Launcher/Application.Tests/ROH.Launcher.Application.Tests.csproj -c Release
+bash scripts/roh-unity-chunks.sh
+```
+
+Resultados observados:
+- Backend + PostgreSQL/MongoDB descartáveis + reinício (Debug): `204/204` antes e depois do reinício (0 falhas, 0 ignorados).
+- Backend + PostgreSQL/MongoDB descartáveis + reinício (Release): `204/204` antes e depois do reinício (0 falhas, 0 ignorados).
+- Launcher (`ROH.Launcher.Application.Tests`, Release): `2/2`.
+- Unity 6000.6.7f1 PlayMode isolado (`scripts/roh-unity-chunks.sh`): `4/4`.
+- Unity 6000.6.7f1 batchmode compile de `src/Unity/ROH.WorldBuilder` (incluindo `Runtime/Core` e `WorldBuilderEditorBridge`): `0 erros CS`.
+
+Bloqueadores externos restantes para a alpha jogável (exigem decisão/assets/execução humana):
+- Catálogo artístico aprovado de prefabs/materiais e valores canônicos de lore/balanceamento.
+- Ligação do cliente Unity à cena `MainWorld.unity` (ignorada pelo Git) e validação visual HDRP com dois clientes Unity simultâneos.
+- Exposição de transporte WebSocket/gRPC dedicado para as novas APIs de `BuildingPipeline`, `GameplayEngine`, `TerrainSandbox` e `ArchitectExecutor`.
+- Build reproduzível final do cliente Unity e roteiro de playtest humano.
+- Avisos preexistentes `NU1902`/`NU1903` de dependências NuGet.
