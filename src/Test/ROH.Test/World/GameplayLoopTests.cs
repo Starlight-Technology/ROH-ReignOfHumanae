@@ -103,6 +103,28 @@ public sealed class GameplayLoopTests
     }
 
     [Fact]
+    public async Task ReplayRequiresOriginalCharacterWorldAndTargetIncludingLegacyReceipts()
+    {
+        var store = new InMemoryGameplayStore();
+        var engine = GameplayEngine.CreateDevelopmentDefault(store);
+        var actor = Guid.NewGuid();
+        var mutation = Guid.NewGuid();
+        var receipt = new GameplayReceipt(mutation.ToString("D"), actor, CombatResultStatus.Defeated,
+            10, 0, 50, false, 1, DateTime.UtcNow);
+        Task<CombatResult> Attack(Guid id, string world, string target) =>
+            engine.AttackCreatureAsync(id, world, target, mutation, 0, 0, 0, CancellationToken.None);
+
+        await store.SaveReceiptAsync(receipt, CancellationToken.None);
+        Assert.Equal(CombatResultStatus.Denied, (await Attack(actor, "world", "c1")).Status);
+
+        await store.SaveReceiptAsync(receipt with { WorldId = "world", CreatureId = "c1" }, CancellationToken.None);
+        Assert.Equal(CombatResultStatus.Denied, (await Attack(actor, "world", "c2")).Status);
+        Assert.Equal(CombatResultStatus.Denied, (await Attack(actor, "other", "c1")).Status);
+        Assert.Equal(CombatResultStatus.Denied, (await Attack(Guid.NewGuid(), "world", "c1")).Status);
+        Assert.Equal(CombatResultStatus.Replayed, (await Attack(actor, "world", "c1")).Status);
+    }
+
+    [Fact]
     public async Task MongoGameplayStore_PersistsProgressAcrossRestart()
     {
         if (!int.TryParse(Environment.GetEnvironmentVariable("ROH_SMOKE_MONGO_PORT"), out int port))
@@ -127,6 +149,11 @@ public sealed class GameplayLoopTests
         }
         else
         {
+            var replay = await engine.AttackCreatureAsync(playerId, world, "rc1",
+                Guid.Parse("bbbbbbbb-cccc-dddd-eeee-ffffffffffff"), 0, 0, 0, CancellationToken.None);
+            Assert.Equal(CombatResultStatus.Replayed, replay.Status);
+            Assert.Equal(40, replay.XpAwarded);
+            Assert.Contains(replay.Loot, item => item.ItemId == "blade_iron" && item.Quantity == 1);
             var p = await store.GetCharacterAsync(playerId, world, CancellationToken.None);
             Assert.NotNull(p);
             Assert.Equal(40, p!.Xp);

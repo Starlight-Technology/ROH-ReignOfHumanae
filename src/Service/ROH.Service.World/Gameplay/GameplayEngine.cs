@@ -65,16 +65,21 @@ public sealed class GameplayEngine
         CancellationToken token)
     {
         token.ThrowIfCancellationRequested();
-        if (characterId == Guid.Empty || mutationId == Guid.Empty || string.IsNullOrWhiteSpace(creatureId))
+        if (characterId == Guid.Empty || mutationId == Guid.Empty ||
+            string.IsNullOrWhiteSpace(worldId) || string.IsNullOrWhiteSpace(creatureId))
             return new CombatResult(CombatResultStatus.Invalid, reason: "Invalid attack parameters.");
 
         string mutationKey = mutationId.ToString("D");
         var previous = await _store.FindReceiptAsync(mutationKey, token).ConfigureAwait(false);
         if (previous is not null)
         {
-            return previous.CharacterId == characterId
-                ? new CombatResult(CombatResultStatus.Replayed, previous.DamageDealt, previous.RemainingHp, previous.XpAwarded, previous.LeveledUp, previous.NewLevel, reason: "Replayed attack.")
-                : new CombatResult(CombatResultStatus.Denied, reason: "MutationId belongs to another character.");
+            // A legacy receipt cannot prove the original target. Never reapply it.
+            if (previous.CharacterId != characterId || previous.WorldId != worldId || previous.CreatureId != creatureId)
+                return new CombatResult(CombatResultStatus.Denied, reason: "MutationId does not match this attack.");
+
+            return new CombatResult(CombatResultStatus.Replayed, previous.DamageDealt, previous.RemainingHp,
+                previous.XpAwarded, previous.LeveledUp, previous.NewLevel,
+                previous.Loot?.Select(item => new LootDrop(item.ItemId, item.Quantity)).ToArray(), "Replayed attack.");
         }
 
         var player = await _store.GetCharacterAsync(characterId, worldId, token).ConfigureAwait(false);
@@ -181,7 +186,9 @@ public sealed class GameplayEngine
         }, token).ConfigureAwait(false);
 
         var status = defeated ? CombatResultStatus.Defeated : CombatResultStatus.Hit;
-        await _store.SaveReceiptAsync(new GameplayReceipt(mutationKey, characterId, status, damage, remainingHp, xpAwarded, leveledUp, newLevel, now), token).ConfigureAwait(false);
+        await _store.SaveReceiptAsync(new GameplayReceipt(mutationKey, characterId, status, damage, remainingHp,
+            xpAwarded, leveledUp, newLevel, now, worldId, creatureId,
+            drops.Select(item => new InventoryStack(item.ItemId, item.Quantity)).ToArray()), token).ConfigureAwait(false);
         return new CombatResult(status, damage, remainingHp, xpAwarded, leveledUp, newLevel, drops, defeated ? "Defeated." : "Hit.");
     }
 

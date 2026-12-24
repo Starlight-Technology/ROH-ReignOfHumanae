@@ -39,7 +39,8 @@ public sealed record CreatureState(
     DateTime? RespawnAtUtc,
     long Revision);
 
-public sealed record GameplayReceipt(string MutationId, Guid CharacterId, CombatResultStatus Status, int DamageDealt, int RemainingHp, int XpAwarded, bool LeveledUp, int NewLevel, DateTime CreatedUtc);
+public sealed record GameplayReceipt(string MutationId, Guid CharacterId, CombatResultStatus Status, int DamageDealt, int RemainingHp, int XpAwarded, bool LeveledUp, int NewLevel, DateTime CreatedUtc,
+    string? WorldId = null, string? CreatureId = null, InventoryStack[]? Loot = null);
 
 public interface IGameplayStore
 {
@@ -68,7 +69,13 @@ public sealed class MongoGameplayStore : IGameplayStore
 
     private sealed record ReceiptDoc(
         string Id, string CharacterId, CombatResultStatus Status, int DamageDealt, int RemainingHp,
-        int XpAwarded, bool LeveledUp, int NewLevel, DateTime CreatedUtc);
+        int XpAwarded, bool LeveledUp, int NewLevel, DateTime CreatedUtc)
+    {
+        // Existing receipts predate target binding and must remain readable.
+        public string? WorldId { get; init; }
+        public string? CreatureId { get; init; }
+        public InventoryStack[]? Loot { get; init; }
+    }
 
     private readonly IMongoCollection<CharacterDoc> _characters;
     private readonly IMongoCollection<CreatureDoc> _creatures;
@@ -123,12 +130,18 @@ public sealed class MongoGameplayStore : IGameplayStore
     public async Task<GameplayReceipt?> FindReceiptAsync(string mutationId, CancellationToken token)
     {
         var d = await _receipts.Find(r => r.Id == mutationId).FirstOrDefaultAsync(token).ConfigureAwait(false);
-        return d is null ? null : new GameplayReceipt(d.Id, Guid.Parse(d.CharacterId), d.Status, d.DamageDealt, d.RemainingHp, d.XpAwarded, d.LeveledUp, d.NewLevel, d.CreatedUtc);
+        return d is null ? null : new GameplayReceipt(d.Id, Guid.Parse(d.CharacterId), d.Status, d.DamageDealt, d.RemainingHp, d.XpAwarded, d.LeveledUp, d.NewLevel,
+            d.CreatedUtc, d.WorldId, d.CreatureId, d.Loot);
     }
 
     public async Task SaveReceiptAsync(GameplayReceipt r, CancellationToken token)
     {
-        var doc = new ReceiptDoc(r.MutationId, r.CharacterId.ToString("D"), r.Status, r.DamageDealt, r.RemainingHp, r.XpAwarded, r.LeveledUp, r.NewLevel, r.CreatedUtc);
+        var doc = new ReceiptDoc(r.MutationId, r.CharacterId.ToString("D"), r.Status, r.DamageDealt, r.RemainingHp, r.XpAwarded, r.LeveledUp, r.NewLevel, r.CreatedUtc)
+        {
+            WorldId = r.WorldId,
+            CreatureId = r.CreatureId,
+            Loot = r.Loot
+        };
         try
         {
             await _receipts.InsertOneAsync(doc, cancellationToken: token).ConfigureAwait(false);
