@@ -483,4 +483,31 @@
   <data name="Error.DevelopmentMode" xml:space="preserve"><value>Development Mode</value></data>
   <data name="Error.DevelopmentInfo" xml:space="preserve"><value>Swapping to &lt;strong&gt;Development&lt;/strong&gt; environment will display more detailed information about the error that occurred.</value></data>
   <data name="Error.DevelopmentWarning" xml:space="preserve"><value>&lt;strong&gt;The Development environment shouldn't be enabled for deployed applications.&lt;/strong&gt; It can result in displaying sensitive information from exceptions to end users. For local debugging, enable the &lt;strong&gt;Development&lt;/strong&gt; environment by setting the &lt;strong&gt;ASPNETCORE_ENVIRONMENT&lt;/strong&gt; environment variable to &lt;strong&gt;Development&lt;/strong&gt; and restarting the app.</value></data>
+  <data name="Nav.AssetArchitect" xml:space="preserve"><value>Asset Architect</value></data>
+  <data name="AssetArchitect.Manager" xml:space="preserve"><value>Asset Architect Manager</value></data>
+  <data name="AssetArchitect.Filter" xml:space="preserve"><value>Status filter</value></data>
+  <data name="AssetArchitect.All" xml:space="preserve"><value>All</value></data>
+  <data name="AssetArchitect.Refresh" xml:space="preserve"><value>Refresh</value></data>
+  <data name="AssetArchitect.Status" xml:space="preserve"><value>Status</value></data>
+  <data name="AssetArchitect.Category" xml:space="preserve"><value>Category</value></data>
+  <data name="AssetArchitect.Requests" xml:space="preserve"><value>Requests</value></data>
+  <data name="AssetArchitect.NoRequests" xml:space="preserve"><value>No asset requests found.</value></data>
+  <data name="AssetArchitect.SelectRequest" xml:space="preserve"><value>Select a request to inspect details, previews and validation.</value></data>
+  <data name="AssetArchitect.Details" xml:space="preserve"><value>Request Details</value></data>
+  <data name="AssetArchitect.Events" xml:space="preserve"><value>Events</value></data>
+  <data name="AssetArchitect.ValidationReport" xml:space="preserve"><value>Validation Report</value></data>
+  <data name="AssetArchitect.Asset" xml:space="preserve"><value>Asset</value></data>
+  <data name="AssetArchitect.Versions" xml:space="preserve"><value>Versions</value></data>
+  <data name="AssetArchitect.Preview" xml:space="preserve"><value>Preview</value></data>
+  <data name="AssetArchitect.PreviewUnavailable" xml:space="preserve"><value>No preview available.</value></data>
+  <data name="AssetArchitect.License" xml:space="preserve"><value>License</value></data>
+  <data name="AssetArchitect.Audit" xml:space="preserve"><value>Audit Trail</value></data>
+  <data name="AssetArchitect.Process" xml:space="preserve"><value>Process request</value></data>
+  <data name="AssetArchitect.Approve" xml:space="preserve"><value>Approve</value></data>
+  <data name="AssetArchitect.Reject" xml:space="preserve"><value>Reject</value></data>
+  <data name="AssetArchitect.Regenerate" xml:space="preserve"><value>Request regeneration</value></data>
+  <data name="AssetArchitect.AuthorizePublication" xml:space="preserve"><value>Authorize publication</value></data>
+  <data name="AssetArchitect.ApproveNotes" xml:space="preserve"><value>Approval notes</value></data>
+  <data name="AssetArchitect.RejectReason" xml:space="preserve"><value>Rejection / regeneration reason</value></data>
+  <data name="AssetArchitect.Inspect" xml:space="preserve"><value>Inspect</value></data>
 </root>

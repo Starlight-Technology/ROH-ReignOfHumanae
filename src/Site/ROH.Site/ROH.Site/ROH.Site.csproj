@@ -14,6 +14,7 @@
     <ProjectReference Include="..\..\..\..\Corona\Corona\Corona.csproj" />
     <ProjectReference Include="..\..\..\Common\ROH.StandardModels\ROH.StandardModels.csproj" />
     <ProjectReference Include="..\..\..\Common\ROH.Utils\ROH.Utils.csproj" />
+    <ProjectReference Include="..\..\..\Service\ROH.Service.World\ROH.Service.World.csproj" />
     <ProjectReference Include="..\ROH.Site.Client\ROH.Site.Client.csproj" />
     <PackageReference Include="Blazored.LocalStorage" Version="4.3.0" />
     <PackageReference Include="Extensions.MudBlazor.StaticInput" Version="4.1.0" />

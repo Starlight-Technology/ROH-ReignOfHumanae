@@ -1,0 +1,511 @@
+@page "/Manager/AssetArchitect/AssetArchitectManager"
+
+@using System.Security.Claims
+@using System.Security.Cryptography
+@using System.Text
+@using ROH.Service.World.AssetArchitect
+@using ROH.Site.Components.Custom
+@using ROH.Site.Helpers
+@using ROH.Site.Interfaces.Api
+@using ROH.Site.Interfaces.Helpers
+
+@inject IAssetArchitectAdminService _service
+@inject ICustomAuthenticationStateProvider _auth
+@inject IStringLocalizer<SharedResource> _loc
+
+<AuthorizeComponent>
+    <CardComponent Header="@_loc["AssetArchitect.Manager"]">
+        <CoronaStack Spacing="1rem" FullWidth="true">
+            <div style="display:flex;gap:.75rem;flex-wrap:wrap;align-items:center;">
+                <MudSelect T="string"
+                           Label="@_loc["AssetArchitect.Filter"]"
+                           Variant="Variant.Outlined"
+                           Value="@statusFilter"
+                           ValueChanged="@OnStatusFilterChanged"
+                           Style="min-width:220px;">
+                    <MudSelectItem Value="@("All")">@_loc["AssetArchitect.All"]</MudSelectItem>
+                    @foreach (AssetRequestStatus status in Enum.GetValues<AssetRequestStatus>())
+                    {
+                        <MudSelectItem Value="@status.ToString()">@status</MudSelectItem>
+                    }
+                </MudSelect>
+                <MudButton Variant="Variant.Outlined" Color="Color.Primary" OnClick="LoadRequestsAsync" Disabled="@loading">
+                    @_loc["AssetArchitect.Refresh"]
+                </MudButton>
+                @if (!string.IsNullOrEmpty(statusMessage))
+                {
+                    <MudAlert Severity="Severity.Info" Dense="true" Style="margin:0;flex:1;">
+                        @statusMessage
+                    </MudAlert>
+                }
+            </div>
+
+            <MudTable T="AssetRequest" Items="@requests" Dense="true" Hover="true" Loading="@loading">
+                <HeaderContent>
+                    <MudTh>Request</MudTh>
+                    <MudTh>@_loc["AssetArchitect.Category"]</MudTh>
+                    <MudTh>@_loc["AssetArchitect.Status"]</MudTh>
+                    <MudTh>Strategy</MudTh>
+                    <MudTh>Updated (UTC)</MudTh>
+                    <MudTh />
+                </HeaderContent>
+                <RowTemplate Context="request">
+                    <MudTd>@ShortId(request.RequestId)</MudTd>
+                    <MudTd>@request.Requirement.Category / @request.Requirement.Subcategory</MudTd>
+                    <MudTd>@request.Status</MudTd>
+                    <MudTd>@(request.Strategy?.ToString() ?? "-")</MudTd>
+                    <MudTd>@request.UpdatedUtc.ToString("yyyy-MM-dd HH:mm:ss")</MudTd>
+                    <MudTd>
+                        <MudButton Variant="Variant.Outlined"
+                                   Size="Size.Small"
+                                   Disabled="@busy"
+                                   OnClick="@(() => LoadRequestDetailAsync(request.RequestId))">
+                            @_loc["AssetArchitect.Inspect"]
+                        </MudButton>
+                    </MudTd>
+                </RowTemplate>
+            </MudTable>
+
+            @if (requests.Count == 0 && !loading)
+            {
+                <p>@_loc["AssetArchitect.NoRequests"]</p>
+            }
+        </CoronaStack>
+    </CardComponent>
+
+    @if (selectedRequest is null && !loading)
+    {
+        <CardComponent Header="@_loc["AssetArchitect.Details"]">
+            <p>@_loc["AssetArchitect.SelectRequest"]</p>
+        </CardComponent>
+    }
+
+    @if (selectedRequest is not null)
+    {
+        <CardComponent Header="@(_loc["AssetArchitect.Details"] + " - " + ShortId(selectedRequest.RequestId))">
+            <CoronaStack Spacing="1rem" FullWidth="true">
+                <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:.75rem;">
+                    <div>
+                        <strong>@_loc["AssetArchitect.Status"]:</strong> @selectedRequest.Status<br />
+                        <strong>Strategy:</strong> @(selectedRequest.Strategy?.ToString() ?? "-")<br />
+                        <strong>Requester:</strong> @selectedRequest.RequesterRole (@selectedRequest.RequesterId)<br />
+                        <strong>World:</strong> @(selectedRequest.WorldId ?? "-")<br />
+                        <strong>Attempts:</strong> @selectedRequest.Attempts<br />
+                        <strong>Human approval:</strong> @selectedRequest.RequiresHumanApproval
+                    </div>
+                    <div>
+                        <strong>Requirement:</strong> @selectedRequest.Requirement.RequirementId<br />
+                        <strong>@_loc["AssetArchitect.Category"]:</strong> @selectedRequest.Requirement.Category / @selectedRequest.Requirement.Subcategory<br />
+                        <strong>Biome / Race / Style:</strong> @selectedRequest.Requirement.Biome / @selectedRequest.Requirement.Race / @selectedRequest.Requirement.Style<br />
+                        <strong>Tags:</strong> @string.Join(", ", selectedRequest.Requirement.Tags)<br />
+                        <strong>Result:</strong> @(selectedRequest.ResultAssetId ?? "-") @(selectedRequest.ResultAssetVersion ?? "")<br />
+                        <strong>Report:</strong> @(selectedRequest.ValidationReportId ?? "-")<br />
+                        @if (!string.IsNullOrWhiteSpace(selectedRequest.FailureReason))
+                        {
+                            <strong>Failure:</strong> @selectedRequest.FailureReason
+                        }
+                    </div>
+                </div>
+
+                <div style="display:flex;gap:.75rem;flex-wrap:wrap;align-items:center;">
+                    <MudButton Variant="Variant.Filled"
+                               Color="Color.Primary"
+                               Disabled="@busy"
+                               OnClick="ProcessSelectedAsync">
+                        @_loc["AssetArchitect.Process"]
+                    </MudButton>
+                    <MudTextField T="string"
+                                  Label="@_loc["AssetArchitect.ApproveNotes"]"
+                                  Variant="Variant.Outlined"
+                                  @bind-Value="notes"
+                                  Style="min-width:240px;" />
+                    <MudButton Variant="Variant.Filled"
+                               Color="Color.Success"
+                               Disabled="@busy"
+                               OnClick="ApproveSelectedAsync">
+                        @_loc["AssetArchitect.Approve"]
+                    </MudButton>
+                    <MudTextField T="string"
+                                  Label="@_loc["AssetArchitect.RejectReason"]"
+                                  Variant="Variant.Outlined"
+                                  @bind-Value="reason"
+                                  Style="min-width:240px;" />
+                    <MudButton Variant="Variant.Outlined"
+                               Color="Color.Error"
+                               Disabled="@busy"
+                               OnClick="RejectSelectedAsync">
+                        @_loc["AssetArchitect.Reject"]
+                    </MudButton>
+                    <MudButton Variant="Variant.Outlined"
+                               Color="Color.Warning"
+                               Disabled="@busy"
+                               OnClick="RegenerateSelectedAsync">
+                        @_loc["AssetArchitect.Regenerate"]
+                    </MudButton>
+                </div>
+
+                <details open>
+                    <summary>@_loc["AssetArchitect.Events"] (@selectedRequest.Events.Count)</summary>
+                    <ul>
+                        @foreach (AssetRequestEvent evt in selectedRequest.Events)
+                        {
+                            <li>@evt.TimestampUtc.ToString("u") - @evt.Type: @evt.Message</li>
+                        }
+                    </ul>
+                </details>
+            </CoronaStack>
+        </CardComponent>
+
+        @if (selectedAsset is not null)
+        {
+            <CardComponent Header="@(_loc["AssetArchitect.Asset"] + " - " + selectedAsset.AssetId + " v" + selectedAsset.Version)">
+                <CoronaStack Spacing="1rem" FullWidth="true">
+                    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:.75rem;">
+                        <div>
+                            <strong>Name:</strong> @selectedAsset.Name<br />
+                            <strong>Description:</strong> @selectedAsset.Description<br />
+                            <strong>@_loc["AssetArchitect.Category"]:</strong> @selectedAsset.Category / @selectedAsset.Subcategory<br />
+                            <strong>Source:</strong> @selectedAsset.SourceKind<br />
+                            <strong>Validation:</strong> @selectedAsset.ValidationStatus<br />
+                            <strong>Publication:</strong> @selectedAsset.PublicationStatus<br />
+                            <strong>Dimensions:</strong> @selectedAsset.Dimensions.Width.ToString("0.###") x @selectedAsset.Dimensions.Height.ToString("0.###") x @selectedAsset.Dimensions.Depth.ToString("0.###") m<br />
+                            <strong>Triangles / LODs / Colliders:</strong> @selectedAsset.TriangleCount / @selectedAsset.Lods.Count / @selectedAsset.HasColliders
+                        </div>
+                        <div>
+                            <strong>@_loc["AssetArchitect.License"]:</strong> @selectedAsset.License.LicenseId (@selectedAsset.License.Origin) - redistribution: @selectedAsset.License.RedistributionAllowed<br />
+                            <strong>Attribution:</strong> @selectedAsset.License.Attribution<br />
+                            <strong>Integrity:</strong> @selectedAsset.Integrity.Algorithm @selectedAsset.Integrity.Hash (@selectedAsset.Integrity.ByteSize bytes)<br />
+                            <strong>Addressable:</strong> @(selectedAsset.AddressableAddress ?? "-")<br />
+                            <strong>Unity path:</strong> @(selectedAsset.UnityPath ?? "-")<br />
+                            <strong>Tags:</strong> @string.Join(", ", selectedAsset.SemanticTags)<br />
+                            <strong>Biomes / Races / Styles:</strong> @string.Join(", ", selectedAsset.CompatibleBiomes) / @string.Join(", ", selectedAsset.CompatibleRaces) / @string.Join(", ", selectedAsset.CompatibleStyles)
+                        </div>
+                    </div>
+
+                    <div style="display:flex;gap:.75rem;flex-wrap:wrap;align-items:center;">
+                        <MudButton Variant="Variant.Filled"
+                                   Color="Color.Primary"
+                                   Disabled="@busy"
+                                   OnClick="AuthorizePublicationAsync">
+                            @_loc["AssetArchitect.AuthorizePublication"]
+                        </MudButton>
+                        @if (!string.IsNullOrEmpty(previewDataUri))
+                        {
+                            <img src="@previewDataUri" alt="@_loc["AssetArchitect.Preview"]"
+                                 style="max-width:420px;width:100%;border:1px solid rgba(201,162,77,.4);background:#0b0f14;" />
+                        }
+                        else
+                        {
+                            <span>@_loc["AssetArchitect.PreviewUnavailable"]</span>
+                        }
+                    </div>
+
+                    <div>
+                        <strong>@_loc["AssetArchitect.Versions"]</strong>
+                        <MudTable T="AssetDescriptor" Items="@versions" Dense="true" Hover="true">
+                            <HeaderContent>
+                                <MudTh>Version</MudTh>
+                                <MudTh>@_loc["AssetArchitect.Status"]</MudTh>
+                                <MudTh>Validation</MudTh>
+                                <MudTh>Triangles</MudTh>
+                                <MudTh />
+                            </HeaderContent>
+                            <RowTemplate Context="version">
+                                <MudTd>@version.Version</MudTd>
+                                <MudTd>@version.PublicationStatus</MudTd>
+                                <MudTd>@version.ValidationStatus</MudTd>
+                                <MudTd>@version.TriangleCount</MudTd>
+                                <MudTd>
+                                    <MudButton Variant="Variant.Outlined"
+                                               Size="Size.Small"
+                                               Disabled="@busy"
+                                               OnClick="@(() => InspectVersionAsync(version))">
+                                        @_loc["AssetArchitect.Inspect"]
+                                    </MudButton>
+                                </MudTd>
+                            </RowTemplate>
+                        </MudTable>
+                    </div>
+                </CoronaStack>
+            </CardComponent>
+        }
+
+        @if (selectedReport is not null)
+        {
+            <CardComponent Header="@_loc["AssetArchitect.ValidationReport"]">
+                <CoronaStack Spacing=".75rem" FullWidth="true">
+                    <div>
+                        <strong>Passed:</strong> @selectedReport.Passed<br />
+                        <strong>Policy:</strong> @selectedReport.PolicyVersion<br />
+                        <strong>Estimated VRAM:</strong> @selectedReport.EstimatedVramMb.ToString("0.###") MB<br />
+                        <strong>Triangles / Materials:</strong> @selectedReport.TriangleCount / @selectedReport.MaterialCount<br />
+                        <strong>Checks:</strong> @string.Join(", ", selectedReport.ChecksRun)
+                    </div>
+                    @if (selectedReport.Issues.Count > 0)
+                    {
+                        <MudTable T="AssetValidationIssue" Items="@selectedReport.Issues" Dense="true">
+                            <HeaderContent>
+                                <MudTh>Code</MudTh>
+                                <MudTh>Severity</MudTh>
+                                <MudTh>Message</MudTh>
+                            </HeaderContent>
+                            <RowTemplate Context="issue">
+                                <MudTd>@issue.Code</MudTd>
+                                <MudTd>@issue.Severity</MudTd>
+                                <MudTd>@issue.Message</MudTd>
+                            </RowTemplate>
+                        </MudTable>
+                    }
+                </CoronaStack>
+            </CardComponent>
+        }
+
+        @if (audit.Count > 0)
+        {
+            <CardComponent Header="@_loc["AssetArchitect.Audit"]">
+                <MudTable T="AssetAuditRecord" Items="@audit" Dense="true">
+                    <HeaderContent>
+                        <MudTh>Timestamp (UTC)</MudTh>
+                        <MudTh>Action</MudTh>
+                        <MudTh>Actor</MudTh>
+                        <MudTh>Asset</MudTh>
+                        <MudTh>Message</MudTh>
+                    </HeaderContent>
+                    <RowTemplate Context="entry">
+                        <MudTd>@entry.TimestampUtc.ToString("u")</MudTd>
+                        <MudTd>@entry.Action</MudTd>
+                        <MudTd>@entry.ActorId</MudTd>
+                        <MudTd>@entry.AssetId @(entry.AssetVersion ?? "")</MudTd>
+                        <MudTd>@entry.Message</MudTd>
+                    </RowTemplate>
+                </MudTable>
+            </CardComponent>
+        }
+    }
+</AuthorizeComponent>
+
+@code {
+    private string statusFilter = "All";
+    private List<AssetRequest> requests = new();
+    private string? selectedRequestId;
+    private AssetRequest? selectedRequest;
+    private AssetDescriptor? selectedAsset;
+    private AssetValidationReport? selectedReport;
+    private List<AssetDescriptor> versions = new();
+    private List<AssetAuditRecord> audit = new();
+    private string previewDataUri = string.Empty;
+    private string notes = "Reviewed in Asset Architect admin panel.";
+    private string reason = string.Empty;
+    private string statusMessage = string.Empty;
+    private bool loading;
+    private bool busy;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadRequestsAsync();
+    }
+
+    private static string ShortId(string id) => id.Length <= 12 ? id : id[..12] + "...";
+
+    private async Task OnStatusFilterChanged(string value)
+    {
+        statusFilter = value;
+        await LoadRequestsAsync();
+    }
+
+    private AssetRequestStatus? CurrentStatusFilter()
+    {
+        return Enum.TryParse(statusFilter, out AssetRequestStatus status) ? status : null;
+    }
+
+    private async Task LoadRequestsAsync()
+    {
+        loading = true;
+        statusMessage = string.Empty;
+        try
+        {
+            requests = (await _service.ListRequestsAsync(CurrentStatusFilter())).ToList();
+            if (!string.IsNullOrEmpty(selectedRequestId))
+                await LoadRequestDetailAsync(selectedRequestId);
+        }
+        catch (Exception ex)
+        {
+            statusMessage = "Error: " + ex.Message;
+        }
+        finally
+        {
+            loading = false;
+        }
+    }
+
+    private async Task LoadRequestDetailAsync(string requestId)
+    {
+        busy = true;
+        statusMessage = string.Empty;
+        selectedRequestId = requestId;
+        try
+        {
+            selectedRequest = await _service.GetRequestAsync(requestId);
+            selectedAsset = null;
+            selectedReport = null;
+            versions = new();
+            previewDataUri = string.Empty;
+            audit = new();
+            if (selectedRequest is not null)
+            {
+                if (!string.IsNullOrWhiteSpace(selectedRequest.ResultAssetId))
+                {
+                    await LoadAssetAsync(selectedRequest.ResultAssetId!, selectedRequest.ResultAssetVersion);
+                    selectedReport = await _service.GetValidationReportAsync(
+                        selectedRequest.ValidationReportId,
+                        selectedRequest.ResultAssetId,
+                        selectedRequest.ResultAssetVersion);
+                    versions = (await _service.ListAssetVersionsAsync(selectedRequest.ResultAssetId!)).ToList();
+                }
+                audit = (await _service.ListAuditAsync(selectedRequest.ResultAssetId, 50)).ToList();
+            }
+        }
+        catch (Exception ex)
+        {
+            statusMessage = "Error: " + ex.Message;
+        }
+        finally
+        {
+            busy = false;
+        }
+    }
+
+    private async Task LoadAssetAsync(string assetId, string? version)
+    {
+        selectedAsset = await _service.InspectAssetAsync(assetId, version);
+        previewDataUri = string.Empty;
+        if (!string.IsNullOrWhiteSpace(selectedAsset?.PreviewSvg))
+        {
+            string encoded = Convert.ToBase64String(Encoding.UTF8.GetBytes(selectedAsset!.PreviewSvg!));
+            previewDataUri = "data:image/svg+xml;base64," + encoded;
+        }
+    }
+
+    private async Task InspectVersionAsync(AssetDescriptor version)
+    {
+        busy = true;
+        statusMessage = string.Empty;
+        try
+        {
+            await LoadAssetAsync(version.AssetId, version.Version);
+            selectedReport = await _service.GetValidationReportAsync(null, version.AssetId, version.Version);
+        }
+        catch (Exception ex)
+        {
+            statusMessage = "Error: " + ex.Message;
+        }
+        finally
+        {
+            busy = false;
+        }
+    }
+
+    private async Task<Guid> ReviewerIdAsync()
+    {
+        string token = await _auth.GetToken();
+        if (string.IsNullOrWhiteSpace(token)) return Guid.Empty;
+        foreach (Claim claim in JwtParser.ParseClaimsFromJwt(token))
+        {
+            if ((claim.Type is ClaimTypes.NameIdentifier or "sub" or "nameid" or "userId") &&
+                Guid.TryParse(claim.Value, out Guid parsed) && parsed != Guid.Empty)
+                return parsed;
+        }
+        using SHA256 sha = SHA256.Create();
+        byte[] hash = sha.ComputeHash(Encoding.UTF8.GetBytes(token));
+        return new Guid(hash.AsSpan(0, 16));
+    }
+
+    private async Task RunBusyAsync(Func<Task> action)
+    {
+        busy = true;
+        statusMessage = string.Empty;
+        try
+        {
+            await action();
+        }
+        catch (Exception ex)
+        {
+            statusMessage = "Error: " + ex.Message;
+        }
+        finally
+        {
+            busy = false;
+        }
+    }
+
+    private async Task RefreshSelectedAsync(string requestId)
+    {
+        requests = (await _service.ListRequestsAsync(CurrentStatusFilter())).ToList();
+        await LoadRequestDetailAsync(requestId);
+    }
+
+    private Task ProcessSelectedAsync()
+    {
+        if (selectedRequest is null) return Task.CompletedTask;
+        string id = selectedRequest.RequestId;
+        return RunBusyAsync(async () =>
+        {
+            AssetRequest updated = await _service.ProcessRequestAsync(id);
+            await RefreshSelectedAsync(updated.RequestId);
+            statusMessage = "Request processed: " + updated.Status;
+        });
+    }
+
+    private Task ApproveSelectedAsync()
+    {
+        if (selectedRequest is null) return Task.CompletedTask;
+        string id = selectedRequest.RequestId;
+        return RunBusyAsync(async () =>
+        {
+            Guid reviewer = await ReviewerIdAsync();
+            AssetRequest updated = await _service.ApproveRequestAsync(id, reviewer, notes);
+            await RefreshSelectedAsync(updated.RequestId);
+            statusMessage = "Request approved.";
+        });
+    }
+
+    private Task RejectSelectedAsync()
+    {
+        if (selectedRequest is null) return Task.CompletedTask;
+        string id = selectedRequest.RequestId;
+        return RunBusyAsync(async () =>
+        {
+            Guid reviewer = await ReviewerIdAsync();
+            AssetRequest updated = await _service.RejectRequestAsync(id, reviewer, reason);
+            await RefreshSelectedAsync(updated.RequestId);
+            statusMessage = "Request rejected.";
+        });
+    }
+
+    private Task RegenerateSelectedAsync()
+    {
+        if (selectedRequest is null) return Task.CompletedTask;
+        string id = selectedRequest.RequestId;
+        return RunBusyAsync(async () =>
+        {
+            Guid reviewer = await ReviewerIdAsync();
+            AssetRequest created = await _service.RequestRegenerationAsync(id, reviewer, reason);
+            await RefreshSelectedAsync(created.RequestId);
+            statusMessage = "Regeneration requested: " + ShortId(created.RequestId);
+        });
+    }
+
+    private Task AuthorizePublicationAsync()
+    {
+        if (selectedAsset is null) return Task.CompletedTask;
+        string assetId = selectedAsset.AssetId;
+        string version = selectedAsset.Version;
+        return RunBusyAsync(async () =>
+        {
+            Guid reviewer = await ReviewerIdAsync();
+            await _service.AuthorizePublicationAsync(assetId, version, reviewer);
+            await LoadRequestDetailAsync(selectedRequestId!);
+            statusMessage = "Publication authorized.";
+        });
+    }
+}
