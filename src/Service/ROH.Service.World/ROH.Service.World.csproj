@@ -13,6 +13,12 @@
   </ItemGroup>
 
   <ItemGroup>
+    <Compile Include="..\..\Unity\ROH.WorldBuilder\Runtime\Core\ProceduralAssetModels.cs" Link="WorldBuilder\ProceduralAssetModels.cs" />
+    <Compile Include="..\..\Unity\ROH.WorldBuilder\Runtime\Core\ProceduralGeometry.cs" Link="WorldBuilder\ProceduralGeometry.cs" />
+    <Compile Include="..\..\Unity\ROH.WorldBuilder\Runtime\Core\ProceduralAssetFactory.cs" Link="WorldBuilder\ProceduralAssetFactory.cs" />
+  </ItemGroup>
+
+  <ItemGroup>
     <Folder Include="Engine\" />
     <Folder Include="Spatial\" />
     <Folder Include="State\" />

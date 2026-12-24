@@ -1,0 +1,925 @@
+using System.Text.Json;
+using MongoDB.Driver;
+using ROH.Service.World.AssetArchitect;
+using ROH.Service.World.Bridge;
+using ROH.StandardModels.World;
+using ROH.WorldBuilder.Core;
+using Xunit;
+
+namespace ROH.Test.World;
+
+public sealed class AssetArchitectTests
+{
+    private static readonly CancellationToken Token = CancellationToken.None;
+
+    private sealed class ManualClock : TimeProvider
+    {
+        public DateTimeOffset Now { get; set; } = new(2026, 12, 24, 3, 0, 0, TimeSpan.Zero);
+        public override DateTimeOffset GetUtcNow() => Now;
+        public override long GetTimestamp() => Now.Ticks;
+        public override long TimestampFrequency => TimeSpan.TicksPerSecond;
+    }
+
+    private static Dictionary<string, JsonElement> Args(object payload)
+    {
+        string json = JsonSerializer.Serialize(payload);
+        return JsonSerializer.Deserialize<Dictionary<string, JsonElement>>(json)!;
+    }
+
+    private static AssetRequirement Requirement(
+        string id,
+        string category,
+        string subcategory,
+        string biome = "volcanic",
+        string race = "demon",
+        string style = "obsidian-fortress",
+        string[]? tags = null,
+        bool allowProcedural = true) => new(
+        id,
+        category,
+        subcategory,
+        tags ?? Array.Empty<string>(),
+        biome,
+        race,
+        style,
+        AllowProceduralGeneration: allowProcedural);
+
+    private static async Task<(AssetArchitectSystem System, AssetDescriptor Asset, AssetValidationReport Report)>
+        GeneratedApprovedAsync(
+            ProceduralAssetKind kind,
+            IAssetArchitectStore? store = null,
+            string biome = "volcanic",
+            string race = "demon",
+            string style = "obsidian-fortress",
+            Guid? approver = null,
+            bool publish = false)
+    {
+        var system = new AssetArchitectSystem(store ?? new InMemoryAssetArchitectStore(), clock: new ManualClock());
+        await system.InitializeAsync(Token);
+        Guid demonId = Guid.NewGuid();
+        AssetRequirement req = Requirement("req-" + kind + "-" + Guid.NewGuid().ToString("N")[..6],
+            ProceduralAssetFactory.CategoryFor(kind), ProceduralAssetFactory.KindToken(kind),
+            biome: biome, race: race, style: style);
+        AssetRequest created = await system.SubmitRequestAsync(
+            demonId, AssetArchitectRequesterRole.TerritorialArchitect, "volcanic-region", req,
+            "key-" + Guid.NewGuid().ToString("N"), 10, Token);
+        AssetRequest processed = await system.ProcessRequestAsync(created.RequestId, Token);
+        Assert.Equal(AssetRequestStatus.AwaitingReview, processed.Status);
+        Assert.NotNull(processed.ResultAssetId);
+        string assetId = processed.ResultAssetId!;
+        AssetRequest approved = await system.ApproveRequestAsync(processed.RequestId, approver ?? Guid.NewGuid(), "ok", Token);
+        Assert.Equal(AssetRequestStatus.Approved, approved.Status);
+        if (publish)
+        {
+            await system.AuthorizePublicationAsync(assetId, processed.ResultAssetVersion!, approver ?? Guid.NewGuid(), Token);
+        }
+        AssetDescriptor asset = (await system.InspectAssetAsync(assetId, processed.ResultAssetVersion, Token))!;
+        AssetValidationReport report = (await system.GetValidationReportAsync(
+            processed.ValidationReportId, assetId, processed.ResultAssetVersion, Token))!;
+        return (system, asset, report);
+    }
+
+    private static AssetDescriptor SampleAsset(
+        string id = "existing-rock",
+        string category = "rock",
+        string subcategory = "rock",
+        AssetPublicationStatus publication = AssetPublicationStatus.Published,
+        bool redistribution = true,
+        AssetDimension? dimensions = null,
+        int triangles = 500,
+        int lods = 2,
+        bool colliders = true,
+        string[]? biomes = null,
+        string[]? races = null,
+        string[]? styles = null,
+        string[]? tags = null,
+        IReadOnlyList<string>? dependencies = null) => new(
+        id,
+        "Basalt rock",
+        "Volcanic rock",
+        category,
+        subcategory,
+        tags ?? ["volcanic", "rock", "basalt"],
+        biomes ?? ["volcanic"],
+        races ?? ["demon"],
+        styles ?? ["obsidian-fortress"],
+        dimensions ?? new AssetDimension(2f, 2f, 2f),
+        triangles,
+        [new AssetMaterialRef("basalt", "HDRP/Lit", "#2A211E", 0.05f, 0.25f)],
+        [new AssetTextureRef("basalt_albedo", 512, 512, "RGBA32", "BC7", new string('a', 64))],
+        Enumerable.Range(0, lods).Select(i => new AssetLodRef(i, $"mesh://{id}/lod{i}", triangles - i * 100, i == 0 && colliders ? "Convex" : "")).ToArray(),
+        colliders,
+        dependencies ?? Array.Empty<string>(),
+        new AssetLicense("ROH", "ROH-Original", "ROH", redistribution),
+        "1.0.0",
+        new AssetIntegrity("SHA-256", new string('b', 64), 1024),
+        AssetValidationStatus.Passed,
+        publication,
+        $"assets/{category}/{id}",
+        $"Assets/ROH/{id}.prefab",
+        AssetSourceKind.ExistingUnityAsset);
+
+    [Fact]
+    public void ProceduralGenerators_AreDeterministicAndCoverEveryKind()
+    {
+        foreach (ProceduralAssetKind kind in Enum.GetValues<ProceduralAssetKind>())
+        {
+            (float w, float h, float d) = AssetResolver.DefaultDimensions(kind);
+            ProceduralAssetOutput first = ProceduralAssetFactory.Generate(new ProceduralAssetSpec
+            {
+                Kind = kind, Biome = "volcanic", Race = "demon", Style = "obsidian",
+                Seed = 77, Width = w, Height = h, Depth = d, Complexity = 0.5f,
+                LodCount = 2, TextureResolution = 32
+            });
+            ProceduralAssetOutput second = ProceduralAssetFactory.Generate(new ProceduralAssetSpec
+            {
+                Kind = kind, Biome = "volcanic", Race = "demon", Style = "obsidian",
+                Seed = 77, Width = w, Height = h, Depth = d, Complexity = 0.5f,
+                LodCount = 2, TextureResolution = 32
+            });
+
+            Assert.Equal(first.AssetId, second.AssetId);
+            Assert.Equal(2, first.Lods.Count);
+            Assert.Single(first.Materials);
+            Assert.Equal("ROH-Original", first.LicenseId);
+            Assert.NotEmpty(first.SemanticTags);
+            Assert.NotNull(first.Collider);
+            foreach (ProceduralMeshData mesh in first.Lods)
+            {
+                Assert.True(mesh.Vertices.Count > 0, kind + " has vertices");
+                Assert.True(mesh.TriangleCount > 0, kind + " has triangles");
+                Assert.True(mesh.HasOnlyFiniteData(), kind + " finite");
+                Assert.True(mesh.HasValidNormals(), kind + " normals");
+                Assert.True(mesh.HasValidUvs(), kind + " uvs");
+                Assert.True(mesh.HasValidIndices(), kind + " indices");
+            }
+            Assert.Equal(first.TriangleCount, second.TriangleCount);
+            Assert.Equal(first.Lods[0].Vertices.Count, second.Lods[0].Vertices.Count);
+            Assert.Equal(first.Lods[0].Vertices[0].X, second.Lods[0].Vertices[0].X, 5);
+            Assert.Equal(first.Lods[0].Vertices[0].Y, second.Lods[0].Vertices[0].Y, 5);
+        }
+    }
+
+    [Fact]
+    public async Task ProceduralGeneration_ValidatesAllKinds_ButNeverAutoPublishes()
+    {
+        var system = new AssetArchitectSystem(new InMemoryAssetArchitectStore(), clock: new ManualClock());
+        await system.InitializeAsync(Token);
+        foreach (ProceduralAssetKind kind in Enum.GetValues<ProceduralAssetKind>())
+        {
+            (float w, float h, float d) = AssetResolver.DefaultDimensions(kind);
+            AssetGenerationResult result = await system.GenerateProceduralAssetAsync(
+                kind, "volcanic", "demon", "obsidian", 7, w, h, d, 0.4f, 2, 32, Token);
+            Assert.True(result.Validation.Passed,
+                kind + ": " + string.Join(", ", result.Validation.Issues.Select(i => i.Code + ":" + i.Message)));
+            Assert.Equal(AssetPublicationStatus.PendingReview, result.Descriptor.PublicationStatus);
+            Assert.Equal(AssetValidationStatus.Passed, result.Descriptor.ValidationStatus);
+            Assert.StartsWith("assets/procedural/", result.Descriptor.AddressableAddress);
+            Assert.False(string.IsNullOrWhiteSpace(result.Descriptor.PreviewSvg));
+            Assert.True(result.Descriptor.Integrity.IsValidShape);
+        }
+    }
+
+    [Fact]
+    public async Task Validator_RejectsUnsafeInvalidAndOverBudgetAssets()
+    {
+        var (system, valid, report) = await GeneratedApprovedAsync(ProceduralAssetKind.Rock);
+        Assert.True(report.Passed);
+        AssertRejected("COLLIDER_MISSING", valid with { HasColliders = false });
+        AssertRejected("TRIANGLE_BUDGET", valid with
+        {
+            TriangleCount = 999_999,
+            Lods = [new AssetLodRef(0, "m", 999_999, "Convex")]
+        });
+        AssertRejected("MATERIAL_SHADER_NOT_HDRP", valid with
+        {
+            Materials = [new AssetMaterialRef("m", "Standard", "#FFFFFF", 0, 0.5f)]
+        });
+        AssertRejected("REDISTRIBUTION_NOT_ALLOWED", valid with
+        {
+            License = new AssetLicense("ThirdParty", "Unknown-Restricted", "?", false)
+        });
+        AssertRejected("LICENSE_NOT_ALLOWED", valid with
+        {
+            License = new AssetLicense("ThirdParty", "GPL-3.0", "?", true)
+        });
+        AssertRejected("EMBEDDED_SCRIPTS", valid with { HasEmbeddedScripts = true });
+        AssertRejected("SCRIPT_OR_EXECUTABLE", valid with { ContentFiles = ["payload.exe"] });
+        AssertRejected("GEOMETRY_NORMALS_MISSING", valid with { HasValidNormals = false });
+        AssertRejected("GEOMETRY_UVS_MISSING", valid with { HasValidUvs = false });
+        AssertRejected("PATH_UNSAFE", valid with { AddressableAddress = "assets/../secret" });
+        AssertRejected("DEPENDENCY_MISSING", valid with { Dependencies = ["missing-dep"] });
+
+        static void AssertRejected(string code, AssetDescriptor descriptor)
+        {
+            AssetValidationPolicy policy = AssetValidationPolicy.Default();
+            var validator = new AssetValidator(policy, new ManualClock());
+            var known = new HashSet<string>(StringComparer.Ordinal) { descriptor.AssetId };
+            AssetValidationReport failed = validator.Validate(new AssetValidationInput(descriptor, KnownAssetIds: known));
+            Assert.False(failed.Passed, code + " should fail validation");
+            Assert.Contains(failed.Issues, i => i.Code == code);
+        }
+    }
+
+    [Fact]
+    public async Task Validator_RespectsConfigurableCategoryLimitsAndVramBudget()
+    {
+        var (_, valid, _) = await GeneratedApprovedAsync(ProceduralAssetKind.Rock);
+        AssetValidationPolicy strict = new()
+        {
+            CategoryLimits = new Dictionary<string, AssetCategoryLimit>(AssetValidationPolicy.Default().CategoryLimits)
+            {
+                ["rock"] = new(100, 1f, 1, 16, 0.001, MinLods: 2, RequireColliders: true)
+            }
+        };
+        var validator = new AssetValidator(strict, new ManualClock());
+        AssetDescriptor withLargeTexture = valid with
+        {
+            Materials = [valid.Materials[0] with { TextureResolution = 32 }]
+        };
+        AssetValidationReport failed = validator.Validate(new AssetValidationInput(
+            withLargeTexture, KnownAssetIds: new HashSet<string>(StringComparer.Ordinal) { valid.AssetId }));
+        Assert.False(failed.Passed);
+        Assert.Contains(failed.Issues, i => i.Code == "TRIANGLE_BUDGET");
+        Assert.Contains(failed.Issues, i => i.Code == "VRAM_BUDGET");
+        Assert.Contains(failed.Issues, i => i.Code == "TEXTURE_RESOLUTION");
+
+        AssetValidationPolicy badBudget = new() { DeviceVramBudgetMb = 1024, MaxAssetVramBudgetMb = 2048 };
+        AssetValidationReport bad = new AssetValidator(badBudget).Validate(new AssetValidationInput(valid));
+        Assert.False(bad.Passed);
+        Assert.Contains(bad.Issues, i => i.Code == "DEVICE_BUDGET_CONFIG");
+    }
+
+    [Fact]
+    public void Catalog_FiltersBySemanticsCompatibilityAndPublicationStatus()
+    {
+        var catalog = new AssetCatalog();
+        AssetDescriptor approved = SampleAsset();
+        AssetDescriptor draft = SampleAsset("draft-rock") with { PublicationStatus = AssetPublicationStatus.Draft };
+        AssetDescriptor otherBiome = SampleAsset("forest-rock", biomes: ["forest"], races: ["elven"], styles: ["elven-organic"]);
+        catalog.AddOrReplace(approved);
+        catalog.AddOrReplace(draft);
+        catalog.AddOrReplace(otherBiome);
+
+        Assert.Equal(3, catalog.Search(new AssetSearchQuery(
+            AllowedPublication: Enum.GetValues<AssetPublicationStatus>())).Count);
+        Assert.Equal(2, catalog.Search(new AssetSearchQuery()).Count);
+        IReadOnlyList<AssetSearchHit> runtime = catalog.Search(new AssetSearchQuery(
+            Category: "rock", Biome: "volcanic", Race: "demon", Style: "obsidian-fortress",
+            RequiredTags: ["basalt"], MinLods: 2, RequireColliders: true, MaxTriangles: 1000));
+        Assert.Single(runtime);
+        Assert.Equal("existing-rock", runtime[0].Asset.AssetId);
+
+        Assert.Empty(catalog.Search(new AssetSearchQuery(Biome: "volcanic", Race: "elven")));
+        Assert.Empty(catalog.Search(new AssetSearchQuery(Category: "rock", MaxTriangles: 100)));
+        Assert.Empty(catalog.Search(new AssetSearchQuery(Text: "castle dragon")));
+
+        IReadOnlyList<AssetSearchHit> text = catalog.Search(new AssetSearchQuery(Text: "volcanic obsidian"));
+        Assert.Contains(text, h => h.Asset.AssetId == "existing-rock");
+        Assert.Contains(text, h => h.Asset.AssetId == "forest-rock");
+    }
+
+    [Fact]
+    public void Catalog_UnityManifestImporterKeepsThirdPartyAssetsUnpublishedAndNonRedistributable()
+    {
+        string root = Path.Combine(Path.GetTempPath(), "roh-asset-test-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(root);
+        try
+        {
+            string assetsRoot = Path.Combine(root, "Assets");
+            Directory.CreateDirectory(assetsRoot);
+            string file = Path.Combine(assetsRoot, "rock.fbx");
+            File.WriteAllText(file, "not-a-real-fbx");
+            var manifest = new UnityAssetManifest(1, "6000.6.7f1", DateTime.UtcNow,
+            [
+                new UnityAssetManifestEntry(
+                    "purchased-rock", "Purchased Rock", "rock", "Assets/rock.fbx", "rock", "rock",
+                    Tags: ["Volcanic", "Rock"], Biomes: ["Volcanic"], Races: ["Demon"], Styles: ["Obsidian"],
+                    Width: 2, Height: 2, Depth: 2, Triangles: 1200,
+                    Materials: [new UnityAssetManifestMaterial("m", "HDRP/Lit", "#222222", 0, 0.3f)],
+                    Textures: Array.Empty<UnityAssetManifestTexture>(),
+                    LodTriangles: [1200, 400], HasColliders: true,
+                    Dependencies: Array.Empty<string>(),
+                    Origin: "AssetStorePack", LicenseId: "ThirdParty-EULA", Attribution: "Pack Author",
+                    RedistributionAllowed: false, Version: "1.0.0", AddressableAddress: null)
+            ]);
+            IReadOnlyList<AssetDescriptor> imported = UnityAssetManifestImporter.Import(manifest, root, DateTime.UtcNow);
+            Assert.Single(imported);
+            AssetDescriptor asset = imported[0];
+            Assert.Equal(AssetPublicationStatus.Draft, asset.PublicationStatus);
+            Assert.Equal(AssetValidationStatus.Unvalidated, asset.ValidationStatus);
+            Assert.False(asset.License.RedistributionAllowed);
+            Assert.Equal("ThirdParty-EULA", asset.License.LicenseId);
+            Assert.Equal("AssetStorePack", asset.License.Origin);
+            Assert.Equal(64, asset.Integrity.Hash.Length);
+            Assert.Empty(asset.Textures);
+            Assert.Null(asset.AddressableAddress);
+        }
+        finally
+        {
+            Directory.Delete(root, recursive: true);
+        }
+    }
+
+    [Fact]
+    public async Task Resolver_FollowsFullDeterministicFallbackChain()
+    {
+        var clock = new ManualClock();
+        var catalog = new AssetCatalog();
+        var resolver = new AssetResolver(catalog, clock: clock);
+        AssetRequirement baseReq = Requirement("req-resolve", "rock", "rock", tags: ["volcanic"]);
+
+        AssetResolutionResult none = await resolver.ResolveAsync(baseReq, Token);
+        Assert.Equal(AssetResolutionStrategy.ProceduralGeneration, none.Strategy);
+        Assert.NotNull(none.GenerationPlan);
+        Assert.Equal(ProceduralAssetKind.Rock, none.GenerationPlan!.ProceduralKind);
+
+        AssetRequirement noProcedural = baseReq with { AllowProceduralGeneration = false };
+        AssetResolutionResult pending = await resolver.ResolveAsync(noProcedural, Token);
+        Assert.Equal(AssetResolutionStrategy.PendingPlaceholder, pending.Strategy);
+        Assert.True(pending.PendingPlaceholder);
+        Assert.Null(pending.Asset);
+        Assert.Contains(pending.Attempts, a => a.Strategy == AssetResolutionStrategy.BlenderGeneration);
+
+        catalog.AddOrReplace(SampleAsset("alt-rock") with
+        {
+            CompatibleBiomes = ["forest"], CompatibleRaces = ["elven"], CompatibleStyles = ["elven"],
+            SemanticTags = ["rock", "stone"]
+        });
+        AssetResolutionResult alternative = await resolver.ResolveAsync(baseReq with
+        {
+            AllowAdaptation = false, AllowModularComposition = false, AllowProceduralGeneration = false
+        }, Token);
+        Assert.Equal(AssetResolutionStrategy.CatalogAlternative, alternative.Strategy);
+        Assert.Equal("alt-rock", alternative.Asset!.AssetId);
+
+        catalog.AddOrReplace(SampleAsset("exact-rock"));
+        AssetResolutionResult exact = await resolver.ResolveAsync(baseReq, Token);
+        Assert.Equal(AssetResolutionStrategy.CatalogExact, exact.Strategy);
+        Assert.Equal("exact-rock", exact.Asset!.AssetId);
+
+        var adaptCatalog = new AssetCatalog();
+        adaptCatalog.AddOrReplace(SampleAsset("source-rock") with
+        {
+            CompatibleBiomes = ["temperate"], CompatibleRaces = ["human"], CompatibleStyles = ["medieval"]
+        });
+        var adaptResolver = new AssetResolver(adaptCatalog, clock: clock);
+        AssetResolutionResult adapted = await adaptResolver.ResolveAsync(baseReq with
+        {
+            AllowAlternative = false, AllowModularComposition = false, AllowProceduralGeneration = false
+        }, Token);
+        Assert.Equal(AssetResolutionStrategy.AdaptExisting, adapted.Strategy);
+        Assert.Equal(AssetSourceKind.Adapted, adapted.Asset!.SourceKind);
+        Assert.Equal("source-rock", adapted.Asset.SourceAssetId);
+        Assert.True(adapted.RequiresHumanApproval);
+
+        var modularCatalog = new AssetCatalog();
+        foreach (string part in new[] { "floor", "wall", "roof" })
+        {
+            modularCatalog.AddOrReplace(SampleAsset("mod-" + part, category: "architecture", subcategory: part,
+                tags: ["modular", "architecture"], colliders: true, lods: 2) with
+            {
+                Dimensions = new AssetDimension(4, 3, 4)
+            });
+        }
+        var modularResolver = new AssetResolver(modularCatalog, clock: clock);
+        AssetRequirement house = Requirement("req-house", "architecture", "house");
+        AssetResolutionResult composed = await modularResolver.ResolveAsync(house with
+        {
+            AllowAlternative = false, AllowAdaptation = false, AllowProceduralGeneration = false
+        }, Token);
+        Assert.Equal(AssetResolutionStrategy.CombineModular, composed.Strategy);
+        Assert.Equal(AssetSourceKind.ModularComposite, composed.Asset!.SourceKind);
+        Assert.Equal(3, composed.Asset.Dependencies.Count);
+
+        AssetRequirement noProcNoAlternative = baseReq with
+        {
+            AllowAlternative = false, AllowAdaptation = false, AllowModularComposition = false,
+            AllowProceduralGeneration = false
+        };
+        var emptyResolver = new AssetResolver(new AssetCatalog(), clock: clock);
+        AssetResolutionResult pending2 = await emptyResolver.ResolveAsync(noProcNoAlternative, Token);
+        Assert.Equal(AssetResolutionStrategy.PendingPlaceholder, pending2.Strategy);
+    }
+
+    [Fact]
+    public async Task DemonArchitectVolcanicScenario_EndToEnd()
+    {
+        var clock = new ManualClock();
+        var store = new InMemoryAssetArchitectStore();
+        var system = new AssetArchitectSystem(store, clock: clock);
+        await system.InitializeAsync(Token);
+        Guid demonArchitect = Guid.NewGuid();
+        Guid reviewer = Guid.NewGuid();
+
+        // 1. Identify available assets / detect missing resources.
+        IReadOnlyList<AssetSearchHit> initial = system.SearchAssets(new AssetSearchQuery(
+            Biome: "volcanic", Race: "demon", Style: "obsidian-fortress"));
+        Assert.Empty(initial);
+
+        // 2. Request volcanic rock, ground material, lava river and vegetation.
+        (string Category, string Subcategory, string Key)[] resources =
+        [
+            ("rock", "rock", "volcanic-rock"),
+            ("material", "ground-material", "volcanic-ground"),
+            ("lava", "lava-river", "volcanic-lava"),
+            ("vegetation", "bush", "volcanic-bush")
+        ];
+        var requests = new List<AssetRequest>();
+        foreach ((string category, string subcategory, string key) in resources)
+        {
+            AssetRequirement requirement = Requirement("demon-" + key, category, subcategory,
+                tags: ["volcanic", "demon"], allowProcedural: true);
+            AssetRequest created = await system.SubmitRequestAsync(
+                demonArchitect, AssetArchitectRequesterRole.TerritorialArchitect,
+                "volcanic-region", requirement, key, 50, Token);
+            AssetRequest duplicate = await system.SubmitRequestAsync(
+                demonArchitect, AssetArchitectRequesterRole.TerritorialArchitect,
+                "volcanic-region", requirement, key, 50, Token);
+            Assert.Equal(created.RequestId, duplicate.RequestId);
+            requests.Add(created);
+        }
+
+        // 3. Resolve/process: all missing resources go through procedural generation.
+        var approvedIds = new List<string>();
+        foreach (AssetRequest request in requests)
+        {
+            AssetResolutionResult resolution = await system.ResolveAsync(request.Requirement, Token);
+            Assert.Equal(AssetResolutionStrategy.ProceduralGeneration, resolution.Strategy);
+            Assert.Equal(0, resolution.Attempts.Count(a => a.Strategy == AssetResolutionStrategy.CatalogExact && a.Outcome == "selected"));
+
+            AssetRequest processed = await system.ProcessRequestAsync(request.RequestId, Token);
+            Assert.Equal(AssetRequestStatus.AwaitingReview, processed.Status);
+            Assert.Equal(AssetResolutionStrategy.ProceduralGeneration, processed.Strategy);
+            Assert.NotNull(processed.ValidationReportId);
+            Assert.True(processed.RequiresHumanApproval);
+
+            AssetValidationReport? report = await system.GetValidationReportAsync(
+                processed.ValidationReportId, processed.ResultAssetId, processed.ResultAssetVersion, Token);
+            Assert.NotNull(report);
+            Assert.True(report!.Passed, string.Join("; ", report.Issues.Select(i => i.Code)));
+
+            // Runtime architects cannot see generated assets before approval.
+            Assert.Empty(system.SearchAssets(new AssetSearchQuery(Category: request.Requirement.Category,
+                Biome: "volcanic", Race: "demon", Style: "obsidian-fortress")));
+
+            // 4. Supervised approval, then register as available.
+            AssetRequest approved = await system.ApproveRequestAsync(processed.RequestId, reviewer, "reviewed", Token);
+            Assert.Equal(AssetRequestStatus.Approved, approved.Status);
+            Assert.NotNull(processed.ResultAssetId);
+            approvedIds.Add(processed.ResultAssetId!);
+        }
+
+        // 5. Catalog + WorldBuilder availability now expose the approved assets.
+        IReadOnlyList<AssetSearchHit> available = system.SearchAssets(new AssetSearchQuery(
+            Biome: "volcanic", Race: "demon", Style: "obsidian-fortress"));
+        Assert.Equal(4, available.Count);
+        (IReadOnlyList<WorldBuilderAssetAvailability> wbAssets, IReadOnlyList<PrefabDefinition> prefabs) =
+            await system.GetWorldBuilderAvailabilityAsync(Token);
+        Assert.Equal(4, wbAssets.Count);
+        Assert.Equal(4, prefabs.Count);
+        Assert.All(wbAssets, a => Assert.StartsWith("assets/procedural/", a.AddressableAddress));
+
+        // 6. A repeat request resolves from the catalog without regenerating.
+        AssetRequest repeat = await system.SubmitRequestAsync(
+            demonArchitect, AssetArchitectRequesterRole.TerritorialArchitect, "volcanic-region",
+            Requirement("demon-volcanic-rock-again", "rock", "rock", tags: ["volcanic", "obsidian"]),
+            "volcanic-rock-repeat", 10, Token);
+        AssetRequest repeatProcessed = await system.ProcessRequestAsync(repeat.RequestId, Token);
+        Assert.Equal(AssetRequestStatus.Approved, repeatProcessed.Status);
+        Assert.Equal(AssetResolutionStrategy.CatalogExact, repeatProcessed.Strategy);
+        Assert.Equal(1, repeatProcessed.Attempts);
+        Assert.Contains(approvedIds, id => id == repeatProcessed.ResultAssetId);
+        Assert.Equal(4, system.Catalog.Count);
+
+        // 7. Catalog/requests survive a restart.
+        var restarted = new AssetArchitectSystem(store, clock: clock);
+        await restarted.InitializeAsync(Token);
+        Assert.Equal(4, restarted.SearchAssets(new AssetSearchQuery(
+            Biome: "volcanic", Race: "demon", Style: "obsidian-fortress")).Count);
+        AssetRequest reloaded = (await restarted.GetRequestAsync(requests[0].RequestId, Token))!;
+        Assert.Equal(AssetRequestStatus.Approved, reloaded.Status);
+        Assert.NotNull(reloaded.ResultAssetId);
+        Assert.NotNull(await restarted.InspectAssetAsync(reloaded.ResultAssetId!, reloaded.ResultAssetVersion, Token));
+
+        // 8. Produced report with actual results.
+        IReadOnlyList<AssetAuditRecord> audit = await restarted.ListAuditAsync(null, 100, Token);
+        Assert.Contains(audit, a => a.Action == "asset.registered");
+        Assert.Contains(audit, a => a.Action == "asset.approved");
+        foreach (string id in approvedIds)
+        {
+            IReadOnlyList<AssetDescriptor> versions = await restarted.ListAssetVersionsAsync(id, Token);
+            Assert.Single(versions);
+        }
+    }
+
+    [Fact]
+    public async Task RequestRecovery_ResetsInterruptedResolvingRequests()
+    {
+        var store = new InMemoryAssetArchitectStore();
+        var clock = new ManualClock();
+        var system = new AssetArchitectSystem(store, clock: clock);
+        await system.InitializeAsync(Token);
+        AssetRequest created = await system.SubmitRequestAsync(
+            Guid.NewGuid(), AssetArchitectRequesterRole.TerritorialArchitect, "world",
+            Requirement("recover-me", "rock", "rock"), "recover-key", 1, Token);
+        await store.SaveRequestAsync(created with { Status = AssetRequestStatus.Resolving, Attempts = 1 }, Token);
+
+        var restarted = new AssetArchitectSystem(store, clock: clock);
+        await restarted.InitializeAsync(Token);
+        AssetRequest recovered = (await restarted.GetRequestAsync(created.RequestId, Token))!;
+        Assert.Equal(AssetRequestStatus.Pending, recovered.Status);
+        Assert.Contains(recovered.Events, e => e.Message.Contains("recovered", StringComparison.OrdinalIgnoreCase));
+    }
+
+    [Fact]
+    public async Task Admin_RejectRegenerationAndPublicationAreSupervised()
+    {
+        var clock = new ManualClock();
+        var system = new AssetArchitectSystem(new InMemoryAssetArchitectStore(), clock: clock);
+        await system.InitializeAsync(Token);
+        Guid demon = Guid.NewGuid();
+        Guid reviewer = Guid.NewGuid();
+        AssetRequest created = await system.SubmitRequestAsync(demon, AssetArchitectRequesterRole.TerritorialArchitect,
+            "world", Requirement("admin-req", "rock", "rock"), "admin-key", 1, Token);
+        AssetRequest processed = await system.ProcessRequestAsync(created.RequestId, Token);
+        AssetRequest rejected = await system.RejectRequestAsync(processed.RequestId, reviewer, "needs better silhouette", Token);
+        Assert.Equal(AssetRequestStatus.Rejected, rejected.Status);
+        Assert.Equal(AssetPublicationStatus.Rejected,
+            (await system.InspectAssetAsync(processed.ResultAssetId!, processed.ResultAssetVersion, Token))!.PublicationStatus);
+
+        AssetRequest regenerated = await system.RequestRegenerationAsync(processed.RequestId, reviewer, "retry", Token);
+        Assert.NotEqual(processed.RequestId, regenerated.RequestId);
+        Assert.Equal(AssetRequestStatus.Pending, regenerated.Status);
+
+        var (sys2, asset, _) = await GeneratedApprovedAsync(ProceduralAssetKind.Rock);
+        Assert.Equal(AssetPublicationStatus.Approved, asset.PublicationStatus);
+        AssetDescriptor published = await sys2.AuthorizePublicationAsync(asset.AssetId, asset.Version, reviewer, Token);
+        Assert.Equal(AssetPublicationStatus.Published, published.PublicationStatus);
+    }
+
+    [Fact]
+    public async Task DistributionCatalog_PlansCacheDownloadPlaceholderRollbackAndCompatibility()
+    {
+        var clock = new ManualClock();
+        var store = new InMemoryAssetArchitectStore();
+        var distributionStore = new InMemoryAssetDistributionStore();
+        var system = new AssetArchitectSystem(store, clock: clock);
+        await system.InitializeAsync(Token);
+        Guid reviewer = Guid.NewGuid();
+        Guid requester = Guid.NewGuid();
+
+        // Publish one real generated asset via the supervised flow.
+        AssetRequest created = await system.SubmitRequestAsync(requester, AssetArchitectRequesterRole.TerritorialArchitect,
+            "world", Requirement("dist-rock", "rock", "rock"), "dist-key", 1, Token);
+        AssetRequest processed = await system.ProcessRequestAsync(created.RequestId, Token);
+        await system.ApproveRequestAsync(processed.RequestId, reviewer, "ok", Token);
+        AssetDescriptor published = await system.AuthorizePublicationAsync(
+            processed.ResultAssetId!, processed.ResultAssetVersion!, reviewer, Token);
+
+        // Add an approved placeholder and an approved non-redistributable asset.
+        var placeholder = SampleAsset("placeholder-volcanic", category: "placeholder", subcategory: "placeholder",
+            publication: AssetPublicationStatus.Published, tags: ["placeholder", "volcanic"],
+            biomes: ["volcanic"], races: ["demon"], styles: ["obsidian-fortress"]) with
+        {
+            AddressableAddress = "assets/placeholder/volcanic"
+        };
+        var restricted = SampleAsset("restricted-rock", publication: AssetPublicationStatus.Approved, redistribution: false);
+        // Directly add descriptor just for catalog builder behavior (system independent).
+        AssetDistributionCatalog catalog = AssetDistributionCatalogBuilder.Build(
+            [published, placeholder, restricted],
+            "Windows64", "roh-content", 3, 1, 5, clock.GetUtcNow().UtcDateTime, "https://cdn.example/roh");
+        Assert.Equal(2, catalog.Bundles.Count);
+        AssetDistributionBundle rockBundle = Assert.Single(catalog.Bundles, b => b.AssetId == published.AssetId);
+        Assert.Equal("windows64", rockBundle.Platform);
+        Assert.Contains("/bundle-windows64-", rockBundle.RemoteUrl!);
+        Assert.Contains(catalog.Bundles, b => b.AssetId == placeholder.AssetId && b.IsPlaceholder);
+
+        var distribution = new AssetDistributionService(system, distributionStore, clock);
+        await distributionStore.SaveCatalogAsync(catalog, Token);
+
+        // Compatible client with empty cache plans download with dependencies first.
+        AssetDistributionPlan download = AssetDistributionPlanner.PlanInstall(catalog,
+            new AssetDistributionClientState(2, "Windows64", new Dictionary<string, string>(), []),
+            [published.AssetId]);
+        Assert.True(download.CanInstall);
+        Assert.Contains(download.Steps, s => s.Action == "Download");
+
+        // Incompatible client version fails clearly.
+        AssetDistributionPlan incompatible = AssetDistributionPlanner.PlanInstall(catalog,
+            new AssetDistributionClientState(99, "Windows64", new Dictionary<string, string>(), []),
+            [published.AssetId]);
+        Assert.False(incompatible.CanInstall);
+        Assert.Contains(incompatible.Messages, m => m.Contains("compatibility range", StringComparison.Ordinal));
+
+        // Verified cache avoids download; tampered hash forces download.
+        var bundle = rockBundle;
+        var verified = new AssetDistributionClientState(2, "Windows64", new Dictionary<string, string>(),
+            [new AssetDistributionCacheEntry(bundle.BundleId, bundle.BundleHash, bundle.AssetVersion, "cache/x", true)]);
+        AssetDistributionPlan cached = AssetDistributionPlanner.PlanInstall(catalog, verified, [published.AssetId]);
+        Assert.True(cached.CanInstall);
+        Assert.Contains(cached.Steps, s => s.Action == "UseCache");
+        var tampered = new AssetDistributionClientState(2, "Windows64", new Dictionary<string, string>(),
+            [new AssetDistributionCacheEntry(bundle.BundleId, "deadbeef", bundle.AssetVersion, "cache/x", true)]);
+        AssetDistributionPlan retry = AssetDistributionPlanner.PlanInstall(catalog, tampered, [published.AssetId]);
+        Assert.Contains(retry.Steps, s => s.Action == "Download");
+
+        // Version upgrade records rollback version.
+        var installedOld = new AssetDistributionClientState(2, "Windows64",
+            new Dictionary<string, string>(StringComparer.Ordinal) { [published.AssetId] = "0.9.0" },
+            []);
+        AssetDistributionPlan upgrade = AssetDistributionPlanner.PlanInstall(catalog, installedOld, [published.AssetId]);
+        Assert.Equal("0.9.0", upgrade.RollbackBundleVersions[published.AssetId]);
+
+        // Placeholder handling.
+        AssetDistributionCatalog placeholderCatalog = AssetDistributionCatalogBuilder.Build(
+            [placeholder], "Windows64", "roh-content-placeholder", 10, 1, 5, clock.GetUtcNow().UtcDateTime,
+            "https://cdn.example/roh");
+        AssetDistributionPlan placeholderPlan = AssetDistributionPlanner.PlanInstall(placeholderCatalog,
+            new AssetDistributionClientState(2, "Windows64", new Dictionary<string, string>(), []),
+            [placeholder.AssetId]);
+        Assert.True(placeholderPlan.CanInstall);
+        Assert.Contains(placeholderPlan.Steps, s => s.Action == "DownloadPlaceholder");
+
+        // No remote URL and no cache fails.
+        AssetDistributionCatalog offlineCatalog = AssetDistributionCatalogBuilder.Build(
+            [SampleAsset("offline", publication: AssetPublicationStatus.Published)], "LinuxServer",
+            "offline", 1, 1, 5, clock.GetUtcNow().UtcDateTime);
+        AssetDistributionPlan offline = AssetDistributionPlanner.PlanInstall(offlineCatalog,
+            new AssetDistributionClientState(2, "LinuxServer", new Dictionary<string, string>(), []),
+            ["offline"]);
+        Assert.False(offline.CanInstall);
+
+        // Distribution store persistence.
+        await distributionStore.SaveCatalogAsync(placeholderCatalog, Token);
+        AssetDistributionCatalog? latest = await distributionStore.GetLatestCatalogAsync("windows64", Token);
+        Assert.Equal("roh-content-placeholder", latest!.CatalogId);
+        await distributionStore.SaveCacheEntryAsync("Windows64",
+            new AssetDistributionCacheEntry(bundle.BundleId, bundle.BundleHash, bundle.AssetVersion, "cache/x", true), Token);
+        Assert.Single(await distributionStore.ListCacheEntriesAsync("windows64", Token));
+    }
+
+    [Fact]
+    public async Task DistributionCatalog_RejectsUnpublishedInvalidAndCyclicDependencies()
+    {
+        var now = DateTime.UtcNow;
+        AssetDescriptor draft = SampleAsset("draft", publication: AssetPublicationStatus.PendingReview);
+        Assert.Empty(AssetDistributionCatalogBuilder.Build([draft], "Windows64", "c", 1, 1, 5, now).Bundles);
+        Assert.Throws<InvalidOperationException>(() => AssetDistributionCatalogBuilder.Build(
+            [SampleAsset("noredist", redistribution: false)], "Windows64", "c", 1, 1, 5, now));
+        Assert.Throws<InvalidOperationException>(() => AssetDistributionCatalogBuilder.Build(
+            [SampleAsset("dep-missing", dependencies: ["missing"])], "Windows64", "c", 1, 1, 5, now));
+        Assert.Throws<InvalidOperationException>(() => AssetDistributionCatalogBuilder.Build(
+        [
+            SampleAsset("a", dependencies: ["b"]),
+            SampleAsset("b", dependencies: ["a"])
+        ], "Windows64", "c", 1, 1, 5, now));
+    }
+
+    [Fact]
+    public async Task Bridge_AssetArchitectToolsEnforceScopeSchemasAndOwnership()
+    {
+        var system = new AssetArchitectSystem(new InMemoryAssetArchitectStore(), clock: new ManualClock());
+        await system.InitializeAsync(Token);
+        var bridge = new EditorBridgeDispatcher(new PrefabCatalog(1, Array.Empty<PrefabDefinition>()));
+        bridge.RegisterAssetArchitectTools(system);
+
+        string[] runtimeTools = ["SearchAssets", "InspectAsset", "RequestAsset", "ResolveAsset",
+            "PreviewAsset", "GetAssetRequestStatus"];
+        string[] developerTools = ["GenerateProceduralAsset", "ValidateAsset", "ProcessAssetRequest",
+            "ApproveAssetRequest", "RejectAssetRequest", "RequestAssetRegeneration", "AuthorizeAssetPublication"];
+        foreach (string tool in runtimeTools)
+            Assert.Contains(bridge.Catalog(BridgeCallerScope.RuntimeNpc), t => t.Name == tool);
+        foreach (string tool in developerTools)
+            Assert.Contains(bridge.Catalog(BridgeCallerScope.Developer), t => t.Name == tool);
+        Assert.DoesNotContain(bridge.Catalog(BridgeCallerScope.RuntimeNpc), t => t.Name == "ApproveAssetRequest");
+        Assert.DoesNotContain(bridge.Catalog(BridgeCallerScope.RuntimeNpc), t => t.Name == "GenerateProceduralAsset");
+        Assert.DoesNotContain(bridge.Catalog(BridgeCallerScope.RuntimeNpc), t => t.Name == "AuthorizeAssetPublication");
+
+        // Territorial architect cannot generate or publish.
+        BridgeToolResponse deniedGenerate = await bridge.DispatchAsync(new BridgeToolRequest(
+            "GenerateProceduralAsset", BridgeCallerScope.RuntimeNpc, false, "b1",
+            Args(new { kind = "rock", biome = "volcanic", race = "demon", style = "obsidian" })), Token);
+        Assert.Equal(BridgeStatus.Denied, deniedGenerate.Status);
+        BridgeToolResponse deniedPublish = await bridge.DispatchAsync(new BridgeToolRequest(
+            "AuthorizeAssetPublication", BridgeCallerScope.RuntimeNpc, false, "b2",
+            Args(new { assetId = "x", version = "1.0.0" })), Token);
+        Assert.Equal(BridgeStatus.Denied, deniedPublish.Status);
+
+        // No filesystem/command parameters accepted, traversal rejected.
+        BridgeToolResponse extra = await bridge.DispatchAsync(new BridgeToolRequest(
+            "RequestAsset", BridgeCallerScope.RuntimeNpc, false, "b3",
+            Args(new
+            {
+                requirementId = "r1", category = "rock", subcategory = "rock",
+                biome = "volcanic", race = "demon", style = "obsidian", command = "rm -rf /"
+            }), CallerId: Guid.NewGuid()), Token);
+        Assert.Equal(BridgeStatus.InvalidSchema, extra.Status);
+        BridgeToolResponse traversal = await bridge.DispatchAsync(new BridgeToolRequest(
+            "InspectAsset", BridgeCallerScope.RuntimeNpc, false, "b4",
+            Args(new { assetId = "../../etc/passwd" })), Token);
+        Assert.Equal(BridgeStatus.PathRejected, traversal.Status);
+
+        Guid demon = Guid.NewGuid();
+        BridgeToolResponse requestResponse = await bridge.DispatchAsync(new BridgeToolRequest(
+            "RequestAsset", BridgeCallerScope.RuntimeNpc, false, "b5",
+            Args(new
+            {
+                requirementId = "volcanic-rock", category = "rock", subcategory = "rock",
+                biome = "volcanic", race = "demon", style = "obsidian-fortress",
+                tags = "volcanic obsidian", allowBlender = true
+            }), CallerId: demon), Token);
+        Assert.Equal(BridgeStatus.Ok, requestResponse.Status);
+        var data = JsonSerializer.SerializeToElement(requestResponse.Data);
+        string requestId = data.GetProperty("RequestId").GetString()!;
+        string assetId = data.GetProperty("ResultAssetId").ValueKind == JsonValueKind.Null
+            ? string.Empty : data.GetProperty("ResultAssetId").GetString() ?? string.Empty;
+        Assert.Equal(string.Empty, assetId);
+
+        // Other architects cannot inspect requests they do not own.
+        BridgeToolResponse otherCaller = await bridge.DispatchAsync(new BridgeToolRequest(
+            "GetAssetRequestStatus", BridgeCallerScope.RuntimeNpc, false, "b6",
+            Args(new { requestId }), CallerId: Guid.NewGuid()), Token);
+        Assert.Equal(BridgeStatus.Denied, otherCaller.Status);
+        BridgeToolResponse ownCaller = await bridge.DispatchAsync(new BridgeToolRequest(
+            "GetAssetRequestStatus", BridgeCallerScope.RuntimeNpc, false, "b7",
+            Args(new { requestId }), CallerId: demon), Token);
+        Assert.Equal(BridgeStatus.Ok, ownCaller.Status);
+
+        // Even if the request asked for Blender, territorial request strips that permission.
+        AssetRequest stored = (await system.GetRequestAsync(requestId, Token))!;
+        Assert.False(stored.Requirement.AllowBlender);
+
+        // ResolveAsset does not execute generation.
+        BridgeToolResponse resolve = await bridge.DispatchAsync(new BridgeToolRequest(
+            "ResolveAsset", BridgeCallerScope.RuntimeNpc, false, "b8",
+            Args(new
+            {
+                requirementId = "volcanic-rock-2", category = "rock", subcategory = "rock",
+                biome = "volcanic", race = "demon", style = "obsidian-fortress"
+            }), CallerId: demon), Token);
+        Assert.Equal(BridgeStatus.Ok, resolve.Status);
+        Assert.Contains("ProceduralGeneration", JsonSerializer.Serialize(resolve.Data,
+            new JsonSerializerOptions { Converters = { new System.Text.Json.Serialization.JsonStringEnumConverter() } }));
+
+        // Developer can process, preview and approve through typed tools.
+        Guid dev = Guid.NewGuid();
+        BridgeToolResponse processed = await bridge.DispatchAsync(new BridgeToolRequest(
+            "ProcessAssetRequest", BridgeCallerScope.Developer, false, "b9",
+            Args(new { requestId }), CallerId: dev), Token);
+        Assert.Equal(BridgeStatus.Ok, processed.Status);
+        var processedData = JsonSerializer.SerializeToElement(processed.Data);
+        string generatedAssetId = processedData.GetProperty("ResultAssetId").GetString()!;
+        BridgeToolResponse preview = await bridge.DispatchAsync(new BridgeToolRequest(
+            "PreviewAsset", BridgeCallerScope.RuntimeNpc, false, "b10",
+            Args(new { assetId = generatedAssetId })), Token);
+        Assert.Equal(BridgeStatus.UnknownAsset, preview.Status);
+        BridgeToolResponse devPreview = await bridge.DispatchAsync(new BridgeToolRequest(
+            "PreviewAsset", BridgeCallerScope.Developer, false, "b11",
+            Args(new { assetId = generatedAssetId })), Token);
+        Assert.Equal(BridgeStatus.Ok, devPreview.Status);
+        JsonElement previewData = JsonSerializer.SerializeToElement(devPreview.Data);
+        Assert.Contains("<svg", previewData.GetProperty("PreviewSvg").GetString());
+        BridgeToolResponse approve = await bridge.DispatchAsync(new BridgeToolRequest(
+            "ApproveAssetRequest", BridgeCallerScope.Developer, false, "b12",
+            Args(new { requestId }), CallerId: dev), Token);
+        Assert.Equal(BridgeStatus.Ok, approve.Status);
+        BridgeToolResponse runtimePreview = await bridge.DispatchAsync(new BridgeToolRequest(
+            "PreviewAsset", BridgeCallerScope.RuntimeNpc, false, "b13",
+            Args(new { assetId = generatedAssetId })), Token);
+        Assert.Equal(BridgeStatus.Ok, runtimePreview.Status);
+    }
+
+    [Fact]
+    public async Task BlenderProvider_IsOptionalAndFailsCleanlyWhenMissingOrDenied()
+    {
+        var runner = new FakeBlenderRunner(new BlenderProcessResult(1, "", "not found", false));
+        var provider = new BlenderCliAssetProvider(runner, configuredExecutable: "/nonexistent/blender");
+        BlenderAvailability availability = await provider.DetectAsync(Token);
+        Assert.False(availability.Available);
+        Assert.Contains("not found", availability.Reason, StringComparison.OrdinalIgnoreCase);
+
+        BlenderAvailability missingExecutable = await new BlenderCliAssetProvider(scriptDirectory: "/nonexistent").DetectAsync(Token);
+        Assert.False(missingExecutable.Available);
+
+        var system = new AssetArchitectSystem(new InMemoryAssetArchitectStore(), blender: provider);
+        await system.InitializeAsync(Token);
+        AssetRequest req = await system.SubmitRequestAsync(Guid.NewGuid(),
+            AssetArchitectRequesterRole.TerritorialArchitect, "world",
+            Requirement("no-proc", "rock", "rock", allowProcedural: false) with
+            {
+                AllowAlternative = false, AllowAdaptation = false, AllowModularComposition = false,
+                AllowBlender = true
+            }, "blender-key", 1, Token);
+        AssetRequest processed = await system.ProcessRequestAsync(req.RequestId, Token);
+        Assert.Equal(AssetRequestStatus.PlaceholderPending, processed.Status);
+        Assert.Equal(AssetResolutionStrategy.PendingPlaceholder, processed.Strategy);
+    }
+
+    [Fact]
+    public async Task ExternalProviders_RemainDisabledWithoutExplicitAuthorization()
+    {
+        var provider = new FakeExternalProvider("paid-provider", requiresPaidAuthorization: true);
+        var registry = new ExternalProviderRegistry();
+        registry.Register(provider);
+        var system = new AssetArchitectSystem(new InMemoryAssetArchitectStore(),
+            externalProviders: registry);
+        await system.InitializeAsync(Token);
+        AssetRequest req = await system.SubmitRequestAsync(Guid.NewGuid(),
+            AssetArchitectRequesterRole.TerritorialArchitect, "world",
+            Requirement("external", "rock", "rock", allowProcedural: false) with
+            {
+                AllowAlternative = false, AllowAdaptation = false, AllowModularComposition = false,
+                AllowBlender = false, AllowExternalProvider = true
+            }, "external-key", 1, Token);
+        AssetRequest processed = await system.ProcessRequestAsync(req.RequestId, Token);
+        Assert.Equal(AssetResolutionStrategy.PendingPlaceholder, processed.Strategy);
+        Assert.Equal(0, provider.CallCount);
+    }
+
+    [Mongo]
+    public async Task MongoStore_PersistsAssetsRequestsReportsAuditAndRecoversAfterRestart()
+    {
+        using CancellationTokenSource timeout = new(TimeSpan.FromSeconds(30));
+        CancellationToken token = timeout.Token;
+        int port = int.Parse(Environment.GetEnvironmentVariable("ROH_SMOKE_MONGO_PORT")!);
+        using MongoClient mongo = new($"mongodb://127.0.0.1:{port}/?serverSelectionTimeoutMS=10000");
+        var db = mongo.GetDatabase("roh_asset_architect_smoke_" + Guid.NewGuid().ToString("N")[..8]);
+        var store = new MongoAssetArchitectStore(db);
+        var clock = new ManualClock();
+        var system = new AssetArchitectSystem(store, clock: clock);
+        await system.InitializeAsync(token);
+        Guid demon = Guid.NewGuid();
+        Guid reviewer = Guid.NewGuid();
+        AssetRequest created = await system.SubmitRequestAsync(demon,
+            AssetArchitectRequesterRole.TerritorialArchitect, "volcanic-region",
+            Requirement("mongo-rock", "rock", "rock"), "mongo-idempotency", 5, token);
+        AssetRequest duplicate = await system.SubmitRequestAsync(demon,
+            AssetArchitectRequesterRole.TerritorialArchitect, "volcanic-region",
+            Requirement("mongo-rock", "rock", "rock"), "mongo-idempotency", 5, token);
+        Assert.Equal(created.RequestId, duplicate.RequestId);
+        AssetRequest processed = await system.ProcessRequestAsync(created.RequestId, token);
+        Assert.Equal(AssetRequestStatus.AwaitingReview, processed.Status);
+        Assert.NotNull(processed.ResultAssetId);
+        await system.ApproveRequestAsync(processed.RequestId, reviewer, "ok", token);
+
+        // Insert an interrupted request directly to verify recovery on restart.
+        AssetRequest interrupted = await system.SubmitRequestAsync(Guid.NewGuid(),
+            AssetArchitectRequesterRole.TerritorialArchitect, "volcanic-region",
+            Requirement("interrupted", "rock", "rock"), "interrupted-key", 5, token);
+        await store.SaveRequestAsync(interrupted with { Status = AssetRequestStatus.Resolving }, token);
+
+        var restarted = new AssetArchitectSystem(store, clock: clock);
+        await restarted.InitializeAsync(token);
+        AssetSearchHit? hit = restarted.SearchAssets(new AssetSearchQuery(
+            Category: "rock", Biome: "volcanic", Race: "demon", Style: "obsidian-fortress")).FirstOrDefault();
+        Assert.NotNull(hit);
+        Assert.Equal(processed.ResultAssetId, hit!.Asset.AssetId);
+        AssetRequest reloaded = (await restarted.GetRequestAsync(created.RequestId, token))!;
+        Assert.Equal(AssetRequestStatus.Approved, reloaded.Status);
+        Assert.NotNull(await restarted.GetValidationReportAsync(reloaded.ValidationReportId, null, null, token));
+        Assert.Single(await restarted.ListAssetVersionsAsync(reloaded.ResultAssetId!, token));
+        AssetRequest recovered = (await restarted.GetRequestAsync(interrupted.RequestId, token))!;
+        Assert.Equal(AssetRequestStatus.Pending, recovered.Status);
+        Assert.NotEmpty(await restarted.ListAuditAsync(null, 100, token));
+
+        // Distribution Mongo store persistence.
+        var distributionStore = new MongoAssetDistributionStore(db);
+        AssetDescriptor asset = (await restarted.InspectAssetAsync(
+            reloaded.ResultAssetId!, reloaded.ResultAssetVersion, token))!;
+        AssetDistributionCatalog catalog = AssetDistributionCatalogBuilder.Build(
+            [asset with { PublicationStatus = AssetPublicationStatus.Published }],
+            "Windows64", "mongo-content", 1, 1, 5, clock.GetUtcNow().UtcDateTime);
+        await distributionStore.SaveCatalogAsync(catalog, token);
+        AssetDistributionCatalog? storedCatalog = await distributionStore.GetLatestCatalogAsync("Windows64", token);
+        Assert.NotNull(storedCatalog);
+        Assert.Single(storedCatalog!.Bundles);
+        var bundle = storedCatalog.Bundles[0];
+        await distributionStore.SaveCacheEntryAsync("Windows64",
+            new AssetDistributionCacheEntry(bundle.BundleId, bundle.BundleHash, bundle.AssetVersion, "cache/m", true), token);
+        Assert.Single(await distributionStore.ListCacheEntriesAsync("Windows64", token));
+
+        await mongo.DropDatabaseAsync(db.DatabaseNamespace.DatabaseName);
+    }
+
+    private sealed class FakeBlenderRunner(BlenderProcessResult result) : IBlenderProcessRunner
+    {
+        private readonly BlenderProcessResult _result = result;
+        public Task<BlenderProcessResult> RunAsync(string executable, IReadOnlyList<string> arguments,
+            TimeSpan timeout, CancellationToken token) => Task.FromResult(_result);
+    }
+
+    private sealed class FakeExternalProvider(string id, bool requiresPaidAuthorization) : IExternalAssetProvider
+    {
+        public string ProviderId { get; } = id;
+        public bool IsAuthorized => true;
+        public bool RequiresPaidService { get; } = requiresPaidAuthorization;
+        public int CallCount { get; private set; }
+        public IReadOnlyList<string> Capabilities { get; } = ["rock"];
+        public Task<ExternalGenerationResult> GenerateAsync(AssetGenerationPlan plan, CancellationToken token)
+        {
+            CallCount++;
+            return Task.FromResult(new ExternalGenerationResult(false, null, null, null, "disabled"));
+        }
+    }
+}

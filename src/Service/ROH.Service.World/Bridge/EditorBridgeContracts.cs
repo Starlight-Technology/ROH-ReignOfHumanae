@@ -51,7 +51,8 @@ public sealed record BridgeToolRequest(
     BridgeCallerScope Scope,
     bool DryRun,
     string RequestId,
-    Dictionary<string, JsonElement> Arguments);
+    Dictionary<string, JsonElement> Arguments,
+    Guid CallerId = default);
 
 public sealed record BridgeToolResponse(
     string RequestId,
