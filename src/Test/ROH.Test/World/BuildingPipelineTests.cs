@@ -138,7 +138,7 @@ public sealed class BuildingPipelineTests
         if (!int.TryParse(Environment.GetEnvironmentVariable("ROH_SMOKE_MONGO_PORT"), out int port))
             return;
 
-        var client = new MongoClient($"mongodb://127.0.0.1:{port}");
+        var client = new MongoClient($"mongodb://127.0.0.1:{port}/?directConnection=true");
         var db = client.GetDatabase("roh_building_restart_test");
         var store = new MongoBuildingStore(db);
         var pipeline = new BuildingPipeline(store, Manifest, BuildingCatalog.CreateDevelopmentDefault(1));

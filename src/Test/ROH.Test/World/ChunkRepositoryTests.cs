@@ -22,7 +22,7 @@ public class ChunkRepositoryTests
         using CancellationTokenSource timeout = new(TimeSpan.FromSeconds(20));
         CancellationToken token = timeout.Token;
         int port = int.Parse(Environment.GetEnvironmentVariable("ROH_SMOKE_MONGO_PORT")!);
-        using MongoClient mongo = new($"mongodb://127.0.0.1:{port}/?serverSelectionTimeoutMS=10000");
+        using MongoClient mongo = new($"mongodb://127.0.0.1:{port}/?directConnection=true&serverSelectionTimeoutMS=10000");
         var db = mongo.GetDatabase("roh_world_smoke");
         PrefabCatalog catalog = new(1, [new("test-piece", 2, 3, 4)]);
         ChunkRepository Repository(int version = 1, int seed = 42) =>

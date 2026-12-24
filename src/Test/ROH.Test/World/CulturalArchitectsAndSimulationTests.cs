@@ -339,7 +339,7 @@ public sealed class CulturalArchitectsAndSimulationTests
         if (!int.TryParse(Environment.GetEnvironmentVariable("ROH_SMOKE_MONGO_PORT"), out int port))
             return;
 
-        var client = new MongoClient($"mongodb://127.0.0.1:{port}");
+        var client = new MongoClient($"mongodb://127.0.0.1:{port}/?directConnection=true");
         var db = client.GetDatabase("roh_simulation_restart_test");
         var settlementStore = new MongoSettlementStore(db);
         var buildingStore = new MongoBuildingStore(db);

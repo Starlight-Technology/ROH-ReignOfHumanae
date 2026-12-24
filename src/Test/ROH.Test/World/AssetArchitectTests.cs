@@ -843,7 +843,7 @@ public sealed class AssetArchitectTests
         using CancellationTokenSource timeout = new(TimeSpan.FromSeconds(30));
         CancellationToken token = timeout.Token;
         int port = int.Parse(Environment.GetEnvironmentVariable("ROH_SMOKE_MONGO_PORT")!);
-        using MongoClient mongo = new($"mongodb://127.0.0.1:{port}/?serverSelectionTimeoutMS=10000");
+        using MongoClient mongo = new($"mongodb://127.0.0.1:{port}/?directConnection=true&serverSelectionTimeoutMS=10000");
         var db = mongo.GetDatabase("roh_asset_architect_smoke_" + Guid.NewGuid().ToString("N")[..8]);
         var store = new MongoAssetArchitectStore(db);
         var clock = new ManualClock();

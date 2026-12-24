@@ -73,7 +73,7 @@ public partial class RealtimeSmokeTests
         CancellationToken token = timeout.Token;
         bool restart = Environment.GetEnvironmentVariable("ROH_VERIFY_RESTART") == "1";
         int port = int.Parse(Environment.GetEnvironmentVariable("ROH_SMOKE_MONGO_PORT")!);
-        using MongoClient mongo = new($"mongodb://127.0.0.1:{port}/?serverSelectionTimeoutMS=3000");
+        using MongoClient mongo = new($"mongodb://127.0.0.1:{port}/?directConnection=true&serverSelectionTimeoutMS=3000");
         IMongoDatabase db = mongo.GetDatabase("roh_realtime_smoke");
         Mock<IPlayerMongoContext> context = new();
         context.SetupGet(x => x.PlayerPositionGeoCollection).Returns(db.GetCollection<PlayerPositionGeo>("positions"));

@@ -16,7 +16,7 @@ public class TerrainRepositoryTests
     }
 
     private static MongoClient Client() =>
-        new($"mongodb://127.0.0.1:{int.Parse(Environment.GetEnvironmentVariable("ROH_SMOKE_MONGO_PORT")!)}/?serverSelectionTimeoutMS=10000");
+        new($"mongodb://127.0.0.1:{int.Parse(Environment.GetEnvironmentVariable("ROH_SMOKE_MONGO_PORT")!)}/?directConnection=true&serverSelectionTimeoutMS=10000");
 
     private static TerrainRepository Repository(IMongoDatabase db, int baseVersion = 1,
         int generatorVersion = 1, int seed = 42, int catalogVersion = 1) =>
