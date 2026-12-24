@@ -3,6 +3,7 @@ using System.Net.WebSockets;
 using MessagePack;
 
 using ROH.Contracts.WebSocket;
+using ROH.Service.World.State;
 using ROH.StandardModels.World;
 
 using Events = ROH.StandardModels.World.WorldActionEventTypes;
@@ -11,13 +12,38 @@ namespace ROH.Gateway.Realtime;
 
 // One instance per isolated world. Serialize read/modify/write operations across
 // sockets, but never hold the gate while waiting for a slow client's send.
-public sealed class WorldActionHandler(WorldActionService actions, IRealtimeSessionRegistry sessions)
+public sealed class WorldActionHandler(WorldActionService actions, IRealtimeSessionRegistry sessions,
+    int buildingChunkX, int buildingChunkZ)
 {
     private readonly SemaphoreSlim _gate = new(1, 1);
 
     public static bool Handles(string type) => type is
         Events.BuildingPreview or Events.BuildingExecute or Events.CombatAttack or
         Events.CharacterState or Events.AcceptQuest or Events.TurnInQuest or Events.EquipItem;
+
+    internal bool IsBuildingChunk(int x, int z) => x == buildingChunkX && z == buildingChunkZ;
+
+    public async Task<ChunkUpdate> SyncBuildingsAsync(RealtimeClientSession session,
+        ChunkSyncRequest request, CancellationToken token)
+    {
+        if (!IsActive(session) || !Guid.TryParseExact(session.CharacterId, "D", out var actor) ||
+            !actions.AllowsPlayer(actor, session.WorldId) || !IsBuildingChunk(request.X, request.Z))
+            return new(ChunkStatus.Denied, 0, []);
+        if (!session.WorldActionRateLimiter.TryAcquire(out _))
+            return new(ChunkStatus.Throttled, 0, []);
+
+        await _gate.WaitAsync(token).ConfigureAwait(false);
+        try
+        {
+            if (!IsActive(session))
+                return new(ChunkStatus.Denied, 0, []);
+            return await actions.ReadBuildingChunkAsync(request, token).ConfigureAwait(false);
+        }
+        finally
+        {
+            _gate.Release();
+        }
+    }
 
     public async Task HandleAsync(RealtimeClientSession session, RealtimeEnvelope request, CancellationToken token)
     {
@@ -63,7 +89,9 @@ public sealed class WorldActionHandler(WorldActionService actions, IRealtimeSess
             case Events.BuildingExecute:
                 var command = SandboxMessagePack.Decode<BuildingCommand>(request.Payload, 11);
                 if (command is not { Type: BuildingCommandType.Place, TargetStructureId: null,
-                    PrefabId.Length: > 0 and <= 64, ExpectedRevision: >= 0 } || command.MutationId == Guid.Empty)
+                    PrefabId.Length: > 0 and <= 64, ExpectedRevision: >= 0 and < WorldManifest.MaxChunkObjects,
+                    RotationDegrees: 0, Y: 0 } || command.MutationId == Guid.Empty ||
+                    !IsBuildingChunk(command.ChunkX, command.ChunkZ))
                     break;
                 return request.Type == Events.BuildingPreview
                     ? Reply(Events.BuildingPreviewResult,

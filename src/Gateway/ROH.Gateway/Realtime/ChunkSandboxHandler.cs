@@ -8,7 +8,8 @@ namespace ROH.Gateway.Realtime;
 
 // Development sandbox transport. Registered only when the Gateway runs in
 // Development with an explicitly enabled and validated ChunkSandbox section.
-public sealed class ChunkSandboxHandler(RealtimeChunkSandbox chunks, IRealtimeSessionRegistry sessions)
+public sealed class ChunkSandboxHandler(RealtimeChunkSandbox chunks, IRealtimeSessionRegistry sessions,
+    WorldActionHandler? buildings = null)
     : IRealtimeSandboxHandler
 {
     public const string Sync = "Smoke.Sync";
@@ -25,8 +26,10 @@ public sealed class ChunkSandboxHandler(RealtimeChunkSandbox chunks, IRealtimeSe
             var request = SandboxMessagePack.Decode<ChunkPlaceRequest>(envelope.Payload, 8);
             var result = request is null
                 ? new PlacementResult(ChunkStatus.Invalid)
-                : await chunks.PlaceAsync(session, new(request.World, request.X, request.Z),
-                    new(request.MutationId, request.ExpectedRevision, request.PrefabId, request.LocalX, request.LocalZ), token);
+                : buildings?.IsBuildingChunk(request.X, request.Z) == true
+                    ? new PlacementResult(ChunkStatus.Denied)
+                    : await chunks.PlaceAsync(session, new(request.World, request.X, request.Z),
+                        new(request.MutationId, request.ExpectedRevision, request.PrefabId, request.LocalX, request.LocalZ), token);
             await ReplyAsync(session, Receipt, new ChunkPlacementReceipt(request?.MutationId ?? Guid.Empty,
                 result.Status, result.Revision, result.ObjectId), token);
         }
@@ -35,7 +38,9 @@ public sealed class ChunkSandboxHandler(RealtimeChunkSandbox chunks, IRealtimeSe
             var request = SandboxMessagePack.Decode<ChunkSyncRequest>(envelope.Payload, 5);
             var update = request is null || request.RequestId == Guid.Empty
                 ? new ChunkUpdate(ChunkStatus.Invalid, 0, [])
-                : await chunks.SyncAsync(session, new(request.World, request.X, request.Z), request.KnownRevision, token);
+                : buildings?.IsBuildingChunk(request.X, request.Z) == true
+                    ? await buildings.SyncBuildingsAsync(session, request, token)
+                    : await chunks.SyncAsync(session, new(request.World, request.X, request.Z), request.KnownRevision, token);
 
             // Page a single read. A concurrent placement must never change the revision mid-transfer.
             foreach (var page in Pages(request?.RequestId ?? Guid.Empty, update))

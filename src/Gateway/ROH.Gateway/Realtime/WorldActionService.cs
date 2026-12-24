@@ -17,6 +17,7 @@ public sealed class WorldActionService
     private readonly WorldManifest _world;
     private readonly IBuildingStore _buildingStore;
     private readonly BuildingPipeline _building;
+    private readonly BuildingCatalog _catalog;
     private readonly IGameplayStore _gameplayStore;
     private readonly GameplayEngine _gameplay;
     private readonly TerrainSandbox? _terrain;
@@ -39,8 +40,8 @@ public sealed class WorldActionService
         _buildingStore = buildingStore ?? throw new ArgumentNullException(nameof(buildingStore));
         _gameplayStore = gameplayStore ?? throw new ArgumentNullException(nameof(gameplayStore));
         _terrain = terrain;
-        _building = new BuildingPipeline(_buildingStore, _world,
-            BuildingCatalog.CreateDevelopmentDefault(_world.CatalogVersion), clock: clock);
+        _catalog = BuildingCatalog.CreateDevelopmentDefault(_world.CatalogVersion);
+        _building = new BuildingPipeline(_buildingStore, _world, _catalog, clock: clock);
         _gameplay = GameplayEngine.CreateDevelopmentDefault(_gameplayStore, clock);
         _planner = new DeterministicArchitectPlanner(clock);
         _architect = new ArchitectExecutor(_building, _buildingStore);
@@ -82,6 +83,43 @@ public sealed class WorldActionService
         BuildingReceipt result = await _building.ExecuteAsync(actor, command, token).ConfigureAwait(false);
         return new WorldBuildingReceipt(command.MutationId, result.Status, result.Revision,
             result.StructureId, result.Reason, result.ChargedResources);
+    }
+
+    // Read the placement-only plot directly from its authoritative store. A head
+    // without its corresponding structure must never advance a client's revision.
+    internal async Task<ChunkUpdate> ReadBuildingChunkAsync(ChunkSyncRequest request, CancellationToken token)
+    {
+        if (request.RequestId == Guid.Empty || request.KnownRevision < 0)
+            return new(ChunkStatus.Invalid, 0, []);
+        if (request.World is null || !_world.IsCompatibleWith(request.World))
+            return new(ChunkStatus.Incompatible, 0, []);
+
+        var address = new ChunkAddress(_world, request.X, request.Z);
+        long revision = await _buildingStore.GetChunkRevisionAsync(_world.WorldId, _world.BaseVersion,
+            request.X, request.Z, token).ConfigureAwait(false);
+        if (revision is < 0 or > WorldManifest.MaxChunkObjects)
+            return new(ChunkStatus.Incompatible, 0, []);
+        var structures = await _buildingStore.ListChunkStructuresAsync(_world.WorldId, _world.BaseVersion,
+            request.X, request.Z, false, token).ConfigureAwait(false);
+        if (structures.Count != revision)
+            return new(ChunkStatus.Conflict, 0, []);
+
+        var objects = new List<ChunkObject>(structures.Count);
+        foreach (var item in structures.OrderBy(s => s.Revision))
+        {
+            if (item.Revision != objects.Count + 1 || item.RotationDegrees != 0 || item.Y != 0)
+                return new(ChunkStatus.Incompatible, 0, []);
+            objects.Add(new(item.StructureId, item.PrefabId, item.LocalX, item.Y, item.LocalZ));
+        }
+
+        var validator = new ChunkReplica(_world, _catalog.Prefabs, request.X, request.Z);
+        if (validator.Apply(_world, request.X, request.Z, null, revision, objects) != ChunkApplyResult.Applied)
+            return new(ChunkStatus.Invalid, 0, []);
+        if (request.KnownRevision == revision)
+            return new(ChunkStatus.Unchanged, revision, [], address, revision);
+        if (request.KnownRevision is long known && known < revision)
+            return new(ChunkStatus.Delta, revision, objects.GetRange((int)known, objects.Count - (int)known), address, known);
+        return new(ChunkStatus.Snapshot, revision, objects, address);
     }
 
     public async Task<WorldCombatResult> AttackAsync(Guid characterId, string worldId,

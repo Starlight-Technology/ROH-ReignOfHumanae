@@ -22,9 +22,13 @@ public partial class RealtimeSmokeTests
         }
 
         private readonly TestClock _clock = new();
+        private readonly WorldManifest _world = new("world", 1, 1, 42, 256, 1);
+        private readonly PrefabCatalog _catalog = BuildingCatalog.CreateDevelopmentDefault().Prefabs;
         private readonly MongoBuildingStore _buildings = new(db);
         private readonly BuildingCommand _house = new(new("bcde70e8-ce05-4d57-959d-b2d38e213e28"),
-            BuildingCommandType.Place, 0, "house_basic", null, 0, 0, 8, 0, 8, 0);
+            BuildingCommandType.Place, 0, "house_basic", null, 0, -1, 8, 0, 248, 0);
+        private readonly BuildingCommand _wall = new(new("397841e7-e313-4637-9ea6-331362a470e7"),
+            BuildingCommandType.Place, 1, "wall_modular", null, 0, -1, 14, 0, 248, 0);
         private readonly WorldAttackRequest _kill = new(new("200ace4e-be07-4123-a450-ba79e13cb83f"), "crawler");
         private readonly WorldQuestRequest _quest = new("quest_clear_scouts");
 
@@ -35,7 +39,7 @@ public partial class RealtimeSmokeTests
                 Enabled = true,
                 WorldId = "world",
                 PlayerCharacterIds = [owner.ToString(), visitor.ToString()],
-                Claims = [new() { ClaimId = "home", OwnerCharacterId = owner.ToString(), MaxX = 32, MaxZ = 32 }],
+                Claims = [new() { ClaimId = "home", OwnerCharacterId = owner.ToString(), MinZ = -32, MaxX = 32 }],
                 Creatures =
                 [
                     new() { Id = "crawler", X = -6, MaxHp = 10 },
@@ -47,7 +51,7 @@ public partial class RealtimeSmokeTests
             };
             var service = options.CreateService(db, _clock);
             await service.InitializeAsync(token);
-            return new WorldActionHandler(service, sessions);
+            return new WorldActionHandler(service, sessions, 0, -1);
         }
 
         private async Task<WorldCombatResult> AttackAsync(WebSocket client, WorldAttackRequest attack)
@@ -77,6 +81,30 @@ public partial class RealtimeSmokeTests
             Assert.Equal(expected, status.Success);
         }
 
+        private async Task SyncPlotAsync(WebSocket client, ChunkReplica replica, ChunkStatus expected)
+        {
+            var request = new ChunkSyncRequest(Guid.NewGuid(), _world, 0, -1, replica.Revision);
+            await Send(client, ChunkSandboxHandler.Sync, request, token);
+            var page = await Receive<ChunkPage>(client, ChunkSandboxHandler.Page, token);
+            Assert.Equal(expected, page.Status);
+            var transfer = new ChunkTransfer(request.RequestId, replica, _world, 0, -1);
+            Assert.Equal(expected == ChunkStatus.Unchanged ? ChunkApplyResult.Ignored : ChunkApplyResult.Applied,
+                transfer.Accept(page.RequestId, page.FromRevision, page.Revision, page.Offset, page.Total, page.Objects));
+        }
+
+        public async Task<ChunkReplica> VerifyPlotAsync(WebSocket client)
+        {
+            var replica = new ChunkReplica(_world, _catalog, 0, -1);
+            await SyncPlotAsync(client, replica, ChunkStatus.Snapshot);
+            Assert.Equal(2, replica.Revision);
+            var loader = new SmokeChunkLoader(_world, _catalog, 0, -1);
+            loader.Load(replica);
+            Assert.Contains(("house_basic", 8d, 0d, -8d), loader.Visible);
+            Assert.Contains(("wall_modular", 14d, 0d, -8d), loader.Visible);
+            loader.Unload();
+            return replica;
+        }
+
         public async Task PlayAsync(WebSocket first, WebSocket second)
         {
             // Privileged events are ignored. A forged extra actor field must fail closed.
@@ -84,6 +112,9 @@ public partial class RealtimeSmokeTests
             await ActionAsync(first, Events.CombatAttack, new[] { "invalid", "crawler", visitor.ToString() }, false);
             await ActionAsync(first, Events.CharacterState, new[] { visitor.ToString() }, false);
             await ActionAsync(first, Events.BuildingExecute, new string('a', 1025), false);
+            var visitorView = new ChunkReplica(_world, _catalog, 0, -1);
+            await SyncPlotAsync(second, visitorView, ChunkStatus.Snapshot);
+            Assert.Equal(0, visitorView.Revision);
             await Send(second, Events.BuildingExecute, _house, token);
             Assert.Equal(BuildingStatus.ProtectedZone,
                 (await Receive<WorldBuildingReceipt>(second, Events.BuildingReceipt, token)).Status);
@@ -96,6 +127,26 @@ public partial class RealtimeSmokeTests
             Assert.Equal(BuildingStatus.Applied, receipt.Status);
             Assert.Equal(1, receipt.Revision);
             Assert.Contains(receipt.ChargedResources, cost => cost.ResourceId == "wood" && cost.Amount == 20);
+
+            await SyncPlotAsync(second, visitorView, ChunkStatus.Delta);
+            var loader = new SmokeChunkLoader(_world, _catalog, 0, -1);
+            loader.Load(visitorView);
+            Assert.Equal(("house_basic", 8d, 0d, -8d), Assert.Single(loader.Visible));
+
+            await Send(first, Events.BuildingExecute, _wall, token);
+            var wall = await Receive<WorldBuildingReceipt>(first, Events.BuildingReceipt, token);
+            Assert.Equal(BuildingStatus.Applied, wall.Status);
+            Assert.Equal(2, wall.Revision);
+            await SyncPlotAsync(second, visitorView, ChunkStatus.Delta);
+            loader.Load(visitorView);
+            Assert.Equal(2, loader.Spawns);
+            Assert.Contains(("wall_modular", 14d, 0d, -8d), loader.Visible);
+            await SyncPlotAsync(second, visitorView, ChunkStatus.Unchanged);
+            var ownerView = await VerifyPlotAsync(first);
+            Assert.True(ownerView.Objects.Keys.ToHashSet().SetEquals(visitorView.Objects.Keys));
+            Assert.Contains(Guid.Parse(receipt.StructureId!), visitorView.Objects.Keys);
+            Assert.Contains(Guid.Parse(wall.StructureId!), visitorView.Objects.Keys);
+            loader.Unload();
 
             await ActionAsync(first, Events.AcceptQuest, _quest);
             var kill = await AttackAsync(first, _kill);
@@ -124,10 +175,14 @@ public partial class RealtimeSmokeTests
             await Send(client, Events.BuildingExecute, _house, token);
             var replay = await Receive<WorldBuildingReceipt>(client, Events.BuildingReceipt, token);
             Assert.Equal(BuildingStatus.Replayed, replay.Status);
-            Assert.Equal(Assert.Single(await _buildings.ListClaimStructuresAsync("home", false, token)).StructureId,
-                replay.StructureId);
-            Assert.Equal(480, await _buildings.GetBalanceAsync(owner, "world", "wood", token));
-            Assert.Equal(490, await _buildings.GetBalanceAsync(owner, "world", "stone", token));
+            var replica = await VerifyPlotAsync(client);
+            Assert.Equal("house_basic", replica.Objects[Guid.Parse(replay.StructureId!)].PrefabId);
+            await Send(client, Events.BuildingExecute, _wall, token);
+            var wall = await Receive<WorldBuildingReceipt>(client, Events.BuildingReceipt, token);
+            Assert.Equal(BuildingStatus.Replayed, wall.Status);
+            Assert.Equal("wall_modular", replica.Objects[Guid.Parse(wall.StructureId!)].PrefabId);
+            Assert.Equal(476, await _buildings.GetBalanceAsync(owner, "world", "wood", token));
+            Assert.Equal(484, await _buildings.GetBalanceAsync(owner, "world", "stone", token));
             var combat = await AttackAsync(client, _kill);
             Assert.Equal(CombatResultStatus.Replayed, combat.Status);
             Assert.Contains(combat.Loot, drop => drop.ItemId == "blade_iron");

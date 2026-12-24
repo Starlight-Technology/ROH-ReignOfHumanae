@@ -169,7 +169,7 @@ public partial class RealtimeSmokeTests
         var worldHandler = await gameplay.InitializeAsync(sessions);
         RealtimeConnectionManager manager = new(Mock.Of<IExceptionHandler>(), movement,
             identities, sessions, positions, chat, options, NullLogger<RealtimeConnectionManager>.Instance,
-            new ChunkSandboxHandler(chunks, sessions), worldHandler);
+            new ChunkSandboxHandler(chunks, sessions, worldHandler), worldHandler);
 
         app.Urls.Add("http://127.0.0.1:0");
         app.UseWebSockets();
@@ -244,6 +244,8 @@ public partial class RealtimeSmokeTests
         Assert.Equal(ChunkStatus.Incompatible, (await Place(first, new ChunkPlaceRequest(
             command.MutationId, world, -1, 0, command.ExpectedRevision, command.PrefabId,
             command.LocalX, command.LocalZ))).Status);
+        Assert.Equal(ChunkStatus.Denied, (await Place(first, new ChunkPlaceRequest(
+            command.MutationId, world, 0, -1, 0, "house_basic", 8, 248))).Status);
         await Send(first, ChunkSandboxHandler.Place, new string('a', 1025), token);
         Assert.Equal(ChunkStatus.Invalid, (await Receive<ChunkPlacementReceipt>(first, ChunkSandboxHandler.Receipt, token)).Status);
         var placement = await Place(first, command);
@@ -274,6 +276,7 @@ public partial class RealtimeSmokeTests
         if (restart)
         {
             await gameplay.VerifyPersistedAsync(first);
+            await gameplay.VerifyPlotAsync(second);
             Assert.Equal(-2f, initialOne.X);
             Assert.Equal(1f, initialTwo.X);
             await Send(second, RealtimeEventTypes.ChatHistoryRequest,
@@ -344,6 +347,8 @@ public partial class RealtimeSmokeTests
         Assert.Equal(ChunkStatus.Denied, (await chunks.SyncAsync(writer, chunkAddress, null, token)).Status);
         Assert.Equal(ChunkStatus.Denied, (await chunks.PlaceAsync(writer, chunkAddress,
             new(command.MutationId, command.ExpectedRevision, command.PrefabId, command.LocalX, command.LocalZ), token)).Status);
+        Assert.Equal(ChunkStatus.Denied, (await worldHandler.SyncBuildingsAsync(writer,
+            new(Guid.NewGuid(), world, 0, -1, null), token)).Status);
         var retry = await Place(returning, command);
         await Sync(returning, ownerView, ChunkStatus.Unchanged);
         Assert.Equal(ChunkStatus.Replayed, retry.Status);
@@ -376,9 +381,9 @@ public partial class RealtimeSmokeTests
         public HashSet<(string Id, double X, double Y, double Z)> Visible { get; } = [];
         public int Spawns { get; private set; }
 
-        public SmokeChunkLoader(WorldManifest world, PrefabCatalog catalog)
+        public SmokeChunkLoader(WorldManifest world, PrefabCatalog catalog, int x = 0, int z = 0)
         {
-            _loader = new(0, 0, world.ChunkSizeMeters,
+            _loader = new(x, z, world.ChunkSizeMeters,
                 catalog.Entries.ToDictionary(p => p.Id, p => new Model(p.Id, 0, 0, 0)),
                 (prefab, x, y, z) =>
                 {

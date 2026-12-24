@@ -804,9 +804,8 @@ O relógio simulado avança após a disputa para separar o teste de alcance do
 intervalo entre ataques.
 
 A exclusão mútua vale para uma instância do handler. Uma falha entre escritas
-MongoDB ainda pode deixar estado parcial. A casa pertence ao armazenamento
-de construção e ainda precisa ser integrada à réplica de chunks e à cena
-Unity. Nenhum cliente Unity ou playtest humano foi executado nesta etapa.
+MongoDB ainda pode deixar estado parcial. A réplica do lote é validada nos
+clientes .NET e ainda precisa ser ligada à cena Unity. Nenhum cliente Unity ou playtest humano foi executado nesta etapa.
 
 Comandos a partir da raiz com .NET 10 e Podman em 24/12/2026
 
@@ -822,3 +821,27 @@ cada configuração antes e depois do reinício de PostgreSQL e MongoDB. O
 launcher passou 2/2. Os logs locais estão em `/tmp/roh014-socket-2.log`,
 `/tmp/roh014-debug.log`, `/tmp/roh014-release.log` e `/tmp/roh014-launcher.log`.
 Persistem avisos NuGet NU1902 e NU1903 já presentes na compilação inicial.
+
+#### Réplica compartilhada do lote de construção
+
+No host isolado, o chunk `(0, -1)` é reservado para a construção com custo.
+O cliente solicita `Smoke.Sync` e recebe páginas `Smoke.Page`. Uma leitura
+consulta o armazenamento de construção sob a mesma exclusão mútua das
+escritas. O servidor só publica revisões contíguas com IDs e prefabs válidos.
+A rota `Smoke.Place` recusa o lote. O chunk `(0, 0)` continua no sandbox
+original. Não há cópia dos objetos para outra coleção.
+
+A projeção é limitada a colocações no plano Y zero, sem rotação, remoções,
+reparos ou melhorias. Os clientes solicitam atualizações. Cada leitura valida
+o conjunto completo de até 1.024 objetos antes de enviar as diferenças.
+O teste compara os IDs da casa e do muro e alimenta o agendador do
+`ChunkPrefabLoader` com instâncias em memória. As posições globais esperadas
+são `(8, 0, -8)` e `(14, 0, -8)`. Após a reconexão e o reinício, os dois
+recibos continuam válidos e o saldo inicial de 500 por recurso fica em
+476 de madeira e 484 de pedra.
+
+Repetindo os três comandos de `roh-realtime-smoke.sh` acima, o cenário
+focado passou 1/1 nas duas fases. A suíte completa passou 240/240 em
+Debug e Release antes e depois do reinício dos dois bancos, sem testes
+ignorados. Logs locais em `/tmp/roh014-housing.log` e
+`/tmp/roh014-housing-full.log`.

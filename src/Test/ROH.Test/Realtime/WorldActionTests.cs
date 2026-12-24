@@ -1,8 +1,11 @@
+using System.Net.WebSockets;
+
 using Moq;
 
 using ROH.Gateway.Realtime;
 using ROH.Service.World.Building;
 using ROH.Service.World.Gameplay;
+using ROH.StandardModels.World;
 
 using Events = ROH.StandardModels.World.WorldActionEventTypes;
 
@@ -45,6 +48,39 @@ public class WorldActionTests
         var attack = await service.AttackAsync(Guid.NewGuid(), options.WorldId, new(0, 0, 0, 0, 0, 0, 1),
             Guid.NewGuid(), "crawler", CancellationToken.None);
         Assert.Equal(ROH.StandardModels.Gameplay.CombatResultStatus.Denied, attack.Status);
+    }
+
+    [Fact]
+    public async Task BuildingSyncRejectsWrongAddressAndIncompleteRevisionEvenForCurrentReader()
+    {
+        var actor = Guid.NewGuid().ToString();
+        WorldActionsOptions options = new() { Enabled = true, PlayerCharacterIds = [actor] };
+        var store = new Mock<IBuildingStore>(MockBehavior.Strict);
+        var service = new WorldActionService(options, store.Object, Mock.Of<IGameplayStore>());
+        var sessions = new RealtimeSessionRegistry();
+        var socket = new Mock<WebSocket>();
+        socket.SetupGet(s => s.State).Returns(WebSocketState.Open);
+        var session = new RealtimeClientSession(new("account", actor, "reader", options.WorldId,
+            new(0, 0, 0, 0, 0, 0, 1)), socket.Object, new());
+        sessions.Replace(session);
+        var handler = new WorldActionHandler(service, sessions, 0, -1);
+        var token = CancellationToken.None;
+
+        var other = new WorldManifest(options.WorldId, 2, 1, 42, 256, 1);
+        Assert.Equal(ChunkStatus.Denied, (await handler.SyncBuildingsAsync(session,
+            new(Guid.NewGuid(), service.World, 0, 0, null), token)).Status);
+        Assert.Equal(ChunkStatus.Incompatible, (await handler.SyncBuildingsAsync(session,
+            new(Guid.NewGuid(), other, 0, -1, null), token)).Status);
+        Assert.Equal(ChunkStatus.Invalid, (await handler.SyncBuildingsAsync(session,
+            new(Guid.NewGuid(), service.World, 0, -1, -1), token)).Status);
+
+        store.Setup(s => s.GetChunkRevisionAsync(options.WorldId, 1, 0, -1, token)).ReturnsAsync(1L);
+        store.Setup(s => s.ListChunkStructuresAsync(options.WorldId, 1, 0, -1, false, token))
+            .ReturnsAsync(Array.Empty<PlacedStructure>());
+        var incomplete = await handler.SyncBuildingsAsync(session,
+            new(Guid.NewGuid(), service.World, 0, -1, 1), token);
+        Assert.Equal(ChunkStatus.Conflict, incomplete.Status);
+        Assert.Empty(incomplete.Objects);
     }
 
     [Theory]
