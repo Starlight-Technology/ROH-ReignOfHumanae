@@ -480,3 +480,32 @@ A suíte `ROH.Test.World` passou 71/71 em Debug antes e depois de reiniciar o
 MongoDB, incluindo persistência de estrutura, saldo e replay idempotente após
 reinício. Faltam exposição no transporte de jogo e UI/ghost preview com prefabs
 artísticos aprovados no Unity.
+
+### Editor Bridge tipado em 24/12/2026
+
+`src/Service/ROH.Service.World/Bridge/` adiciona `EditorBridgeContracts` e
+`EditorBridgeDispatcher`: catálogo tipado separando ferramentas exclusivas de
+desenvolvedor (`scene.save`, `navmesh.bake`, `game.build`) das ferramentas de
+mundo compartilhadas (`asset.catalog`, `region.inspect`, `terrain.inspect`,
+`prefab.place`, `world.rollback`). O despachante rejeita ferramentas
+desconhecidas, parâmetros extras, tipos incorretos, valores fora de faixa,
+path traversal (`..`, `/`, `\`), IDs fora do `PrefabCatalog` e chamadas de
+`RuntimeNpc` para ferramentas de desenvolvedor, registrando tudo em auditoria
+com suporte a `DryRun`.
+
+No pacote UPM, `src/Unity/ROH.WorldBuilder/Editor/WorldBuilderEditorBridge.cs`
+fornece `ExecuteFromCommandLine` para `-batchmode -executeMethod` com ações
+`region.preview` e `region.generate`, paths restritos a `Assets/*.asset`,
+relatório JSON opcional dentro do projeto ou diretório temporário e sem shell
+ou compilação dinâmica.
+
+Validação executada:
+
+```bash
+export PATH="$HOME/.dotnet:$PATH"
+dotnet test src/Test/ROH.Test/ROH.Test.csproj --no-restore -c Debug --filter "FullyQualifiedName~EditorBridgeTests" -v minimal
+# Unity 6000.6.7f1 batchmode em projeto temporário referenciando src/Unity/ROH.WorldBuilder
+```
+
+Os 3/3 `EditorBridgeTests` passaram sem avisos CS e o pacote Unity compilou com
+0 erros CS.
