@@ -553,3 +553,22 @@ dotnet test src/Test/ROH.Test/ROH.Test.csproj --no-restore -c Debug --filter "Fu
 ```
 
 Os 2/2 `DemonArchitectTests` passaram sem avisos CS.
+
+### Adaptador LLM opt-in em 24/12/2026
+
+`src/Service/ROH.Service.World/Architect/LlmArchitectPlanner.cs` adiciona a
+interface `IArchitectModelClient`, o adaptador opcional
+`OllamaArchitectModelClient` (desabilitado por padrão, sem ler segredos ou
+tokens) e `LlmArchitectPlanner`, que trata a saída do modelo como não confiável:
+valida JSON, catálogo aprovado, coordenadas finitas/limitadas e número máximo de
+passos, aplica timeout, retries e orçamento por hora e faz fallback automático
+para o `DeterministicArchitectPlanner` em qualquer falha ou desativação.
+
+Validação executada:
+
+```bash
+export PATH="$HOME/.dotnet:$PATH"
+dotnet test src/Test/ROH.Test/ROH.Test.csproj --no-restore -c Debug --filter "FullyQualifiedName~LlmArchitectPlannerTests" -v minimal
+```
+
+Os 2/2 `LlmArchitectPlannerTests` passaram sem avisos CS.
