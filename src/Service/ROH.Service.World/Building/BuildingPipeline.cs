@@ -1,5 +1,6 @@
 using System.Security.Cryptography;
 using System.Text;
+using ROH.Service.World.State;
 using ROH.StandardModels.World;
 
 namespace ROH.Service.World.Building;
@@ -59,6 +60,17 @@ public sealed class BuildingPipeline
         if (command.MutationId == Guid.Empty || command.ExpectedRevision < 0)
             return new BuildingReceipt(BuildingStatus.Invalid, reason: "Invalid mutation ID or expected revision.");
 
+        // Charge the request budget once even if MongoDB retries validation.
+        if (_store is ITransactionalStore<IBuildingStore> { UseTransactions: true } transactions)
+            return await transactions.RunAsync((store, ct) =>
+                new BuildingPipeline(store, _world, _catalog, _slopeSampler, _clock)
+                    .ExecuteCoreAsync(actor, command, ct), token).ConfigureAwait(false);
+
+        return await ExecuteCoreAsync(actor, command, token).ConfigureAwait(false);
+    }
+
+    private async Task<BuildingReceipt> ExecuteCoreAsync(BuildingActor actor, BuildingCommand command, CancellationToken token)
+    {
         string mutationKey = command.MutationId.ToString("D");
         string fingerprint = Fingerprint(actor, command);
 

@@ -1,4 +1,5 @@
 using MongoDB.Driver;
+using ROH.Service.World.State;
 using ROH.StandardModels.World;
 
 namespace ROH.Service.World.Building;
@@ -49,7 +50,7 @@ public interface IBuildingStore
     Task<IReadOnlyList<BuildingAuditEntry>> ListAuditAsync(string worldId, int baseVersion, int limit, CancellationToken token);
 }
 
-public sealed class MongoBuildingStore : IBuildingStore
+public sealed class MongoBuildingStore : IBuildingStore, ITransactionalStore<IBuildingStore>
 {
     private sealed record ClaimDocument(
         string Id,
@@ -111,20 +112,36 @@ public sealed class MongoBuildingStore : IBuildingStore
         string Reason,
         DateTime CreatedUtc);
 
-    private readonly IMongoCollection<ClaimDocument> _claims;
-    private readonly IMongoCollection<StructureDocument> _structures;
-    private readonly IMongoCollection<ChunkHeadDocument> _heads;
-    private readonly IMongoCollection<WalletDocument> _wallets;
-    private readonly IMongoCollection<ReceiptDocument> _receipts;
+    private readonly MongoWorldCollection<ClaimDocument> _claims;
+    private readonly MongoWorldCollection<StructureDocument> _structures;
+    private readonly MongoWorldCollection<ChunkHeadDocument> _heads;
+    private readonly MongoWorldCollection<WalletDocument> _wallets;
+    private readonly MongoWorldCollection<ReceiptDocument> _receipts;
 
-    public MongoBuildingStore(IMongoDatabase database)
+    private readonly IMongoDatabase _database;
+    private readonly bool _inTransaction;
+    public bool UseTransactions { get; }
+
+    public MongoBuildingStore(IMongoDatabase database) : this(database, useTransactions: false) { }
+
+    public MongoBuildingStore(IMongoDatabase database, bool useTransactions)
+        : this(database, null) => UseTransactions = useTransactions;
+
+    private MongoBuildingStore(IMongoDatabase database, IClientSessionHandle? session)
     {
-        _claims = database.GetCollection<ClaimDocument>("world_claims").WithWriteConcern(WriteConcern.WMajority);
-        _structures = database.GetCollection<StructureDocument>("world_structures").WithWriteConcern(WriteConcern.WMajority);
-        _heads = database.GetCollection<ChunkHeadDocument>("world_build_heads").WithWriteConcern(WriteConcern.WMajority);
-        _wallets = database.GetCollection<WalletDocument>("world_wallets").WithWriteConcern(WriteConcern.WMajority);
-        _receipts = database.GetCollection<ReceiptDocument>("world_build_receipts").WithWriteConcern(WriteConcern.WMajority);
+        _database = database;
+        _inTransaction = session is not null;
+        _claims = new(database.GetCollection<ClaimDocument>("world_claims").WithWriteConcern(WriteConcern.WMajority), session);
+        _structures = new(database.GetCollection<StructureDocument>("world_structures").WithWriteConcern(WriteConcern.WMajority), session);
+        _heads = new(database.GetCollection<ChunkHeadDocument>("world_build_heads").WithWriteConcern(WriteConcern.WMajority), session);
+        _wallets = new(database.GetCollection<WalletDocument>("world_wallets").WithWriteConcern(WriteConcern.WMajority), session);
+        _receipts = new(database.GetCollection<ReceiptDocument>("world_build_receipts").WithWriteConcern(WriteConcern.WMajority), session);
     }
+
+    Task<TResult> ITransactionalStore<IBuildingStore>.RunAsync<TResult>(
+        Func<IBuildingStore, CancellationToken, Task<TResult>> operation, CancellationToken token) =>
+        MongoWorldTransaction.RunAsync(_database.Client,
+            (session, ct) => operation(new MongoBuildingStore(_database, session), ct), token);
 
     private static string WalletId(string worldId, Guid ownerId) => $"{worldId}:{ownerId:D}";
     private static string HeadId(string worldId, int baseVersion, int cx, int cz) => $"{worldId}:{baseVersion}:{cx}:{cz}";
@@ -227,7 +244,7 @@ public sealed class MongoBuildingStore : IBuildingStore
                 await _wallets.InsertOneAsync(new WalletDocument(id, ownerId.ToString("D"), worldId, balances, 1, []), cancellationToken: token).ConfigureAwait(false);
                 return;
             }
-            catch (MongoWriteException ex) when (ex.WriteError.Category == ServerErrorCategory.DuplicateKey)
+            catch (MongoWriteException ex) when (!_inTransaction && ex.WriteError.Category == ServerErrorCategory.DuplicateKey)
             {
                 // Fall through to atomic increment.
             }
@@ -278,7 +295,7 @@ public sealed class MongoBuildingStore : IBuildingStore
                     cancellationToken: token).ConfigureAwait(false);
                 return;
             }
-            catch (MongoWriteException ex) when (ex.WriteError.Category == ServerErrorCategory.DuplicateKey)
+            catch (MongoWriteException ex) when (!_inTransaction && ex.WriteError.Category == ServerErrorCategory.DuplicateKey)
             {
                 // Another writer created the wallet concurrently; retry the conditional update.
             }
@@ -332,7 +349,7 @@ public sealed class MongoBuildingStore : IBuildingStore
                 await _heads.InsertOneAsync(new ChunkHeadDocument(headId, structure.WorldId, structure.BaseVersion,
                     structure.ChunkX, structure.ChunkZ, nextRevision), cancellationToken: token).ConfigureAwait(false);
             }
-            catch (MongoWriteException ex) when (ex.WriteError.Category == ServerErrorCategory.DuplicateKey)
+            catch (MongoWriteException ex) when (!_inTransaction && ex.WriteError.Category == ServerErrorCategory.DuplicateKey)
             {
                 return false;
             }
@@ -376,7 +393,7 @@ public sealed class MongoBuildingStore : IBuildingStore
             await _receipts.InsertOneAsync(doc, cancellationToken: token).ConfigureAwait(false);
             return true;
         }
-        catch (MongoWriteException ex) when (ex.WriteError.Category == ServerErrorCategory.DuplicateKey)
+        catch (MongoWriteException ex) when (!_inTransaction && ex.WriteError.Category == ServerErrorCategory.DuplicateKey)
         {
             return false;
         }

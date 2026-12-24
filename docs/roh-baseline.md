@@ -845,3 +845,39 @@ focado passou 1/1 nas duas fases. A suíte completa passou 240/240 em
 Debug e Release antes e depois do reinício dos dois bancos, sem testes
 ignorados. Logs locais em `/tmp/roh014-housing.log` e
 `/tmp/roh014-housing-full.log`.
+
+### Escritas atômicas no host isolado em 24/12/2026
+
+O script de tempo real inicia um replica set MongoDB descartável de um nó,
+espera a eleição do primário e usa a porta local do Podman. O script de
+reinício de mundo continua usando MongoDB standalone.
+
+O host de jogo habilita transações em `MongoBuildingStore`. A limitação de
+frequência ocorre antes da transação. A leitura do recibo, a validação do
+comando, o saldo, a revisão, a estrutura e a auditoria compartilham uma sessão
+com leitura de snapshot e confirmação por maioria. O driver pode repetir a
+operação em caso de conflito transitório. Se duas primeiras inserções
+disputarem uma chave, uma nova tentativa lê o recibo ou a revisão do vencedor.
+O prazo total é de dez segundos. Em caso de confirmação incerta, o cliente
+deve repetir o mesmo identificador. O host não troca automaticamente para
+escritas sem transação. O construtor original do repositório mantém o modo
+standalone para os demais consumidores.
+
+O teste `BuildingReceiptFailureRollsBackWalletRevisionAndStructure` configura
+a coleção descartável para rejeitar um recibo específico. Depois da rejeição
+MongoDB 121, os saldos permanecem em 50, a revisão em zero e o lote e a
+auditoria vazios. Duas instâncias da pipeline executam a mesma colocação
+válida. Uma cria a casa e a outra recupera seu recibo. Após o reinício há
+uma casa, uma revisão, um recibo, 30 de madeira e 40 de pedra.
+
+```bash
+bash scripts/roh-realtime-smoke.sh --restart --no-restore -c Debug --filter 'FullyQualifiedName~AtomicWorldTests|FullyQualifiedName~RealtimeSmokeTests|FullyQualifiedName~BuildingPipelineTests'
+bash scripts/roh-realtime-smoke.sh --restart --no-restore -c Release
+bash scripts/roh-world-restart.sh --no-restore --no-build -c Release
+```
+
+Antes e depois do reinício passaram 5/5 no filtro Debug e 241/241 em Release.
+No modo standalone passaram 106 em cada fase e o teste de transação foi
+ignorado por exigir replica set. Logs locais em `/tmp/roh-atomic-building.log`
+e `/tmp/roh-atomic-building-full.log`. Estes testes cobrem falhas durante uma
+nova operação. Não reparam automaticamente inconsistências preexistentes.
