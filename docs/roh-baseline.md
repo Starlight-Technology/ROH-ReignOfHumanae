@@ -675,3 +675,99 @@ assentamento; falhas entre efeitos e avanço são reparadas por idempotência e
 retry limitado. Coordenadas extremas foram verificadas no núcleo determinístico
 e no pipeline de construção; a cena Unity/HDRP e o transporte dedicado das
 novas APIs continuam pendentes da validação de ROH-014.
+
+### Asset Architect (ROH-019) em 24/12/2026
+
+Auditoria prévia confirmou que `ROH.Service.World` já centraliza os domínios de
+mundo/arquitetos e que `ROH.WorldBuilder` é o pacote procedural reutilizável;
+não foi criado microsserviço novo. A extensão adiciona:
+
+- Núcleo procedural puro em `ROH.WorldBuilder/Runtime/Core` (`ProceduralAssetModels`,
+  `ProceduralGeometry`, `ProceduralAssetFactory`), determinístico por seed e
+  dimensões para rochas/minerais, árvores/arbustos/raízes/plantas, vulcões/crateras,
+  rios/lagos de lava, estradas/pontes, cavernas/túneis, paredes/pisos/telhados/
+  torres/baluartes, casas e texturas PBR (`HDRP/Lit`, emissão, compressão BC7).
+- `ROH.Service.World.AssetArchitect`: catálogo semântico normalizado e importador
+  de manifesto Unity; resolvedor na ordem catálogo exato → alternativo →
+  adaptação → composição modular → procedural → Blender (opcional) → provider
+  externo autorizado → busca licenciada → placeholder pendente; fila persistente
+  idempotente (`InMemoryAssetArchitectStore` e `MongoAssetArchitectStore`),
+  recuperação de pedidos interrompidos após restart, validação automática com
+  limites por categoria, orçamento de VRAM para RTX 3050 4 GB, checagens de
+  normais/UVs/índices/colisores/LODs/HDRP/licenças/extensões perigosas/
+  caminhos, preview SVG determinístico, perfis culturais configuráveis e
+  auditoria. Nenhum asset é publicado automaticamente.
+- Bridge tipada (`AssetArchitectBridgeExtensions.RegisterAssetArchitectTools`)
+  com ferramentas de runtime `SearchAssets`, `InspectAsset`, `RequestAsset`,
+  `ResolveAsset`, `PreviewAsset`, `GetAssetRequestStatus` e ferramentas
+  developer-only de geração/validação/processamento/aprovação/rejeição/
+  regeneração/publicação. Paths/argumentos livres e comandos são rejeitados;
+  arquitetos territoriais só enxergam assets aprovados/publicados e os próprios
+  pedidos.
+- `AssetArchitectEditorBridge` (Unity batchmode): `asset.scan` importa prefabs/
+  materiais existentes com metadados, hash e licença; packs de terceiros ficam
+  `ThirdParty-Unverified`/`RedistributionAllowed=false` até evidência explícita.
+  `asset.generateProcedural` cria PNGs, meshes, material HDRP e prefab com
+  `LODGroup`/collider reais. `asset.buildBundles` gera AssetBundles comprimidos
+  por plataforma e manifesto com SHA-256.
+- `AssetBundleDistributionClient` (runtime Unity) baixa bundles sob demanda,
+  verifica SHA-256 antes de usar, mantém cache por plataforma, ordena
+  dependências e suporta rollback para bundle em cache. O catálogo/planner de
+  distribuição no backend só inclui assets `Published`, redistribuíveis, com
+  endereço `assets/...` seguro, ordenação topológica e rejeição de ciclos.
+- Painel administrativo Blazor Server em
+  `/Manager/AssetArchitect/AssetArchitectManager` (lista/filtra pedidos, inspeciona
+  eventos, preview, relatório de validação/licença, versões e auditoria, processa,
+  aprova, rejeita, pede regeneração e autoriza publicação). Usa Mongo quando
+  `ROH_MONGO_WORLD_CONNECTION_STRING`/`ROH_MONGO_PLAYER_CONNECTION_STRING` está
+  configurado e memória para desenvolvimento local.
+
+Validação executada:
+
+```bash
+export PATH="$HOME/.dotnet:$PATH"
+dotnet test src/Test/ROH.Test/ROH.Test.csproj --filter "FullyQualifiedName~AssetArchitectTests"
+bash scripts/roh-world-restart.sh -c Release
+dotnet test src/Test/ROH.Test/ROH.Test.csproj -c Release
+dotnet test src/Launcher/Application.Tests/ROH.Launcher.Application.Tests.csproj -c Release
+dotnet build src/Site/ROH.Site/ROH.Site/ROH.Site.csproj
+bash scripts/roh-unity-asset-architect.sh
+```
+
+Resultados observados:
+- `AssetArchitectTests`: `15/15` aprovados e `1` teste Mongo ignorado sem porta
+  descartável. Cobrem todos os geradores, validadores negativos/limites/VRAM,
+  catálogo e manifesto Unity (redistribuição terceira falsa), cadeia completa de
+  fallback, composição/adaptação, cenário Demon Architect vulcânico ponta a ponta,
+  idempotência/recuperação, rejeição/regeneração/publicação supervisionada,
+  distribuição/cache/rollback/compatibilidade, bridge/permissões e providers
+  externos desabilitados sem autorização.
+- `scripts/roh-world-restart.sh -c Release`: `105/105` antes e `105/105` depois de
+  reiniciar MongoDB descartável, incluindo persistência/recuperação Mongo do
+  Asset Architect.
+- Backend Release sem Mongo: `217/217` aprovados, `9` testes `[Mongo]`
+  ignorados pelos atributos existentes; launcher Release `2/2`.
+- `ROH.Site` compilou com `0` erros (9 avisos preexistentes de NuGet/Corona).
+- `scripts/roh-unity-asset-architect.sh` (Unity 6000.6.7f1 batchmode isolado):
+  compilou, gerou prefab/mesh/material/texturas reais para rocha e material de
+  solo vulcânico, escaneou prefab existente mantendo licença terceira não
+  redistribuível e construiu 2 AssetBundles Linux64 com hashes SHA-256
+  verificados.
+
+Limitações e bloqueadores registrados:
+- Blender não está instalado neste ambiente (`command -v blender` vazio): o
+  provider CLI, detecção e script allow-listed são opcionais e não foram
+  executados de fato; a geração C# atende todo o fluxo offline.
+- O pacote Unity Addressables não está no `manifest.json` do cliente; a
+  distribuição incremental usa os módulos nativos AssetBundle/UnityWebRequest e
+  endereços lógicos `assets/...`, permitindo migração futura para Addressables
+  sem mudar IDs persistidos no servidor. Upload/CDN de produção e publicação
+  automática não foram implementados por design.
+- Providers externos de IA e busca licenciada permanecem interfaces opcionais,
+  desabilitadas por padrão e sem serviços pagos; o teste cobre que não são
+  chamados sem autorização.
+- O painel admin foi validado por compilação; não houve teste visual em browser
+  nem validação de papéis/claims além do padrão de token já existente no Site.
+- HDRP/Lit real e validação visual com GPU não foram exercitados no projeto
+  temporário isolado (usa fallback `Standard` se HDRP não estiver disponível);
+  a geração em projeto Unity principal deve usar o shader HDRP já instalado.
