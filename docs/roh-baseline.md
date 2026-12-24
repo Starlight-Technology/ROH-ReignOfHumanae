@@ -533,3 +533,23 @@ A suíte `ROH.Test.World` passou 76/76 em Debug antes e depois de reiniciar o
 MongoDB, confirmando persistência de XP, inventário, progresso da missão e
 estado de criatura derrotada após reinício. Faltam exposição no transporte
 realtime, HUD/animações no cliente Unity e balanceamento/lore canônicos.
+
+### Demon Architect determinístico em 24/12/2026
+
+`src/Service/ROH.Service.World/Architect/` introduz `ArchitectContracts`,
+`DeterministicArchitectPlanner` e `ArchitectExecutor`. O planejador produz
+planos determinísticos sem LLM nem rede, derivando `MutationId` por SHA-256 de
+`(planId, seed, stepIndex)` para replay idempotente. O executor roteia todas
+as etapas pela mesma `BuildingPipeline` dos jogadores, aplicando kill switch,
+limite de operações, gate de aprovação humana acima do limiar em `LiveWorld`,
+preview dry-run, rollback direcionado apenas às estruturas do plano e proteção
+estrita de lotes de jogador (`ProtectedZone`).
+
+Validação executada:
+
+```bash
+export PATH="$HOME/.dotnet:$PATH"
+dotnet test src/Test/ROH.Test/ROH.Test.csproj --no-restore -c Debug --filter "FullyQualifiedName~DemonArchitectTests" -v minimal
+```
+
+Os 2/2 `DemonArchitectTests` passaram sem avisos CS.
