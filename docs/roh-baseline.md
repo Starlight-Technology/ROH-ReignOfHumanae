@@ -450,3 +450,33 @@ Noise/Island/Atoll/Archipelago, estradas com validação de inclinação, pads c
 rejeição de conflitos e fila incremental/preview). O pacote compilou no Unity
 6000.6.7f1 com 0 erros CS. Falta validação visual em cena HDRP com assets
 artísticos aprovados.
+
+### Pipeline de construção de jogador em 24/12/2026
+
+`src/Common/ROH.StandardModels/World/BuildingContracts.cs` define os DTOs e
+códigos de erro compartilhados (`Place`, `Remove`, `Repair`, `Upgrade`,
+`BuildingActorRole`, `BuildingStatus`, `BuildingBlueprint`, `BuildingCommand`,
+`BuildingReceipt` e `BuildingPreviewResult`). Em
+`src/Service/ROH.Service.World/Building/`, `BuildingCatalog` vincula cada
+blueprint ao `PrefabCatalog` aprovado, `MongoBuildingStore` persiste lotes
+(`world_claims`), carteiras (`world_wallets`), estruturas com tombstone
+(`world_structures`), revisões por chunk (`world_build_heads`) e recibos de
+auditoria (`world_build_receipts`) com `WriteConcern.WMajority`.
+
+`BuildingPipeline` implementa a validação autoritativa compartilhada entre
+jogadores e NPCs: nega NPC sobre lote de jogador (`ProtectedZone`), verifica
+alcance de interação, inclinação, bounds do chunk, ocupação, limite por lote,
+revisão esperada, taxa (16 ops/s), idempotência, reuso de `MutationId`, débito
+atômico com compensação em caso de conflito e reembolso parcial em remoção.
+
+Validação executada:
+
+```bash
+export PATH="$HOME/.dotnet:$PATH"
+bash scripts/roh-world-restart.sh -c Debug
+```
+
+A suíte `ROH.Test.World` passou 71/71 em Debug antes e depois de reiniciar o
+MongoDB, incluindo persistência de estrutura, saldo e replay idempotente após
+reinício. Faltam exposição no transporte de jogo e UI/ghost preview com prefabs
+artísticos aprovados no Unity.
