@@ -54,7 +54,7 @@ using System.Text.Json;
 
 namespace ROH.Test.Realtime;
 
-public class RealtimeSmokeTests
+public partial class RealtimeSmokeTests
 {
     private sealed class RealtimeSmokeAttribute : FactAttribute
     {
@@ -165,9 +165,11 @@ public class RealtimeSmokeTests
         ChunkSandbox sandbox = new(repository, 0, 0, one.Guid, [two.Guid]);
         RealtimeChunkSandbox chunks = new(sessions, sandbox);
         var chunkAddress = sandbox.Address;
+        var gameplay = new WorldSmoke(db, one.Guid, two.Guid, token);
+        var worldHandler = await gameplay.InitializeAsync(sessions);
         RealtimeConnectionManager manager = new(Mock.Of<IExceptionHandler>(), movement,
             identities, sessions, positions, chat, options, NullLogger<RealtimeConnectionManager>.Instance,
-            new ChunkSandboxHandler(chunks, sessions));
+            new ChunkSandboxHandler(chunks, sessions), worldHandler);
 
         app.Urls.Add("http://127.0.0.1:0");
         app.UseWebSockets();
@@ -271,6 +273,7 @@ public class RealtimeSmokeTests
         ownerLoader.Unload();
         if (restart)
         {
+            await gameplay.VerifyPersistedAsync(first);
             Assert.Equal(-2f, initialOne.X);
             Assert.Equal(1f, initialTwo.X);
             await Send(second, RealtimeEventTypes.ChatHistoryRequest,
@@ -313,9 +316,13 @@ public class RealtimeSmokeTests
         await Task.Delay(600, token);
         await Move(first, -100);
         Assert.Equal(-1f, (await live.GetPlayerState(character))!.PositionX);
+        await gameplay.VerifyOutOfRangeAsync(first, "rejected");
+        await gameplay.VerifyOutOfRangeAsync(first, "crawler");
         await Move(first, -2);
         Assert.Equal(-2f, (await live.GetPlayerState(character))!.PositionX);
         Assert.Equal(-1f, (await positions.GetPlayerPositionAsync(character, token))!.PositionX);
+
+        await gameplay.PlayAsync(first, second);
 
         await Send(first, RealtimeEventTypes.ChatSend, new ChatSendMessage { Message = "Olá", Channel = ChatChannel.Global }, token);
         ChatMessage sent = await Receive<ChatMessage>(first, RealtimeEventTypes.ChatMessage, token);
@@ -343,6 +350,8 @@ public class RealtimeSmokeTests
         Assert.Equal(placement.ObjectId, retry.ObjectId);
         await Move(returning, 100);
         Assert.Null(await live.GetPlayerState(character));
+        await gameplay.VerifyOutOfRangeAsync(returning, "remote");
+        await gameplay.VerifyPersistedAsync(returning);
         await Move(returning, -2);
         Assert.Equal(-2f, (await live.GetPlayerState(character))!.PositionX);
         Assert.Equal("world", (await positions.GetPlayerPositionAsync(character, token))!.WorldId);

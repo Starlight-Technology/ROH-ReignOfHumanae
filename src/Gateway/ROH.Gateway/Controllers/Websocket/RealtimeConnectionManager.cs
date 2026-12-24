@@ -33,7 +33,8 @@ public class RealtimeConnectionManager(
     IGlobalChatService chatService,
     IOptions<RealtimeOptions> options,
     ILogger<RealtimeConnectionManager> logger,
-    IRealtimeSandboxHandler? sandboxHandler = null) : IRealtimeConnectionManager
+    IRealtimeSandboxHandler? sandboxHandler = null,
+    WorldActionHandler? worldActions = null) : IRealtimeConnectionManager
 {
     private const int MaximumMessageBytes = 64 * 1024;
     private readonly RealtimeOptions _options = options.Value;
@@ -120,9 +121,10 @@ public class RealtimeConnectionManager(
         switch (envelope.Type)
         {
             case RealtimeEventTypes.SavePlayerPosition:
+                PlayerPositionMessage? position = null;
                 if (session.PendingSpawn is { } spawn)
                 {
-                    var position = MessagePackSerializer.Deserialize<PlayerPositionMessage>(envelope.Payload);
+                    position = MessagePackSerializer.Deserialize<PlayerPositionMessage>(envelope.Payload);
                     Vector3 delta = new(position.X - spawn.X, position.Y - spawn.Y, position.Z - spawn.Z);
                     float distance = delta.Length();
                     if (!float.IsFinite(distance) || distance > MovementLimits.MaxSampleDistance)
@@ -139,7 +141,15 @@ public class RealtimeConnectionManager(
                         cancellationToken)
                     .ConfigureAwait(false);
                 if (result.Success)
+                {
                     session.PendingSpawn = null;
+                    if (worldActions is not null)
+                    {
+                        position ??= MessagePackSerializer.Deserialize<PlayerPositionMessage>(envelope.Payload);
+                        session.AcceptedTransform = new(position.X, position.Y, position.Z,
+                            position.RotX, position.RotY, position.RotZ, position.RotW);
+                    }
+                }
                 break;
             case RealtimeEventTypes.ChatSend:
                 await chatService.HandleSendAsync(session, envelope.Payload, cancellationToken).ConfigureAwait(false);
@@ -150,7 +160,9 @@ public class RealtimeConnectionManager(
                     .ConfigureAwait(false);
                 break;
             default:
-                if (sandboxHandler is not null)
+                if (worldActions is not null && WorldActionHandler.Handles(envelope.Type))
+                    await worldActions.HandleAsync(session, envelope, cancellationToken).ConfigureAwait(false);
+                else if (sandboxHandler is not null)
                     await sandboxHandler.HandleAsync(session, envelope, cancellationToken).ConfigureAwait(false);
                 break;
         }
@@ -235,6 +247,7 @@ public class RealtimeConnectionManager(
             session.WorldId = persistedPosition.WorldId;
 
         session.PendingSpawn = transform;
+        session.AcceptedTransform = transform;
         InitialPlayerStateMessage message = new()
         {
             CharacterId = session.CharacterId,

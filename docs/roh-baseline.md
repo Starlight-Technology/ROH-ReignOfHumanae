@@ -771,3 +771,54 @@ Limitações e bloqueadores registrados:
 - HDRP/Lit real e validação visual com GPU não foram exercitados no projeto
   temporário isolado (usa fallback `Standard` se HDRP não estiver disponível);
   a geração em projeto Unity principal deve usar o shader HDRP já instalado.
+
+### Transporte isolado de construção e gameplay (ROH-014) em 24/12/2026
+
+O host de `RealtimeSmokeTests` conecta dois clientes .NET autenticados ao
+`RealtimeConnectionManager`. O `Program.cs` do Gateway não registra o
+`WorldActionHandler`. A ativação fora do teste aguarda confirmação de protocolo.
+O host inicializa apenas personagens permitidos, mantém os dados existentes
+e credita o saldo de desenvolvimento uma vez por personagem e mundo.
+
+| Evento de entrada no teste | Conteúdo MessagePack | Resposta |
+| --- | --- | --- |
+| `World.BuildingPreview` | `BuildingCommand` com `Place` | `World.BuildingPreviewResult` |
+| `World.BuildingExecute` | `BuildingCommand` com `Place` | `World.BuildingReceipt` |
+| `World.CombatAttack` | `WorldAttackRequest` | `World.CombatResult` |
+| `World.AcceptQuest`, `World.TurnInQuest` | `WorldQuestRequest` | `World.ActionStatus` |
+| `World.EquipItem` | `WorldItemRequest` | `World.ActionStatus` |
+| `World.CharacterState` | Array vazio | `World.CharacterStateResult` |
+
+Os pedidos têm tamanho máximo de 1 KiB e quantidade fixa de campos. O
+servidor rejeita bytes excedentes, limita a frequência por sessão e responde
+com `World.ActionStatus` nos erros de formato ou autorização. Os contratos
+locais para terreno e arquitetos permanecem sem rota. O consumo de itens
+aguarda um identificador idempotente. A sessão fornece a identidade, o
+mundo e a posição restaurada ou aceita pelo PlayerSync.
+
+O teste verifica a recusa de construção pelo visitante, a prévia sem débito,
+a casa persistida com um único débito, o alcance após movimento rejeitado,
+a disputa pela mesma criatura, o equipamento, a entrega única de missão,
+o replay de loot e a recuperação do personagem na reconexão e após reinício.
+O relógio simulado avança após a disputa para separar o teste de alcance do
+intervalo entre ataques.
+
+A exclusão mútua vale para uma instância do handler. Uma falha entre escritas
+MongoDB ainda pode deixar estado parcial. A casa pertence ao armazenamento
+de construção e ainda precisa ser integrada à réplica de chunks e à cena
+Unity. Nenhum cliente Unity ou playtest humano foi executado nesta etapa.
+
+Comandos a partir da raiz com .NET 10 e Podman em 24/12/2026
+
+```bash
+bash scripts/roh-realtime-smoke.sh --restart --no-restore -c Debug --filter FullyQualifiedName~RealtimeSmokeTests
+bash scripts/roh-realtime-smoke.sh --restart --no-restore -c Debug
+bash scripts/roh-realtime-smoke.sh --restart --no-restore -c Release
+dotnet test src/Launcher/Application.Tests --no-restore -c Release
+```
+
+O teste focado passou 1/1 nas duas fases. A suíte completa passou 239/239 em
+cada configuração antes e depois do reinício de PostgreSQL e MongoDB. O
+launcher passou 2/2. Os logs locais estão em `/tmp/roh014-socket-2.log`,
+`/tmp/roh014-debug.log`, `/tmp/roh014-release.log` e `/tmp/roh014-launcher.log`.
+Persistem avisos NuGet NU1902 e NU1903 já presentes na compilação inicial.

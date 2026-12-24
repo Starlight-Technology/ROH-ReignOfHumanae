@@ -36,6 +36,10 @@ public sealed class RealtimeClientSession
 
     public RealtimePlayerTransform InitialTransform { get; }
 
+    internal ChatRateLimiter WorldActionRateLimiter { get; } = new(12, 20);
+
+    internal RealtimePlayerTransform? AcceptedTransform { get; set; }
+
     internal RealtimePlayerTransform? PendingSpawn { get; set; }
 
     public WebSocket Socket { get; }

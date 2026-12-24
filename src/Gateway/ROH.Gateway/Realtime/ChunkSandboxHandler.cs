@@ -17,14 +17,12 @@ public sealed class ChunkSandboxHandler(RealtimeChunkSandbox chunks, IRealtimeSe
     public const string Page = "Smoke.Page";
     public const int PageSize = ChunkTransfer.MaxPageObjects;
     public const int MaximumMessageBytes = 64 * 1024;
-    private static readonly MessagePackSerializerOptions Options =
-        MessagePackSerializerOptions.Standard.WithSecurity(MessagePackSecurity.UntrustedData);
 
     public async Task HandleAsync(RealtimeClientSession session, RealtimeEnvelope envelope, CancellationToken token)
     {
         if (envelope.Type == Place)
         {
-            var request = Decode<ChunkPlaceRequest>(envelope.Payload, 8);
+            var request = SandboxMessagePack.Decode<ChunkPlaceRequest>(envelope.Payload, 8);
             var result = request is null
                 ? new PlacementResult(ChunkStatus.Invalid)
                 : await chunks.PlaceAsync(session, new(request.World, request.X, request.Z),
@@ -34,7 +32,7 @@ public sealed class ChunkSandboxHandler(RealtimeChunkSandbox chunks, IRealtimeSe
         }
         else if (envelope.Type == Sync)
         {
-            var request = Decode<ChunkSyncRequest>(envelope.Payload, 5);
+            var request = SandboxMessagePack.Decode<ChunkSyncRequest>(envelope.Payload, 5);
             var update = request is null || request.RequestId == Guid.Empty
                 ? new ChunkUpdate(ChunkStatus.Invalid, 0, [])
                 : await chunks.SyncAsync(session, new(request.World, request.X, request.Z), request.KnownRevision, token);
@@ -61,22 +59,6 @@ public sealed class ChunkSandboxHandler(RealtimeChunkSandbox chunks, IRealtimeSe
                 objects[i] = new(item.ObjectId, item.PrefabId, item.LocalX, item.Y, item.LocalZ);
             }
             yield return new(id, update.Status, update.FromRevision, update.Revision, offset, total, objects);
-        }
-    }
-
-    private static T? Decode<T>(byte[] payload, int fields) where T : class
-    {
-        // Both requests use a fixed-size MessagePack array with fewer than 16 fields.
-        if (payload is not { Length: > 0 and <= 1024 } || payload[0] != 0x90 + fields)
-            return null;
-        try
-        {
-            var value = MessagePackSerializer.Deserialize<T>(payload, Options, out int consumed);
-            return consumed == payload.Length ? value : null;
-        }
-        catch (MessagePackSerializationException)
-        {
-            return null;
         }
     }
 
