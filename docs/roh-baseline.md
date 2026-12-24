@@ -917,3 +917,29 @@ e Release antes e depois de reiniciar os bancos. No modo standalone passaram
 106 e os dois testes específicos de replica set foram ignorados em cada fase.
 Launcher Release 2/2. Logs em `/tmp/roh-atomic-combat.log` e
 `/tmp/roh-atomic-combat-full.log`.
+
+### Renascimento após reinício em 24/12/2026
+
+A rotina periódica e o ataque usam a mesma regra de renascimento do servidor.
+Se o prazo venceu durante uma interrupção, o primeiro ataque válido calcula
+o dano sobre a vida restaurada. A gravação inclui as duas mudanças de revisão
+e só ocorre se o ataque passar pelas validações. Cada ataque lê apenas a
+criatura solicitada. O host isolado não agenda uma varredura periódica do
+mundo nem envia notificações de renascimento.
+
+O relógio de teste simula uma solicitação 1 ms antes do prazo após reiniciar
+os bancos. O servidor recusa essa solicitação. No instante devido, a repetição
+do ataque antigo retorna o recibo sem alterar a criatura. Um novo ataque
+concede 50 XP uma vez. Dois clientes disputam o segundo alvo que renasce e
+apenas um vence. O teste em memória também cobre golpe fora de alcance,
+dano não letal, revisão e interação com a rotina periódica.
+
+```bash
+bash scripts/roh-realtime-smoke.sh --restart --no-restore -c Debug --filter 'FullyQualifiedName~GameplayLoopTests|FullyQualifiedName~RealtimeSmokeTests'
+bash scripts/roh-realtime-smoke.sh --restart --no-restore --no-build -c Debug
+bash scripts/roh-realtime-smoke.sh --restart --no-restore -c Release
+```
+
+Filtro Debug 5/5 e suíte completa 243/243 em Debug e Release, tanto antes
+quanto depois do reinício. Logs locais em `/tmp/roh-respawn.log` e
+`/tmp/roh-respawn-full.log`. A validação visual no Unity continua pendente.

@@ -108,9 +108,12 @@ public sealed class GameplayEngine
 
         var creature = await store.GetCreatureAsync(creatureId, token).ConfigureAwait(false);
         if (creature is null || creature.WorldId != worldId) return new CombatResult(CombatResultStatus.NotFound, reason: "Creature not found.");
+        DateTime now = _clock.GetUtcNow().UtcDateTime;
+        // An unloaded region may have missed its tick. Resolve only this target
+        // and persist the respawn together with a successful attack.
+        creature = RespawnIfDue(creature, now) ?? creature;
         if (!creature.IsAlive || creature.Hp <= 0) return new CombatResult(CombatResultStatus.TargetDead, reason: "Creature is already defeated.");
 
-        DateTime now = _clock.GetUtcNow().UtcDateTime;
         if (player.LastAttackUtc != DateTime.MinValue && now - player.LastAttackUtc < DefaultAttackCooldown)
             return new CombatResult(CombatResultStatus.Cooldown, reason: "Attack is on cooldown.");
 
@@ -323,6 +326,11 @@ public sealed class GameplayEngine
         return true;
     }
 
+    private static CreatureState? RespawnIfDue(CreatureState creature, DateTime now) =>
+        !creature.IsAlive && creature.RespawnAtUtc is DateTime due && now >= due
+            ? creature with { Hp = creature.MaxHp, IsAlive = true, RespawnAtUtc = null, Revision = creature.Revision + 1 }
+            : null;
+
     public Task<int> TickRespawnsAsync(string worldId, CancellationToken token) =>
         MutateAsync((store, ct) => TickRespawnsCoreAsync(store, worldId, ct), token);
 
@@ -334,9 +342,9 @@ public sealed class GameplayEngine
         int respawned = 0;
         foreach (var c in creatures)
         {
-            if (!c.IsAlive && c.RespawnAtUtc is DateTime due && now >= due)
+            if (RespawnIfDue(c, now) is { } revived)
             {
-                await store.SaveCreatureAsync(c with { Hp = c.MaxHp, IsAlive = true, RespawnAtUtc = null, Revision = c.Revision + 1 }, token).ConfigureAwait(false);
+                await store.SaveCreatureAsync(revived, token).ConfigureAwait(false);
                 respawned++;
             }
         }

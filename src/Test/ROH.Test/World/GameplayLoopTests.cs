@@ -103,6 +103,35 @@ public sealed class GameplayLoopTests
     }
 
     [Fact]
+    public async Task AttackResolvesOverdueRespawnOnlyForAnAcceptedHit()
+    {
+        var clock = new ManualClock();
+        var store = new InMemoryGameplayStore();
+        var engine = GameplayEngine.CreateDevelopmentDefault(store, clock);
+        var token = CancellationToken.None;
+        var id = Guid.NewGuid();
+        var mutation = Guid.NewGuid();
+        await store.SaveCharacterAsync(new(id, "world", 1, 0, 100, 100, 12, 2,
+            null, null, [], [], DateTime.MinValue, 0), token);
+        var dead = new CreatureState("crawler", "world", "frontier_crawler", 1, 0, 0,
+            0, 20, 2, 50, 10, false, clock.Now.UtcDateTime.AddSeconds(1), 1);
+        await store.SaveCreatureAsync(dead, token);
+        Task<CombatResult> Attack(double x) =>
+            engine.AttackCreatureAsync(id, "world", "crawler", mutation, x, 0, 0, token);
+
+        Assert.Equal(CombatResultStatus.TargetDead, (await Attack(0)).Status);
+        clock.Now = clock.Now.AddSeconds(1);
+        Assert.Equal(CombatResultStatus.OutOfRange, (await Attack(100)).Status);
+        Assert.Equal(dead, await store.GetCreatureAsync("crawler", token));
+        var hit = await Attack(0);
+        Assert.Equal((CombatResultStatus.Hit, 10), (hit.Status, hit.RemainingTargetHp));
+        Assert.Equal(CombatResultStatus.Replayed, (await Attack(0)).Status);
+        Assert.Equal(0, await engine.TickRespawnsAsync("world", token));
+        Assert.Equal(dead with { IsAlive = true, Hp = 10, RespawnAtUtc = null, Revision = 3 },
+            await store.GetCreatureAsync("crawler", token));
+    }
+
+    [Fact]
     public async Task ReplayRequiresOriginalCharacterWorldAndTargetIncludingLegacyReceipts()
     {
         var store = new InMemoryGameplayStore();

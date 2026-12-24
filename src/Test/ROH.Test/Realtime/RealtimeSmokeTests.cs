@@ -277,6 +277,7 @@ public partial class RealtimeSmokeTests
         {
             await gameplay.VerifyPersistedAsync(first);
             await gameplay.VerifyPlotAsync(second);
+            await gameplay.VerifyRespawnAfterRestartAsync(first, second);
             Assert.Equal(-2f, initialOne.X);
             Assert.Equal(1f, initialTwo.X);
             await Send(second, RealtimeEventTypes.ChatHistoryRequest,

@@ -170,6 +170,28 @@ public partial class RealtimeSmokeTests
             _clock.Now = _clock.Now.AddSeconds(1);
         }
 
+        public async Task VerifyRespawnAfterRestartAsync(WebSocket first, WebSocket second)
+        {
+            // The first kill was at t=0. The server clock is recreated at t=0.
+            _clock.Now = _clock.Now.AddMilliseconds(9999);
+            Assert.Equal(CombatResultStatus.TargetDead,
+                (await AttackAsync(first, new(Guid.NewGuid(), "crawler"))).Status);
+            _clock.Now = _clock.Now.AddMilliseconds(1);
+            Assert.Equal(CombatResultStatus.Replayed, (await AttackAsync(first, _kill)).Status);
+            Assert.Equal(CombatResultStatus.Defeated,
+                (await AttackAsync(first, new(Guid.NewGuid(), "crawler"))).Status);
+            var state = await StateAsync(first);
+            Assert.Equal((2, 130), (state.Level, state.Xp));
+            Assert.Equal(QuestStatus.Completed, Assert.Single(state.Quests).Status);
+
+            // Both clients are in range of the target killed at t=2.
+            _clock.Now = _clock.Now.AddSeconds(2);
+            var race = await Task.WhenAll(AttackAsync(first, new(Guid.NewGuid(), "contested")),
+                AttackAsync(second, new(Guid.NewGuid(), "contested")));
+            Assert.Single(race, r => r.Status == CombatResultStatus.Defeated);
+            Assert.Single(race, r => r.Status == CombatResultStatus.TargetDead);
+        }
+
         public async Task VerifyPersistedAsync(WebSocket client)
         {
             await Send(client, Events.BuildingExecute, _house, token);
