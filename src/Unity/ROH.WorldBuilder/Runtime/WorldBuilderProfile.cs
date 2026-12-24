@@ -59,9 +59,65 @@ namespace ROH.WorldBuilder
         [Tooltip("Unity Navigation agent type used to bake and validate paths.")]
         public int navMeshAgentTypeId;
         public List<WorldBiome> biomes = new();
+        [Tooltip("Optional material used to render generated road ribbon meshes.")]
+        public Material roadMaterial;
+        [Tooltip("Optional TerrainLayer painted along generated roads.")]
+        public TerrainLayer roadTerrainLayer;
+        [Tooltip("Optional marker prefab placed at each validated building pad center.")]
+        public GameObject buildingPadMarkerPrefab;
 
         public static readonly int[] SupportedHeightmapResolutions =
             { 33, 65, 129, 257, 513, 1025, 2049 };
+
+        public Core.WorldSamplerProfile ToSamplerProfile()
+        {
+            var core = new Core.WorldSamplerProfile
+            {
+                Landform = (Core.WorldLandformType)landform,
+                Seed = seed,
+                ChunkSize = chunkSize,
+                HeightmapResolution = heightmapResolution,
+                VerticalSize = verticalSize,
+                BaseElevation = baseElevation,
+                NoiseScale = noiseScale,
+                NoiseOctaves = noiseOctaves,
+                Persistence = persistence,
+                Lacunarity = lacunarity,
+                MountainRidge = mountainRidge,
+                LandformDetail = landformDetail,
+                IslandCenterX = islandCenter.x,
+                IslandCenterZ = islandCenter.y,
+                IslandRadius = islandRadius,
+                ShorelineHeight = shorelineHeight,
+                TemperatureBias = temperatureBias,
+                MoistureBias = moistureBias,
+                WaterAmount = waterAmount,
+                CaveAmount = caveAmount,
+                VegetationDensity = vegetationDensity
+            };
+            if (biomes != null)
+            {
+                for (int i = 0; i < biomes.Count; i++)
+                {
+                    WorldBiome b = biomes[i];
+                    if (b == null) continue;
+                    core.Biomes.Add(new Core.WorldBiomeParameters
+                    {
+                        Name = b.name,
+                        MinimumTemperature = b.minimumTemperature,
+                        MaximumTemperature = b.maximumTemperature,
+                        MinimumMoisture = b.minimumMoisture,
+                        MaximumMoisture = b.maximumMoisture,
+                        MinimumElevation = b.minimumElevation,
+                        MaximumElevation = b.maximumElevation,
+                        MaximumSlope = b.maximumSlope,
+                        VegetationDensity = b.vegetationDensity,
+                        CaveWeight = b.caveWeight
+                    });
+                }
+            }
+            return core;
+        }
     }
 
     [Serializable]
@@ -104,5 +160,32 @@ namespace ROH.WorldBuilder
         public List<Vector3> points = new();
         [Min(0.5f)] public float radius = 4f;
         [Range(4, 24)] public int radialSegments = 10;
+    }
+
+    [Serializable]
+    public sealed class WorldRoad
+    {
+        public string id = "road";
+        public List<Vector2> controlPoints = new();
+        [Min(1f)] public float width = 6f;
+        [Min(0f)] public float blendWidth = 4f;
+        [Range(1f, 89f)] public float maxSlopeDegrees = 22f;
+        [Range(0f, 1f)] public float flattenStrength = 1f;
+        [Range(1, 32)] public int subdivisionsPerSegment = 6;
+        [Min(0f)] public float crownOffset = 0.05f;
+    }
+
+    [Serializable]
+    public sealed class WorldBuildingPad
+    {
+        public string id = "pad";
+        public Vector2 center;
+        [Min(1f)] public float widthX = 16f;
+        [Min(1f)] public float depthZ = 16f;
+        public float rotationDegrees;
+        [Min(0f)] public float blendWidth = 6f;
+        [Range(1f, 89f)] public float maxSlopeDegrees = 28f;
+        public bool hasExplicitHeight;
+        public float targetElevation;
     }
 }

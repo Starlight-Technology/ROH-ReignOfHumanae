@@ -416,3 +416,37 @@ os 9 testes focados de terreno passaram. O backend passou 179/179 em Debug e
 Release passou 2/2. Nenhum teste foi ignorado. Permanecem os avisos NU1902/NU1903
 e, fora do escopo deste incremento, o transporte/renderização Unity dos patches
 de terreno, aplicação multi-chunk/streaming e integração visual com HDRP.
+
+### Refatoração procedural do WorldBuilder em 24/12/2026
+
+Reaproveitando o pacote `src/Unity/ROH.WorldBuilder`, a lógica matemática e de
+planejamento foi extraída para `Runtime/Core` sem dependência de `UnityEngine`:
+`WorldPrimitives`, `WorldSampler`, `WorldRoadPlanner`, `WorldBuildingPadPlanner`
+e `WorldChunkPlanner`. Todos usam `#nullable enable` e coordenadas `double`,
+mantendo bordas exatas entre chunks adjacentes inclusive em coordenadas
+negativas.
+
+`WorldBuilderProfile` e `WorldRegion` receberam apenas campos opcionais ao
+final (`roadMaterial`, `roadTerrainLayer`, `buildingPadMarkerPrefab`, `roads`,
+`buildingPads`, `chunksPerBatch`), preservando a serialização dos assets
+existentes. `WorldBuilderGenerator` passou a delegar ruído, elevação, rios e
+lagos ao `WorldSampler`, adicionou `PreviewRegion` (dry-run sem mutação de cena)
+e `StartIncremental` (`IncrementalGenerationSession` com lote configurável,
+cancelamento e Undo), além de criar malhas/colliders de estradas, pintura de
+splatmap opcional e marcadores de building pads. `WorldBuilderWindow` ganhou
+botões de preview e geração incremental.
+
+Validação executada:
+
+```bash
+export PATH="$HOME/.dotnet:$PATH"
+dotnet test src/Test/ROH.Test/ROH.Test.csproj --no-restore -c Debug --filter "FullyQualifiedName~WorldBuilderCoreTests" -v minimal
+# Unity 6000.6.7f1 batchmode em projeto temporário referenciando src/Unity/ROH.WorldBuilder
+```
+
+Os 10/10 testes `WorldBuilderCoreTests` passaram sem avisos CS nos novos
+arquivos (determinismo, sensibilidade à seed, bordas em coordenadas negativas,
+Noise/Island/Atoll/Archipelago, estradas com validação de inclinação, pads com
+rejeição de conflitos e fila incremental/preview). O pacote compilou no Unity
+6000.6.7f1 com 0 erros CS. Falta validação visual em cena HDRP com assets
+artísticos aprovados.

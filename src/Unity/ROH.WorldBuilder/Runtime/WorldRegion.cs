@@ -44,5 +44,11 @@ namespace ROH.WorldBuilder
         public List<Vector3> pathTestGoals = new();
         [Min(0.1f)] public float pathSnapDistance = 5f;
         public bool rebuildNavMeshAfterTerrainCompletion = true;
+        [Tooltip("Optional hand-authored roads in world XZ coordinates.")]
+        public List<WorldRoad> roads = new();
+        [Tooltip("Optional building pads flattened and validated against slope, water and roads.")]
+        public List<WorldBuildingPad> buildingPads = new();
+        [Tooltip("Maximum chunks generated per incremental batch step.")]
+        [Min(1)] public int chunksPerBatch = 1;
     }
 }

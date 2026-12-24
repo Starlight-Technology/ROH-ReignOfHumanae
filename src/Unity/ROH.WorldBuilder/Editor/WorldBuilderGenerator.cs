@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using ROH.WorldBuilder.Core;
 using Unity.AI.Navigation;
 using UnityEditor;
 using UnityEditor.SceneManagement;
@@ -8,11 +9,175 @@ using UnityEngine.AI;
 
 namespace ROH.WorldBuilder.Editor
 {
+    public sealed class IncrementalGenerationSession
+    {
+        private readonly WorldRegion _region;
+        private readonly WorldBuilderProfile _profile;
+        private readonly WorldSamplerProfile _samplerProfile;
+        private readonly IncrementalChunkQueue _queue;
+        private readonly List<WorldPolyline3D> _caves;
+        private readonly List<WorldPolyline> _rivers;
+        private readonly List<WorldLake> _lakes;
+        private readonly List<WorldRiverSpec> _riverSpecs;
+        private readonly List<WorldLakeSpec> _lakeSpecs;
+        private readonly List<BakedRoadPath> _roads;
+        private readonly List<ResolvedBuildingPad> _pads;
+        private readonly string _generationFolder;
+        private readonly GameObject _root;
+        private readonly List<Terrain> _terrains = new();
+        private bool _finalized;
+        private bool _cancelled;
+
+        public int BatchSize { get; }
+        public int CompletedChunks => _queue.CompletedCount;
+        public int TotalChunks => _queue.TotalCount;
+        public bool IsComplete => _queue.IsComplete;
+        public bool IsFinalized => _finalized;
+        public string GenerationFolder => _generationFolder;
+        public GameObject Root => _root;
+        public IReadOnlyList<BakedRoadPath> Roads => _roads;
+        public IReadOnlyList<ResolvedBuildingPad> BuildingPads => _pads;
+
+        internal IncrementalGenerationSession(
+            WorldRegion region,
+            WorldBuilderProfile profile,
+            WorldSamplerProfile samplerProfile,
+            IncrementalChunkQueue queue,
+            List<WorldPolyline3D> caves,
+            List<WorldPolyline> rivers,
+            List<WorldLake> lakes,
+            List<WorldRiverSpec> riverSpecs,
+            List<WorldLakeSpec> lakeSpecs,
+            List<BakedRoadPath> roads,
+            List<ResolvedBuildingPad> pads,
+            string generationFolder,
+            GameObject root,
+            int batchSize)
+        {
+            _region = region;
+            _profile = profile;
+            _samplerProfile = samplerProfile;
+            _queue = queue;
+            _caves = caves;
+            _rivers = rivers;
+            _lakes = lakes;
+            _riverSpecs = riverSpecs;
+            _lakeSpecs = lakeSpecs;
+            _roads = roads;
+            _pads = pads;
+            _generationFolder = generationFolder;
+            _root = root;
+            BatchSize = Math.Max(1, batchSize);
+        }
+
+        public int GenerateNextBatch()
+        {
+            if (_cancelled) throw new InvalidOperationException("Generation session was cancelled.");
+            if (_finalized) throw new InvalidOperationException("Generation session is already finalized.");
+            IReadOnlyList<WorldChunkCoord> batch = _queue.DequeueBatch(BatchSize);
+            if (batch.Count == 0) return 0;
+
+            try
+            {
+                for (int i = 0; i < batch.Count; i++)
+                {
+                    WorldChunkCoord coord = batch[i];
+                    TerrainData data = WorldBuilderGenerator.CreateTerrainDataInternal(
+                        _region, _samplerProfile, coord.X, coord.Z,
+                        _caves, _riverSpecs, _lakeSpecs, _roads, _pads, _generationFolder);
+                    GameObject terrainObject = Terrain.CreateTerrainGameObject(data);
+                    Undo.RegisterCreatedObjectUndo(terrainObject, "Create generated terrain chunk");
+                    terrainObject.name = $"Terrain_{coord.X}_{coord.Z}";
+                    terrainObject.transform.SetParent(_root.transform, true);
+                    terrainObject.transform.position = new Vector3(
+                        _region.origin.x + coord.X * _profile.chunkSize,
+                        _region.origin.y,
+                        _region.origin.z + coord.Z * _profile.chunkSize);
+                    Terrain terrain = terrainObject.GetComponent<Terrain>();
+                    terrain.drawInstanced = true;
+                    _terrains.Add(terrain);
+                }
+
+                WorldBuilderGenerator.ConnectNeighbors(_terrains);
+                return batch.Count;
+            }
+            catch
+            {
+                Cancel();
+                throw;
+            }
+        }
+
+        public GameObject FinalizeGeneration()
+        {
+            if (_cancelled) throw new InvalidOperationException("Generation session was cancelled.");
+            if (_finalized) return _root;
+
+            try
+            {
+                WorldBuilderGenerator.ConnectNeighbors(_terrains);
+                WorldBuilderGenerator.CreateRiverMeshes(_region, _rivers, _lakes, _root.transform, _terrains, _generationFolder);
+                WorldBuilderGenerator.CreateOceanSurface(_region, _profile, _root.transform, _terrains, _generationFolder);
+                WorldBuilderGenerator.CreateRoadMeshes(_region, _roads, _root.transform, _generationFolder);
+                WorldBuilderGenerator.CreateBuildingPadMarkers(_region, _pads, _root.transform);
+                WorldBuilderGenerator.CreateCaveMeshes(_caves, _root.transform, _generationFolder, WorldBuilderGenerator.GetCaveMaterial(_profile));
+
+                var surface = Undo.AddComponent<NavMeshSurface>(_root);
+                surface.agentTypeID = _profile.navMeshAgentTypeId;
+                surface.collectObjects = CollectObjects.Children;
+                surface.useGeometry = NavMeshCollectGeometry.PhysicsColliders;
+                surface.BuildNavMesh();
+
+                EditorSceneManager.MarkSceneDirty(_root.scene);
+                Selection.activeGameObject = _root;
+                _finalized = true;
+                return _root;
+            }
+            catch
+            {
+                Cancel();
+                throw;
+            }
+        }
+
+        public void Cancel()
+        {
+            if (_cancelled) return;
+            _cancelled = true;
+            if (_root != null)
+                Undo.DestroyObjectImmediate(_root);
+        }
+    }
+
     public static class WorldBuilderGenerator
     {
         const string OutputFolder = "Assets/ROHWorldBuilderGenerated";
 
-        public static GameObject Generate(WorldRegion region)
+        public static RegionPreviewSummary PreviewRegion(WorldRegion region)
+        {
+            if (region == null || region.profile == null)
+                throw new ArgumentException("Select a region and assign a world profile.");
+            ValidateRegion(region);
+            ValidateProfile(region.profile);
+
+            WorldSamplerProfile sampler = region.profile.ToSamplerProfile();
+            List<WorldLake> lakes;
+            List<WorldPolyline> rivers = BuildRiverNetwork(region, region.profile, out lakes);
+            List<WorldRiverSpec> riverSpecs = ToRiverSpecs(rivers);
+            List<WorldLakeSpec> lakeSpecs = ToLakeSpecs(lakes);
+            List<BakedRoadPath> roads = WorldRoadPlanner.BakeAll(ToRoadSpecs(region.roads), sampler, region.origin.y, riverSpecs, lakeSpecs);
+            List<ResolvedBuildingPad> pads = WorldBuildingPadPlanner.ResolveAll(ToPadSpecs(region.buildingPads), sampler, riverSpecs, lakeSpecs, roads);
+
+            IncrementalChunkQueue queue = IncrementalChunkQueue.ForRectangle(
+                region.firstChunk.x, region.firstChunk.y, region.chunksX, region.chunksZ,
+                coord => ChunkIntersectsPolygon(region, coord.X, coord.Z, region.profile.chunkSize));
+            return IncrementalChunkQueue.BuildPreview(sampler, region.origin.x, region.origin.z, queue.AllChunks, roads, pads);
+        }
+
+        public static IncrementalGenerationSession StartIncremental(
+            WorldRegion region,
+            int batchSize = 1,
+            Vector2Int? focusChunk = null)
         {
             if (region == null || region.profile == null)
                 throw new ArgumentException("Select a region and assign a world profile.");
@@ -35,58 +200,39 @@ namespace ROH.WorldBuilder.Editor
             marker.generationId = id;
             marker.generatedChunkRoot = true;
 
-            var terrains = new List<Terrain>();
-            try
-            {
-                foreach (GeneratedWorldMarker oldMarker in UnityEngine.Object.FindObjectsByType<GeneratedWorldMarker>())
-                    if (oldMarker != marker && oldMarker.generatedChunkRoot && oldMarker.region == region)
-                        Undo.DestroyObjectImmediate(oldMarker.gameObject);
+            foreach (GeneratedWorldMarker oldMarker in UnityEngine.Object.FindObjectsByType<GeneratedWorldMarker>())
+                if (oldMarker != marker && oldMarker.generatedChunkRoot && oldMarker.region == region)
+                    Undo.DestroyObjectImmediate(oldMarker.gameObject);
 
-                List<WorldPolyline3D> caves = BuildCaveNetwork(region, profile);
-                List<WorldLake> lakes;
-                List<WorldPolyline> rivers = BuildRiverNetwork(region, profile, out lakes);
-                for (int z = 0; z < region.chunksZ; z++)
-                for (int x = 0; x < region.chunksX; x++)
-                {
-                    int chunkX = region.firstChunk.x + x;
-                    int chunkZ = region.firstChunk.y + z;
-                    if (!ChunkIntersectsPolygon(region, chunkX, chunkZ, profile.chunkSize))
-                        continue;
+            WorldSamplerProfile sampler = profile.ToSamplerProfile();
+            List<WorldPolyline3D> caves = BuildCaveNetwork(region, profile);
+            List<WorldLake> lakes;
+            List<WorldPolyline> rivers = BuildRiverNetwork(region, profile, out lakes);
+            List<WorldRiverSpec> riverSpecs = ToRiverSpecs(rivers);
+            List<WorldLakeSpec> lakeSpecs = ToLakeSpecs(lakes);
+            List<BakedRoadPath> roads = WorldRoadPlanner.BakeAll(ToRoadSpecs(region.roads), sampler, region.origin.y, riverSpecs, lakeSpecs);
+            List<ResolvedBuildingPad> pads = WorldBuildingPadPlanner.ResolveAll(ToPadSpecs(region.buildingPads), sampler, riverSpecs, lakeSpecs, roads);
 
-                    TerrainData data = CreateTerrainData(region, chunkX, chunkZ, caves, rivers, lakes, generationFolder);
-                    GameObject terrainObject = Terrain.CreateTerrainGameObject(data);
-                    Undo.RegisterCreatedObjectUndo(terrainObject, "Create generated terrain chunk");
-                    terrainObject.name = $"Terrain_{chunkX}_{chunkZ}";
-                    terrainObject.transform.SetParent(root.transform, true);
-                    terrainObject.transform.position = new Vector3(
-                        region.origin.x + chunkX * profile.chunkSize,
-                        region.origin.y,
-                        region.origin.z + chunkZ * profile.chunkSize);
-                    Terrain terrain = terrainObject.GetComponent<Terrain>();
-                    terrain.drawInstanced = true;
-                    terrains.Add(terrain);
-                }
+            WorldChunkCoord? focus = focusChunk.HasValue ? new WorldChunkCoord(focusChunk.Value.x, focusChunk.Value.y) : (WorldChunkCoord?)null;
+            IncrementalChunkQueue queue = IncrementalChunkQueue.ForRectangle(
+                region.firstChunk.x, region.firstChunk.y, region.chunksX, region.chunksZ,
+                coord => ChunkIntersectsPolygon(region, coord.X, coord.Z, profile.chunkSize),
+                focus);
 
-                ConnectNeighbors(terrains);
-                CreateRiverMeshes(region, rivers, lakes, root.transform, terrains, generationFolder);
-                CreateOceanSurface(region, profile, root.transform, terrains, generationFolder);
-                CreateCaveMeshes(caves, root.transform, generationFolder, GetCaveMaterial(profile));
+            return new IncrementalGenerationSession(
+                region, profile, sampler, queue, caves, rivers, lakes,
+                riverSpecs, lakeSpecs, roads, pads, generationFolder, root, batchSize);
+        }
 
-                var surface = Undo.AddComponent<NavMeshSurface>(root);
-                surface.agentTypeID = profile.navMeshAgentTypeId;
-                surface.collectObjects = CollectObjects.Children;
-                surface.useGeometry = NavMeshCollectGeometry.PhysicsColliders;
-                surface.BuildNavMesh();
-
-                EditorSceneManager.MarkSceneDirty(root.scene);
-                Selection.activeGameObject = root;
-                return root;
-            }
-            catch
-            {
-                Undo.DestroyObjectImmediate(root);
-                throw;
-            }
+        public static GameObject Generate(WorldRegion region)
+        {
+            if (region == null || region.profile == null)
+                throw new ArgumentException("Select a region and assign a world profile.");
+            int total = Math.Max(1, region.chunksX * region.chunksZ);
+            IncrementalGenerationSession session = StartIncremental(region, total);
+            while (!session.IsComplete)
+                session.GenerateNextBatch();
+            return session.FinalizeGeneration();
         }
 
         public static GameObject ApplyToExistingTerrains(WorldRegion region, Terrain[] targets)
@@ -358,7 +504,17 @@ namespace ROH.WorldBuilder.Editor
                 : false;
         }
 
-        static TerrainData CreateTerrainData(WorldRegion region, int chunkX, int chunkZ, List<WorldPolyline3D> caves, List<WorldPolyline> rivers, List<WorldLake> lakes, string assetFolder)
+        internal static TerrainData CreateTerrainDataInternal(
+            WorldRegion region,
+            WorldSamplerProfile samplerProfile,
+            int chunkX,
+            int chunkZ,
+            List<WorldPolyline3D> caves,
+            List<WorldRiverSpec> riverSpecs,
+            List<WorldLakeSpec> lakeSpecs,
+            List<BakedRoadPath> roads,
+            List<ResolvedBuildingPad> pads,
+            string assetFolder)
         {
             WorldBuilderProfile profile = region.profile;
             var data = new TerrainData
@@ -371,30 +527,204 @@ namespace ROH.WorldBuilder.Editor
             data.SetDetailResolution(Mathf.Clamp(Mathf.NextPowerOfTwo(profile.heightmapResolution * 2), 16, 4048), 8);
 
             List<TerrainLayer> layers = GetLayers(profile);
+            if (profile.roadTerrainLayer != null && !layers.Contains(profile.roadTerrainLayer))
+                layers.Add(profile.roadTerrainLayer);
             data.terrainLayers = layers.ToArray();
-            var heightmap = new float[profile.heightmapResolution, profile.heightmapResolution];
+
             double originX = (double)region.origin.x + (double)chunkX * profile.chunkSize;
             double originZ = (double)region.origin.z + (double)chunkZ * profile.chunkSize;
-            int last = profile.heightmapResolution - 1;
-
-            for (int z = 0; z <= last; z++)
-            for (int x = 0; x <= last; x++)
-            {
-                double worldX = originX + profile.chunkSize * x / last;
-                double worldZ = originZ + profile.chunkSize * z / last;
-                float elevation = EvaluateElevation(profile, worldX, worldZ);
-                elevation = CarveRivers(rivers, worldX, worldZ, elevation);
-                elevation = CarveLakes(lakes, worldX, worldZ, elevation);
-                heightmap[z, x] = Mathf.Clamp01(elevation / profile.verticalSize);
-            }
+            float[,] heightmap = WorldSampler.SampleChunkHeightmap(
+                samplerProfile, region.origin.x, region.origin.z, chunkX, chunkZ,
+                riverSpecs, lakeSpecs, roads, pads);
             data.SetHeights(0, 0, heightmap);
             ApplyCaveEntrances(data, region, caves, originX, originZ);
             ApplyBiomeLayers(data, profile, originX, originZ);
+            ApplyRoadSplatLayer(data, profile, originX, originZ, roads);
             ApplyVegetation(data, profile, originX, originZ, chunkX, chunkZ);
 
             string path = $"{assetFolder}/TerrainData_{chunkX}_{chunkZ}.asset";
             AssetDatabase.CreateAsset(data, AssetDatabase.GenerateUniqueAssetPath(path));
             return data;
+        }
+
+        static void ApplyRoadSplatLayer(TerrainData data, WorldBuilderProfile profile, double originX, double originZ, List<BakedRoadPath> roads)
+        {
+            if (profile.roadTerrainLayer == null || roads == null || roads.Count == 0) return;
+            int roadLayerIndex = Array.IndexOf(data.terrainLayers, profile.roadTerrainLayer);
+            if (roadLayerIndex < 0) return;
+
+            int width = data.alphamapWidth;
+            int height = data.alphamapHeight;
+            int layerCount = data.terrainLayers.Length;
+            float[,,] maps = data.GetAlphamaps(0, 0, width, height);
+            bool modified = false;
+            for (int z = 0; z < height; z++)
+            for (int x = 0; x < width; x++)
+            {
+                double wx = originX + (double)x / Math.Max(1, width - 1) * profile.chunkSize;
+                double wz = originZ + (double)z / Math.Max(1, height - 1) * profile.chunkSize;
+                float weight = WorldRoadPlanner.EvaluateRoadWeight(roads, wx, wz);
+                if (weight <= 0.001f) continue;
+                for (int layer = 0; layer < layerCount; layer++)
+                    maps[z, x, layer] = layer == roadLayerIndex
+                        ? Mathf.Lerp(maps[z, x, layer], 1f, weight)
+                        : maps[z, x, layer] * (1f - weight);
+                NormalizeSplat(maps, z, x, layerCount);
+                modified = true;
+            }
+            if (modified) data.SetAlphamaps(0, 0, maps);
+        }
+
+        internal static void CreateRoadMeshes(WorldRegion region, List<BakedRoadPath> roads, Transform parent, string assetFolder)
+        {
+            if (roads == null || roads.Count == 0) return;
+            foreach (BakedRoadPath road in roads)
+            {
+                if (road == null || road.Samples == null || road.Samples.Count < 2) continue;
+                var vertices = new List<Vector3>();
+                var uvs = new List<Vector2>();
+                var triangles = new List<int>();
+                float distAlong = 0f;
+                for (int i = 0; i < road.Samples.Count; i++)
+                {
+                    BakedRoadSample sample = road.Samples[i];
+                    if (i > 0)
+                    {
+                        double dx = sample.X - road.Samples[i - 1].X;
+                        double dz = sample.Z - road.Samples[i - 1].Z;
+                        distAlong += (float)Math.Sqrt(dx * dx + dz * dz);
+                    }
+                    BakedRoadSample prev = road.Samples[Math.Max(0, i - 1)];
+                    BakedRoadSample next = road.Samples[Math.Min(road.Samples.Count - 1, i + 1)];
+                    Vector2 dir = new Vector2((float)(next.X - prev.X), (float)(next.Z - prev.Z));
+                    if (dir.sqrMagnitude < 0.0001f) continue;
+                    dir.Normalize();
+                    Vector2 side = new Vector2(-dir.y, dir.x) * (road.Width * 0.5f);
+                    float y = region.origin.y + sample.Elevation + road.CrownOffset;
+                    vertices.Add(new Vector3((float)sample.X - side.x, y, (float)sample.Z - side.y));
+                    vertices.Add(new Vector3((float)sample.X + side.x, y, (float)sample.Z + side.y));
+                    float v = distAlong / Math.Max(1f, road.Width);
+                    uvs.Add(new Vector2(0f, v));
+                    uvs.Add(new Vector2(1f, v));
+                    if (i > 0)
+                    {
+                        int first = vertices.Count - 4;
+                        triangles.Add(first); triangles.Add(first + 2); triangles.Add(first + 1);
+                        triangles.Add(first + 1); triangles.Add(first + 2); triangles.Add(first + 3);
+                    }
+                }
+                if (vertices.Count < 4) continue;
+                var mesh = new Mesh { name = "Generated Road " + road.Id };
+                mesh.SetVertices(vertices);
+                mesh.SetUVs(0, uvs);
+                mesh.SetTriangles(triangles, 0);
+                mesh.RecalculateNormals();
+                mesh.RecalculateBounds();
+                AssetDatabase.CreateAsset(mesh, AssetDatabase.GenerateUniqueAssetPath(assetFolder + "/Road_" + Sanitize(road.Id) + ".asset"));
+                var roadObject = new GameObject("Road_" + Sanitize(road.Id));
+                Undo.RegisterCreatedObjectUndo(roadObject, "Create generated road");
+                roadObject.transform.SetParent(parent, false);
+                roadObject.AddComponent<MeshFilter>().sharedMesh = mesh;
+                MeshRenderer renderer = roadObject.AddComponent<MeshRenderer>();
+                if (region.profile.roadMaterial != null) renderer.sharedMaterial = region.profile.roadMaterial;
+                roadObject.AddComponent<MeshCollider>().sharedMesh = mesh;
+            }
+        }
+
+        internal static void CreateBuildingPadMarkers(WorldRegion region, List<ResolvedBuildingPad> pads, Transform parent)
+        {
+            if (pads == null || pads.Count == 0) return;
+            foreach (ResolvedBuildingPad pad in pads)
+            {
+                if (pad == null || !pad.IsValid) continue;
+                GameObject markerObj;
+                if (region.profile.buildingPadMarkerPrefab != null)
+                {
+                    markerObj = (GameObject)PrefabUtility.InstantiatePrefab(region.profile.buildingPadMarkerPrefab);
+                    Undo.RegisterCreatedObjectUndo(markerObj, "Create building pad marker");
+                }
+                else
+                {
+                    markerObj = new GameObject();
+                    Undo.RegisterCreatedObjectUndo(markerObj, "Create building pad marker");
+                }
+                markerObj.name = "BuildingPad_" + Sanitize(pad.Id);
+                markerObj.transform.SetParent(parent, false);
+                markerObj.transform.position = new Vector3((float)pad.Center.X, region.origin.y + pad.TargetElevation, (float)pad.Center.Z);
+                markerObj.transform.rotation = Quaternion.Euler(0f, pad.RotationDegrees, 0f);
+            }
+        }
+
+        static List<WorldRiverSpec> ToRiverSpecs(List<WorldPolyline> rivers)
+        {
+            var result = new List<WorldRiverSpec>();
+            if (rivers == null) return result;
+            foreach (WorldPolyline river in rivers)
+            {
+                if (river == null || river.points == null) continue;
+                var spec = new WorldRiverSpec { Width = river.width, Depth = river.depth };
+                foreach (Vector2 p in river.points) spec.Points.Add(new WorldPoint2(p.x, p.y));
+                result.Add(spec);
+            }
+            return result;
+        }
+
+        static List<WorldLakeSpec> ToLakeSpecs(List<WorldLake> lakes)
+        {
+            var result = new List<WorldLakeSpec>();
+            if (lakes == null) return result;
+            foreach (WorldLake lake in lakes)
+            {
+                if (lake == null) continue;
+                result.Add(new WorldLakeSpec { Center = new WorldPoint2(lake.center.x, lake.center.y), Radius = lake.radius, Depth = lake.depth });
+            }
+            return result;
+        }
+
+        static List<WorldRoadSpec> ToRoadSpecs(List<WorldRoad> roads)
+        {
+            var result = new List<WorldRoadSpec>();
+            if (roads == null) return result;
+            foreach (WorldRoad road in roads)
+            {
+                if (road == null || road.controlPoints == null) continue;
+                var spec = new WorldRoadSpec
+                {
+                    Id = road.id,
+                    Width = road.width,
+                    BlendWidth = road.blendWidth,
+                    MaxSlopeDegrees = road.maxSlopeDegrees,
+                    FlattenStrength = road.flattenStrength,
+                    SubdivisionsPerSegment = road.subdivisionsPerSegment,
+                    CrownOffset = road.crownOffset
+                };
+                foreach (Vector2 p in road.controlPoints) spec.ControlPoints.Add(new WorldPoint2(p.x, p.y));
+                result.Add(spec);
+            }
+            return result;
+        }
+
+        static List<WorldBuildingPadSpec> ToPadSpecs(List<WorldBuildingPad> pads)
+        {
+            var result = new List<WorldBuildingPadSpec>();
+            if (pads == null) return result;
+            foreach (WorldBuildingPad pad in pads)
+            {
+                if (pad == null) continue;
+                result.Add(new WorldBuildingPadSpec
+                {
+                    Id = pad.id,
+                    Center = new WorldPoint2(pad.center.x, pad.center.y),
+                    WidthX = pad.widthX,
+                    DepthZ = pad.depthZ,
+                    RotationDegrees = pad.rotationDegrees,
+                    BlendWidth = pad.blendWidth,
+                    MaxSlopeDegrees = pad.maxSlopeDegrees,
+                    HasExplicitHeight = pad.hasExplicitHeight,
+                    TargetElevation = pad.targetElevation
+                });
+            }
+            return result;
         }
 
         static void ApplyBiomeLayers(TerrainData data, WorldBuilderProfile profile, double originX, double originZ)
@@ -504,68 +834,13 @@ namespace ROH.WorldBuilder.Editor
             data.treeInstances = instances.ToArray();
         }
 
-        static float EvaluateElevation(WorldBuilderProfile profile, double worldX, double worldZ)
-        {
-            float broad = Fractal(profile, worldX, worldZ, profile.noiseScale, 101);
-            float detail = Fractal(profile, worldX, worldZ, profile.noiseScale * 0.19f, 211);
-            float ridge = 1f - Mathf.Abs(2f * broad - 1f);
-            float normalized = Mathf.Lerp(broad, ridge, profile.mountainRidge);
-            normalized = Mathf.Lerp(normalized, detail, profile.landformDetail * 0.22f);
-            if (profile.landform != WorldLandform.Noise)
-            {
-                float radius = Mathf.Max(1f, profile.islandRadius);
-                float distance;
-                if (profile.landform == WorldLandform.Archipelago)
-                {
-                    double spacing = radius * 2.4d;
-                    long cellX = (long)Math.Floor((worldX - profile.islandCenter.x) / spacing);
-                    long cellZ = (long)Math.Floor((worldZ - profile.islandCenter.y) / spacing);
-                    double nearest = double.MaxValue;
-                    for (long z = cellZ - 1; z <= cellZ + 1; z++)
-                    for (long x = cellX - 1; x <= cellX + 1; x++)
-                    {
-                        double centerX = profile.islandCenter.x + (x - 0.3d + Hash01(x, z, (uint)profile.seed + 1709u) * 0.6d) * spacing;
-                        double centerZ = profile.islandCenter.y + (z - 0.3d + Hash01(x, z, (uint)profile.seed + 1741u) * 0.6d) * spacing;
-                        nearest = Math.Min(nearest, Math.Sqrt((worldX - centerX) * (worldX - centerX) + (worldZ - centerZ) * (worldZ - centerZ)));
-                    }
-                    distance = (float)nearest;
-                }
-                else
-                {
-                    distance = Vector2.Distance(new Vector2((float)worldX, (float)worldZ), profile.islandCenter);
-                }
+        static float EvaluateElevation(WorldBuilderProfile profile, double worldX, double worldZ) =>
+            WorldSampler.EvaluateElevation(profile.ToSamplerProfile(), worldX, worldZ);
 
-                float coastNoise = (Fractal(profile, worldX, worldZ, radius * 0.22d, 1789) - 0.5f) * radius * 0.18f;
-                distance += coastNoise;
-                float landMask;
-                if (profile.landform == WorldLandform.Atoll)
-                {
-                    float inner = Mathf.SmoothStep(radius * 0.52f, radius * 0.66f, distance);
-                    float outer = 1f - Mathf.SmoothStep(radius * 0.92f, radius * 1.08f, distance);
-                    landMask = inner * outer;
-                }
-                else
-                {
-                    landMask = 1f - Mathf.SmoothStep(radius * 0.82f, radius * 1.08f, distance);
-                }
-                normalized = Mathf.Lerp(profile.shorelineHeight, normalized, landMask);
-            }
-            return profile.baseElevation + normalized * Mathf.Max(0f, profile.verticalSize - profile.baseElevation);
-        }
+        static float CarveRivers(List<WorldPolyline> rivers, double x, double z, float elevation) =>
+            WorldSampler.CarveRivers(ToRiverSpecs(rivers), x, z, elevation);
 
-        static float CarveRivers(List<WorldPolyline> rivers, double x, double z, float elevation)
-        {
-            foreach (WorldPolyline river in rivers)
-            {
-                float distance = DistanceToPolyline(river.points, (float)x, (float)z);
-                float normalized = Mathf.Clamp01(distance / Mathf.Max(0.1f, river.width * 0.5f));
-                float channel = 1f - Mathf.SmoothStep(0f, 1f, normalized);
-                elevation -= channel * river.depth;
-            }
-            return Mathf.Max(0f, elevation);
-        }
-
-        static void CreateRiverMeshes(WorldRegion region, List<WorldPolyline> rivers, List<WorldLake> lakes, Transform parent, List<Terrain> terrains, string assetFolder)
+        internal static void CreateRiverMeshes(WorldRegion region, List<WorldPolyline> rivers, List<WorldLake> lakes, Transform parent, List<Terrain> terrains, string assetFolder)
         {
             foreach (WorldPolyline river in rivers)
             {
@@ -630,7 +905,7 @@ namespace ROH.WorldBuilder.Editor
             }
         }
 
-        static void CreateOceanSurface(WorldRegion region, WorldBuilderProfile profile, Transform parent, List<Terrain> terrains, string assetFolder)
+        internal static void CreateOceanSurface(WorldRegion region, WorldBuilderProfile profile, Transform parent, List<Terrain> terrains, string assetFolder)
         {
             if (profile.landform == WorldLandform.Noise || terrains == null || terrains.Count == 0) return;
             float minX = float.MaxValue, minZ = float.MaxValue, maxX = float.MinValue, maxZ = float.MinValue;
@@ -732,7 +1007,7 @@ namespace ROH.WorldBuilder.Editor
             ocean.AddComponent<MeshRenderer>().sharedMaterial = material;
         }
 
-        static Material GetCaveMaterial(WorldBuilderProfile profile)
+        internal static Material GetCaveMaterial(WorldBuilderProfile profile)
         {
             if (profile.biomes == null) return null;
             foreach (WorldBiome biome in profile.biomes)
@@ -741,7 +1016,7 @@ namespace ROH.WorldBuilder.Editor
             return null;
         }
 
-        static void CreateCaveMeshes(List<WorldPolyline3D> caves, Transform parent, string assetFolder, Material caveMaterial)
+        internal static void CreateCaveMeshes(List<WorldPolyline3D> caves, Transform parent, string assetFolder, Material caveMaterial)
         {
             foreach (WorldPolyline3D cave in caves)
             {
@@ -924,9 +1199,9 @@ namespace ROH.WorldBuilder.Editor
             return FindBiome(biomes, temperature, moisture, elevation / profile.verticalSize);
         }
 
-        static int FloorDiv(int value, int divisor) => (int)Math.Floor((double)value / divisor);
+        static int FloorDiv(int value, int divisor) => WorldSampler.FloorDiv(value, divisor);
 
-        static void ConnectNeighbors(List<Terrain> terrains)
+        internal static void ConnectNeighbors(List<Terrain> terrains)
         {
             for (int i = 0; i < terrains.Count; i++)
             {
@@ -1092,18 +1367,8 @@ namespace ROH.WorldBuilder.Editor
             return rivers;
         }
 
-        static float CarveLakes(List<WorldLake> lakes, double x, double z, float elevation)
-        {
-            foreach (WorldLake lake in lakes)
-            {
-                if (lake == null) continue;
-                float distance = Vector2.Distance(new Vector2((float)x, (float)z), lake.center);
-                float normalized = Mathf.Clamp01(distance / Mathf.Max(1f, lake.radius));
-                float basin = 1f - Mathf.SmoothStep(0.65f, 1f, normalized);
-                elevation -= basin * lake.depth;
-            }
-            return Mathf.Max(0f, elevation);
-        }
+        static float CarveLakes(List<WorldLake> lakes, double x, double z, float elevation) =>
+            WorldSampler.CarveLakes(ToLakeSpecs(lakes), x, z, elevation);
 
         static float EstimateSlope(float[,] heights, float x, float z, float verticalSize, float horizontalSize)
         {
@@ -1177,45 +1442,12 @@ namespace ROH.WorldBuilder.Editor
             return inside;
         }
 
-        static float Fractal(WorldBuilderProfile profile, double x, double z, double scale, uint salt)
-        {
-            double amplitude = 1d, total = 0d, weight = 0d, frequency = 1d;
-            for (int i = 0; i < profile.noiseOctaves; i++)
-            {
-                total += (Noise(profile, x, z, scale / frequency, salt + (uint)i * 977u) - 0.5d) * amplitude;
-                weight += amplitude;
-                amplitude *= profile.persistence;
-                frequency *= profile.lacunarity;
-            }
-            return weight <= 0d ? 0.5f : Mathf.Clamp01((float)(0.5d + total / weight));
-        }
+        static float Noise(WorldBuilderProfile profile, double x, double z, double scale, uint salt) =>
+            WorldSampler.Noise(profile.ToSamplerProfile(), x, z, scale, salt);
 
-        static float Noise(WorldBuilderProfile profile, double x, double z, double scale, uint salt)
-        {
-            double sx = (x + profile.seed * 0.1231d) / Math.Max(0.001d, scale);
-            double sz = (z - profile.seed * 0.3187d) / Math.Max(0.001d, scale);
-            long ix = (long)Math.Floor(sx), iz = (long)Math.Floor(sz);
-            float fx = (float)(sx - ix), fz = (float)(sz - iz);
-            fx = fx * fx * (3f - 2f * fx);
-            fz = fz * fz * (3f - 2f * fz);
-            float a = Mathf.Lerp(Hash01(ix, iz, salt), Hash01(ix + 1, iz, salt), fx);
-            float b = Mathf.Lerp(Hash01(ix, iz + 1, salt), Hash01(ix + 1, iz + 1, salt), fx);
-            return Mathf.Lerp(a, b, fz);
-        }
+        static float Hash01(long x, long z, uint seed) => WorldSampler.Hash01(x, z, seed);
 
-        static float Hash01(long x, long z, uint seed) => (HashCode(x, z, seed) & 0x00ffffff) / 16777215f;
-
-        static int HashCode(long x, long z, uint seed)
-        {
-            unchecked
-            {
-                ulong h = (ulong)x * 0x9E3779B185EBCA87UL ^ (ulong)z * 0xC2B2AE3D27D4EB4FUL ^ seed;
-                h ^= h >> 30; h *= 0xBF58476D1CE4E5B9UL;
-                h ^= h >> 27; h *= 0x94D049BB133111EBUL;
-                h ^= h >> 31;
-                return (int)h;
-            }
-        }
+        static int HashCode(long x, long z, uint seed) => WorldSampler.HashCode(x, z, seed);
 
         static void ValidateProfile(WorldBuilderProfile profile)
         {

@@ -157,6 +157,24 @@ namespace ROH.WorldBuilder.Editor
 
             using (new EditorGUI.DisabledScope(region.profile == null))
             {
+                if (GUILayout.Button("Preview region (dry-run)"))
+                {
+                    try
+                    {
+                        var preview = WorldBuilderGenerator.PreviewRegion(region);
+                        report.Clear();
+                        report.Add($"PASS Preview: {preview.TotalChunks} chunks, elevation {preview.MinElevation:0.0}..{preview.MaxElevation:0.0} m, " +
+                                   $"roads {preview.TotalRoads} ({preview.UnwalkableRoadCount} steep), pads {preview.ValidPadCount} valid / {preview.RejectedPadCount} rejected.");
+                        foreach (string warning in preview.Warnings) report.Add(warning);
+                    }
+                    catch (System.Exception exception)
+                    {
+                        Debug.LogException(exception);
+                        report.Clear();
+                        report.Add("Preview failed: " + exception.Message);
+                    }
+                }
+
                 if (GUILayout.Button("Generate region chunks", GUILayout.Height(32)))
                 {
                     try
@@ -169,6 +187,29 @@ namespace ROH.WorldBuilder.Editor
                     {
                         Debug.LogException(exception);
                         report.Add("Generation failed: " + exception.Message);
+                    }
+                }
+
+                if (GUILayout.Button($"Generate region incrementally ({Mathf.Max(1, region.chunksPerBatch)} chunk/step)"))
+                {
+                    try
+                    {
+                        var session = WorldBuilderGenerator.StartIncremental(region, Mathf.Max(1, region.chunksPerBatch));
+                        int batches = 0;
+                        while (!session.IsComplete)
+                        {
+                            session.GenerateNextBatch();
+                            batches++;
+                        }
+                        GameObject root = session.FinalizeGeneration();
+                        report.Clear();
+                        report.Add($"PASS Generated incrementally in {batches} batch(es): {root.name}");
+                    }
+                    catch (System.Exception exception)
+                    {
+                        Debug.LogException(exception);
+                        report.Clear();
+                        report.Add("Incremental generation failed: " + exception.Message);
                     }
                 }
 

@@ -33,6 +33,11 @@
     <Compile Include="..\..\Unity\ReignOfHumanae.Unity\Assets\_ROH\World\ChunkStreamer.cs" Link="World\ChunkStreamer.cs" />
     <Compile Include="..\..\Unity\ReignOfHumanae.Unity\Assets\_ROH\World\ChunkWireCodec.cs" Link="World\ChunkWireCodec.cs" />
     <Compile Include="..\..\Unity\ReignOfHumanae.Unity\Assets\_ROH\World\ChunkWireMessages.cs" Link="World\ChunkWireMessages.cs" />
+    <Compile Include="..\..\Unity\ROH.WorldBuilder\Runtime\Core\WorldBuildingPadPlanner.cs" Link="WorldBuilder\WorldBuildingPadPlanner.cs" />
+    <Compile Include="..\..\Unity\ROH.WorldBuilder\Runtime\Core\WorldChunkPlanner.cs" Link="WorldBuilder\WorldChunkPlanner.cs" />
+    <Compile Include="..\..\Unity\ROH.WorldBuilder\Runtime\Core\WorldPrimitives.cs" Link="WorldBuilder\WorldPrimitives.cs" />
+    <Compile Include="..\..\Unity\ROH.WorldBuilder\Runtime\Core\WorldRoadPlanner.cs" Link="WorldBuilder\WorldRoadPlanner.cs" />
+    <Compile Include="..\..\Unity\ROH.WorldBuilder\Runtime\Core\WorldSampler.cs" Link="WorldBuilder\WorldSampler.cs" />
     <ProjectReference Include="..\..\Api\ROH.Api.Login\ROH.Api.Login.csproj" />
     <ProjectReference Include="..\..\Service\ROH.Service.World\ROH.Service.World.csproj" />
     <ProjectReference Include="..\..\Common\ROH.Contracts\ROH.Contracts.csproj" />
