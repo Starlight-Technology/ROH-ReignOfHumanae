@@ -572,3 +572,27 @@ dotnet test src/Test/ROH.Test/ROH.Test.csproj --no-restore -c Debug --filter "Fu
 ```
 
 Os 2/2 `LlmArchitectPlannerTests` passaram sem avisos CS.
+
+### Arquitetos culturais e simulação offline em 24/12/2026
+
+Os quatro perfis culturais (`Demon`, `Elven`, `Dwarven` e `Human`) reutilizam
+exatamente o mesmo `DeterministicArchitectPlanner`, `ArchitectExecutor` e
+`BuildingPipeline`, usando paletas distintas de prefabs e respeitando
+territórios protegidos entre si e de jogadores (ROH-015).
+
+Para ROH-016, `src/Service/ROH.Service.World/Simulation/LivingWorldSimulator.cs`
+implementa `LivingWorldSimulator` e `MongoSettlementStore` (`WMajority`): ticks
+abstratos idempotentes por `(settlementId, tickNumber)` que funcionam sem
+jogadores online, Unity ou LLM, coletam recursos proporcionalmente aos
+trabalhadores e aplicam reparos limitados por cota através da
+`BuildingPipeline`.
+
+Validação executada:
+
+```bash
+export PATH="$HOME/.dotnet:$PATH"
+bash scripts/roh-world-restart.sh -c Debug
+```
+
+A suíte `ROH.Test.World` passou 83/83 em Debug antes e depois de reiniciar o
+MongoDB.
