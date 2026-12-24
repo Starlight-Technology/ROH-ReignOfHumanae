@@ -36,6 +36,7 @@ public interface IBuildingStore
     Task<long> GetBalanceAsync(Guid ownerId, string worldId, string resourceId, CancellationToken token);
     Task<bool> TryDebitResourcesAsync(Guid ownerId, string worldId, IReadOnlyList<ResourceAmount> cost, CancellationToken token);
     Task CreditResourcesAsync(Guid ownerId, string worldId, IReadOnlyList<ResourceAmount> refund, CancellationToken token);
+    Task CreditResourcesOnceAsync(Guid ownerId, string worldId, IReadOnlyList<ResourceAmount> amounts, string operationId, CancellationToken token);
 
     Task<long> GetChunkRevisionAsync(string worldId, int baseVersion, int chunkX, int chunkZ, CancellationToken token);
     Task<IReadOnlyList<PlacedStructure>> ListChunkStructuresAsync(string worldId, int baseVersion, int chunkX, int chunkZ, bool includeRemoved, CancellationToken token);
@@ -87,7 +88,13 @@ public sealed class MongoBuildingStore : IBuildingStore
 
     private sealed record ChunkHeadDocument(string Id, string WorldId, int BaseVersion, int ChunkX, int ChunkZ, long Revision);
 
-    private sealed record WalletDocument(string Id, string OwnerId, string WorldId, Dictionary<string, long> Balances, long Revision);
+    private sealed record WalletDocument(
+        string Id,
+        string OwnerId,
+        string WorldId,
+        Dictionary<string, long> Balances,
+        long Revision,
+        string[] AppliedOperations);
 
     private sealed record ReceiptDocument(
         string Id,
@@ -162,7 +169,7 @@ public sealed class MongoBuildingStore : IBuildingStore
         if (doc is null)
         {
             var balances = new Dictionary<string, long>(StringComparer.Ordinal) { [resourceId] = Math.Max(0, amount) };
-            await _wallets.InsertOneAsync(new WalletDocument(id, ownerId.ToString("D"), worldId, balances, 1), cancellationToken: token).ConfigureAwait(false);
+            await _wallets.InsertOneAsync(new WalletDocument(id, ownerId.ToString("D"), worldId, balances, 1, []), cancellationToken: token).ConfigureAwait(false);
             return;
         }
         var update = Builders<WalletDocument>.Update
@@ -217,7 +224,7 @@ public sealed class MongoBuildingStore : IBuildingStore
             var balances = grouped.ToDictionary(g => g.ResourceId, g => g.Amount, StringComparer.Ordinal);
             try
             {
-                await _wallets.InsertOneAsync(new WalletDocument(id, ownerId.ToString("D"), worldId, balances, 1), cancellationToken: token).ConfigureAwait(false);
+                await _wallets.InsertOneAsync(new WalletDocument(id, ownerId.ToString("D"), worldId, balances, 1, []), cancellationToken: token).ConfigureAwait(false);
                 return;
             }
             catch (MongoWriteException ex) when (ex.WriteError.Category == ServerErrorCategory.DuplicateKey)
@@ -228,6 +235,55 @@ public sealed class MongoBuildingStore : IBuildingStore
         var updates = grouped.Select(g => Builders<WalletDocument>.Update.Inc($"Balances.{g.ResourceId}", g.Amount)).ToList();
         updates.Add(Builders<WalletDocument>.Update.Inc(d => d.Revision, 1L));
         await _wallets.UpdateOneAsync(d => d.Id == id, Builders<WalletDocument>.Update.Combine(updates), cancellationToken: token).ConfigureAwait(false);
+    }
+
+    public async Task CreditResourcesOnceAsync(Guid ownerId, string worldId, IReadOnlyList<ResourceAmount> amounts, string operationId, CancellationToken token)
+    {
+        if (string.IsNullOrWhiteSpace(operationId))
+            throw new ArgumentException("Operation id is required.", nameof(operationId));
+
+        var grouped = amounts.GroupBy(c => c.ResourceId, StringComparer.Ordinal)
+            .Select(g => new ResourceAmount(g.Key, g.Sum(x => x.Amount)))
+            .Where(g => g.Amount > 0)
+            .ToArray();
+        if (grouped.Length == 0) return;
+
+        string id = WalletId(worldId, ownerId);
+        for (int attempt = 0; attempt < 3; attempt++)
+        {
+            var filter = Builders<WalletDocument>.Filter.Eq(d => d.Id, id)
+                & Builders<WalletDocument>.Filter.Not(
+                    Builders<WalletDocument>.Filter.AnyEq(d => d.AppliedOperations, operationId));
+            var updates = grouped.Select(g => Builders<WalletDocument>.Update.Inc($"Balances.{g.ResourceId}", g.Amount)).ToList();
+            updates.Add(Builders<WalletDocument>.Update.Inc(d => d.Revision, 1L));
+            updates.Add(Builders<WalletDocument>.Update.AddToSet(d => d.AppliedOperations, operationId));
+            var result = await _wallets.UpdateOneAsync(filter, Builders<WalletDocument>.Update.Combine(updates), cancellationToken: token)
+                .ConfigureAwait(false);
+            if (result.MatchedCount == 1) return;
+
+            var existing = await _wallets.Find(d => d.Id == id).FirstOrDefaultAsync(token).ConfigureAwait(false);
+            if (existing is not null)
+            {
+                if (existing.AppliedOperations != null &&
+                    existing.AppliedOperations.Contains(operationId, StringComparer.Ordinal))
+                    return;
+                continue;
+            }
+
+            var balances = grouped.ToDictionary(g => g.ResourceId, g => g.Amount, StringComparer.Ordinal);
+            try
+            {
+                await _wallets.InsertOneAsync(
+                    new WalletDocument(id, ownerId.ToString("D"), worldId, balances, 1, [operationId]),
+                    cancellationToken: token).ConfigureAwait(false);
+                return;
+            }
+            catch (MongoWriteException ex) when (ex.WriteError.Category == ServerErrorCategory.DuplicateKey)
+            {
+                // Another writer created the wallet concurrently; retry the conditional update.
+            }
+        }
+        throw new InvalidOperationException($"Could not apply wallet operation '{operationId}' after bounded retries.");
     }
 
     public async Task<long> GetChunkRevisionAsync(string worldId, int baseVersion, int chunkX, int chunkZ, CancellationToken token)

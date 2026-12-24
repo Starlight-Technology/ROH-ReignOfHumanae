@@ -10,6 +10,7 @@ public sealed class InMemoryBuildingStore : IBuildingStore
     private readonly Dictionary<string, PlacedStructure> _structures = new(StringComparer.Ordinal);
     private readonly Dictionary<string, long> _heads = new(StringComparer.Ordinal);
     private readonly Dictionary<string, Dictionary<string, long>> _wallets = new(StringComparer.Ordinal);
+    private readonly HashSet<string> _appliedCreditOperations = new(StringComparer.Ordinal);
     private readonly Dictionary<string, BuildingAuditEntry> _receipts = new(StringComparer.Ordinal);
 
     private static string WalletId(string worldId, Guid ownerId) => $"{worldId}:{ownerId:D}";
@@ -93,6 +94,26 @@ public sealed class InMemoryBuildingStore : IBuildingStore
                 _wallets[id] = map = new(StringComparer.Ordinal);
             foreach (var item in refund)
                 if (item.Amount > 0) map[item.ResourceId] = map.GetValueOrDefault(item.ResourceId) + item.Amount;
+        }
+        return Task.CompletedTask;
+    }
+
+    public Task CreditResourcesOnceAsync(Guid ownerId, string worldId, IReadOnlyList<ResourceAmount> amounts, string operationId, CancellationToken token)
+    {
+        if (string.IsNullOrWhiteSpace(operationId))
+            throw new ArgumentException("Operation id is required.", nameof(operationId));
+        lock (_gate)
+        {
+            string operationKey = $"{worldId}:{ownerId:D}:{operationId}";
+            if (!_appliedCreditOperations.Add(operationKey)) return Task.CompletedTask;
+            string id = WalletId(worldId, ownerId);
+            if (!_wallets.TryGetValue(id, out var map))
+                _wallets[id] = map = new(StringComparer.Ordinal);
+            foreach (var group in amounts.GroupBy(a => a.ResourceId, StringComparer.Ordinal))
+            {
+                long total = group.Sum(a => a.Amount);
+                if (total > 0) map[group.Key] = map.GetValueOrDefault(group.Key) + total;
+            }
         }
         return Task.CompletedTask;
     }

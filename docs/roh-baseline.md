@@ -622,3 +622,56 @@ Bloqueadores externos restantes para a alpha jogável (exigem decisão/assets/ex
 - Exposição de transporte WebSocket/gRPC dedicado para as novas APIs de `BuildingPipeline`, `GameplayEngine`, `TerrainSandbox` e `ArchitectExecutor`.
 - Build reproduzível final do cliente Unity e roteiro de playtest humano.
 - Avisos preexistentes `NU1902`/`NU1903` de dependências NuGet.
+
+### Escala, coordenadas extensas e recuperação em 24/12/2026
+
+`MongoBuildingStore.CreditResourcesOnceAsync` registra `operationId` em
+`WalletDocument.AppliedOperations` com `AddToSet` condicional e retry limitado
+para créditos idempotentes, inclusive após falha ou reinício (ROH-018). O
+`MongoSettlementStore` passou a armazenar lease por tick (`ActiveTickNumber`,
+`ActiveLeaseOwner`, `ActiveLeaseExpiresUtc`), com aquisição exclusiva,
+expiração recuperável, liberação explícita e avanço CAS filtrado pelo owner e
+pelo tick. O `LivingWorldSimulator` usa esse lease, retorna `LeaseBusy` quando
+outro worker está ativo e repete o tick de forma segura após falha transitória:
+créditos usam operation ID determinístico e reparos usam `MutationId`
+determinístico por estrutura/tick, então um retry não duplica recursos nem
+reparos e respeita a cota `MaxRepairsPerTick`.
+
+`ScaleAndRecoveryTests` adiciona benchmarks smoke por região, lote de 64
+construções, coordenadas distantes e mapeamento exato de chunks; os testes de
+`CulturalArchitectsAndSimulationTests` cobrem retry após falha de avanço, lease
+ocupado, expiração com fencing de owner e persistência Mongo antes/depois de
+reinício.
+
+Validação executada:
+
+```bash
+export PATH="$HOME/.dotnet:$PATH"
+dotnet test src/Test/ROH.Test/ROH.Test.csproj --no-restore -c Debug \
+  --filter "FullyQualifiedName~ScaleAndRecoveryTests" \
+  --logger "console;verbosity=detailed"
+bash scripts/roh-world-restart.sh -c Debug --no-restore
+bash scripts/roh-realtime-smoke.sh --restart --no-restore -c Debug
+bash scripts/roh-realtime-smoke.sh --restart --no-restore -c Release
+```
+
+Resultados observados:
+- `ScaleAndRecoveryTests`: `3/3`. Benchmark local: região `4x4` (16 chunks)
+  em `3,8 ms`; `12x12` (144 chunks) em `2,4 ms`; `20x20` (400 chunks) em
+  `6,5 ms`; lote de 64 construções em `16,1 ms` (~`3976/s`). São smoke tests
+  locais para detectar regressões grosseiras, não prova de capacidade de
+  produção.
+- `scripts/roh-world-restart.sh -c Debug --no-restore`: suíte `ROH.Test.World`
+  `89/89` antes e `89/89` depois de reiniciar o MongoDB descartável.
+- `scripts/roh-realtime-smoke.sh --restart --no-restore -c Debug`: backend
+  `210/210` antes e `210/210` depois de reiniciar MongoDB e PostgreSQL
+  descartáveis.
+- `scripts/roh-realtime-smoke.sh --restart --no-restore -c Release`: backend
+  `210/210` antes e `210/210` depois do reinício.
+
+Limites conhecidos: o lease cobre um tick lógico por assentamento, não uma
+transação distribuída completa entre carteira, construções e estado do
+assentamento; falhas entre efeitos e avanço são reparadas por idempotência e
+retry limitado. Coordenadas extremas foram verificadas no núcleo determinístico
+e no pipeline de construção; a cena Unity/HDRP e o transporte dedicado das
+novas APIs continuam pendentes da validação de ROH-014.

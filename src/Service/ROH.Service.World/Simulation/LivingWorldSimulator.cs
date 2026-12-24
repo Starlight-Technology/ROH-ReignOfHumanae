@@ -30,12 +30,18 @@ public sealed record SettlementTickReport(
     long WoodGathered,
     long StoneGathered,
     int RepairsApplied,
-    int RepairsDeferred);
+    int RepairsDeferred,
+    bool LeaseBusy = false);
 
 public interface ISettlementStore
 {
     Task SaveAsync(SettlementState state, CancellationToken token);
     Task<SettlementState?> GetAsync(string settlementId, CancellationToken token);
+    Task<bool> TryAcquireTickLeaseAsync(string settlementId, long tickNumber, string leaseOwner,
+        DateTime nowUtc, TimeSpan duration, CancellationToken token);
+    Task ReleaseTickLeaseAsync(string settlementId, long tickNumber, string leaseOwner, CancellationToken token);
+    Task<bool> TryAdvanceTickAsync(string settlementId, long expectedLastProcessedTick, long tickNumber,
+        string leaseOwner, long woodGathered, long stoneGathered, int repairsApplied, CancellationToken token);
 }
 
 public sealed class MongoSettlementStore : ISettlementStore
@@ -43,7 +49,8 @@ public sealed class MongoSettlementStore : ISettlementStore
     private sealed record SettlementDoc(
         string Id, string WorldId, int BaseVersion, string ClaimId, string OwnerId, ArchitectCulture Culture,
         int ChunkX, int ChunkZ, int WorkerCount, long WoodPerWorkerPerTick, long StonePerWorkerPerTick,
-        int MaxRepairsPerTick, long LastProcessedTick, long TotalWoodGathered, long TotalStoneGathered, int TotalRepairsApplied);
+        int MaxRepairsPerTick, long LastProcessedTick, long TotalWoodGathered, long TotalStoneGathered,
+        int TotalRepairsApplied, long ActiveTickNumber, string? ActiveLeaseOwner, DateTime? ActiveLeaseExpiresUtc);
 
     private readonly IMongoCollection<SettlementDoc> _collection;
 
@@ -56,7 +63,8 @@ public sealed class MongoSettlementStore : ISettlementStore
     {
         var doc = new SettlementDoc(s.SettlementId, s.WorldId, s.BaseVersion, s.ClaimId, s.OwnerId.ToString("D"),
             s.Culture, s.ChunkX, s.ChunkZ, s.WorkerCount, s.WoodPerWorkerPerTick, s.StonePerWorkerPerTick,
-            s.MaxRepairsPerTick, s.LastProcessedTick, s.TotalWoodGathered, s.TotalStoneGathered, s.TotalRepairsApplied);
+            s.MaxRepairsPerTick, s.LastProcessedTick, s.TotalWoodGathered, s.TotalStoneGathered, s.TotalRepairsApplied,
+            0, null, null);
         await _collection.ReplaceOneAsync(d => d.Id == doc.Id, doc, new ReplaceOptions { IsUpsert = true }, token).ConfigureAwait(false);
     }
 
@@ -68,24 +76,94 @@ public sealed class MongoSettlementStore : ISettlementStore
             d.ChunkX, d.ChunkZ, d.WorkerCount, d.WoodPerWorkerPerTick, d.StonePerWorkerPerTick,
             d.MaxRepairsPerTick, d.LastProcessedTick, d.TotalWoodGathered, d.TotalStoneGathered, d.TotalRepairsApplied);
     }
+
+    public async Task<bool> TryAcquireTickLeaseAsync(string settlementId, long tickNumber, string leaseOwner,
+        DateTime nowUtc, TimeSpan duration, CancellationToken token)
+    {
+        if (string.IsNullOrWhiteSpace(leaseOwner))
+            throw new ArgumentException("A lease owner is required.", nameof(leaseOwner));
+        if (duration <= TimeSpan.Zero)
+            throw new ArgumentOutOfRangeException(nameof(duration));
+        if (tickNumber <= 0)
+            throw new ArgumentOutOfRangeException(nameof(tickNumber));
+
+        DateTime now = nowUtc.ToUniversalTime();
+        DateTime expires = now.Add(duration);
+        var available = Builders<SettlementDoc>.Filter.Or(
+            Builders<SettlementDoc>.Filter.Eq(d => d.ActiveLeaseOwner, null),
+            Builders<SettlementDoc>.Filter.Lte(d => d.ActiveLeaseExpiresUtc, now));
+        var filter = Builders<SettlementDoc>.Filter.Eq(d => d.Id, settlementId)
+            & Builders<SettlementDoc>.Filter.Lt(d => d.LastProcessedTick, tickNumber)
+            & available;
+        var update = Builders<SettlementDoc>.Update
+            .Set(d => d.ActiveTickNumber, tickNumber)
+            .Set(d => d.ActiveLeaseOwner, leaseOwner)
+            .Set(d => d.ActiveLeaseExpiresUtc, expires);
+        var result = await _collection.UpdateOneAsync(filter, update, cancellationToken: token).ConfigureAwait(false);
+        return result.MatchedCount == 1;
+    }
+
+    public async Task ReleaseTickLeaseAsync(string settlementId, long tickNumber, string leaseOwner, CancellationToken token)
+    {
+        var filter = Builders<SettlementDoc>.Filter.Eq(d => d.Id, settlementId)
+            & Builders<SettlementDoc>.Filter.Eq(d => d.ActiveTickNumber, tickNumber)
+            & Builders<SettlementDoc>.Filter.Eq(d => d.ActiveLeaseOwner, leaseOwner);
+        var update = Builders<SettlementDoc>.Update
+            .Set(d => d.ActiveTickNumber, 0)
+            .Unset(d => d.ActiveLeaseOwner)
+            .Unset(d => d.ActiveLeaseExpiresUtc);
+        await _collection.UpdateOneAsync(filter, update, cancellationToken: token).ConfigureAwait(false);
+    }
+
+    public async Task<bool> TryAdvanceTickAsync(string settlementId, long expectedLastProcessedTick, long tickNumber,
+        string leaseOwner, long woodGathered, long stoneGathered, int repairsApplied, CancellationToken token)
+    {
+        var filter = Builders<SettlementDoc>.Filter.Eq(d => d.Id, settlementId)
+            & Builders<SettlementDoc>.Filter.Eq(d => d.LastProcessedTick, expectedLastProcessedTick)
+            & Builders<SettlementDoc>.Filter.Eq(d => d.ActiveTickNumber, tickNumber)
+            & Builders<SettlementDoc>.Filter.Eq(d => d.ActiveLeaseOwner, leaseOwner);
+        var update = Builders<SettlementDoc>.Update
+            .Set(d => d.LastProcessedTick, tickNumber)
+            .Inc(d => d.TotalWoodGathered, woodGathered)
+            .Inc(d => d.TotalStoneGathered, stoneGathered)
+            .Inc(d => d.TotalRepairsApplied, repairsApplied)
+            .Set(d => d.ActiveTickNumber, 0)
+            .Unset(d => d.ActiveLeaseOwner)
+            .Unset(d => d.ActiveLeaseExpiresUtc);
+        var result = await _collection.UpdateOneAsync(filter, update, cancellationToken: token).ConfigureAwait(false);
+        return result.MatchedCount == 1;
+    }
 }
 
 /// <summary>
 /// Bounded, idempotent abstract simulation tick for unloaded/offline settlements.
 /// Gathers worker resources and repairs damaged structures through the shared
-/// BuildingPipeline without requiring online players, Unity, or an LLM.
+/// BuildingPipeline. A per-tick lease limits concurrent workers per settlement,
+/// while deterministic operation IDs and CAS advancement make retries after a
+/// crash safe. Expired leases can be reclaimed by another worker after timeout.
 /// </summary>
 public sealed class LivingWorldSimulator
 {
     private readonly ISettlementStore _settlements;
     private readonly IBuildingStore _buildings;
     private readonly BuildingPipeline _pipeline;
+    private readonly TimeProvider _clock;
+    private readonly TimeSpan _leaseDuration;
 
-    public LivingWorldSimulator(ISettlementStore settlements, IBuildingStore buildings, BuildingPipeline pipeline)
+    public LivingWorldSimulator(
+        ISettlementStore settlements,
+        IBuildingStore buildings,
+        BuildingPipeline pipeline,
+        TimeProvider? clock = null,
+        TimeSpan? leaseDuration = null)
     {
         _settlements = settlements ?? throw new ArgumentNullException(nameof(settlements));
         _buildings = buildings ?? throw new ArgumentNullException(nameof(buildings));
         _pipeline = pipeline ?? throw new ArgumentNullException(nameof(pipeline));
+        _clock = clock ?? TimeProvider.System;
+        _leaseDuration = leaseDuration ?? TimeSpan.FromSeconds(30);
+        if (_leaseDuration <= TimeSpan.Zero)
+            throw new ArgumentOutOfRangeException(nameof(leaseDuration), "Lease duration must be positive.");
     }
 
     public async Task<SettlementTickReport> AdvanceTickAsync(string settlementId, long tickNumber, CancellationToken token)
@@ -99,50 +177,106 @@ public sealed class LivingWorldSimulator
         if (tickNumber <= state.LastProcessedTick)
             return new SettlementTickReport(settlementId, tickNumber, true, 0, 0, 0, 0);
 
-        int workers = Math.Max(0, state.WorkerCount);
-        long wood = Math.Max(0, state.WoodPerWorkerPerTick) * workers;
-        long stone = Math.Max(0, state.StonePerWorkerPerTick) * workers;
-
-        var gathered = new List<ResourceAmount>();
-        if (wood > 0) gathered.Add(new ResourceAmount("wood", wood));
-        if (stone > 0) gathered.Add(new ResourceAmount("stone", stone));
-        if (gathered.Count > 0)
-            await _buildings.CreditResourcesAsync(state.OwnerId, state.WorldId, gathered, token).ConfigureAwait(false);
-
-        var structures = await _buildings.ListClaimStructuresAsync(state.ClaimId, includeRemoved: false, token).ConfigureAwait(false);
-        var damaged = structures.Where(s => s.Health < s.MaxHealth).OrderBy(s => s.Health).ToArray();
-        var actor = new BuildingActor(state.OwnerId, state.WorldId, BuildingActorRole.NpcArchitect, 0, 0, 0);
-
-        int repairsApplied = 0;
-        int repairsDeferred = 0;
-        int budget = Math.Max(0, state.MaxRepairsPerTick);
-
-        foreach (var target in damaged)
+        string leaseOwner = Guid.NewGuid().ToString("N");
+        DateTime nowUtc = _clock.GetUtcNow().UtcDateTime;
+        if (!await _settlements.TryAcquireTickLeaseAsync(settlementId, tickNumber, leaseOwner, nowUtc, _leaseDuration, token)
+                .ConfigureAwait(false))
         {
-            if (repairsApplied >= budget)
-            {
-                repairsDeferred++;
-                continue;
-            }
-            long rev = await _buildings.GetChunkRevisionAsync(target.WorldId, target.BaseVersion, target.ChunkX, target.ChunkZ, token).ConfigureAwait(false);
-            var mutationId = DeterministicArchitectPlanner.DeterministicId($"tick:{settlementId}:{tickNumber}", 0, repairsApplied);
-            var cmd = new BuildingCommand(mutationId, BuildingCommandType.Repair, rev, null, target.StructureId,
-                target.ChunkX, target.ChunkZ, target.LocalX, target.Y, target.LocalZ, target.RotationDegrees);
-            var receipt = await _pipeline.ExecuteAsync(actor, cmd, token).ConfigureAwait(false);
-            if (receipt.Status == BuildingStatus.Applied)
-                repairsApplied++;
-            else
-                repairsDeferred++;
+            var latest = await _settlements.GetAsync(settlementId, token).ConfigureAwait(false)
+                ?? throw new KeyNotFoundException($"Settlement '{settlementId}' not found.");
+            if (tickNumber <= latest.LastProcessedTick)
+                return new SettlementTickReport(settlementId, tickNumber, true, 0, 0, 0, 0);
+            return new SettlementTickReport(settlementId, tickNumber, false, 0, 0, 0, 0, LeaseBusy: true);
         }
 
-        await _settlements.SaveAsync(state with
+        bool leaseResolved = false;
+        try
         {
-            LastProcessedTick = tickNumber,
-            TotalWoodGathered = state.TotalWoodGathered + wood,
-            TotalStoneGathered = state.TotalStoneGathered + stone,
-            TotalRepairsApplied = state.TotalRepairsApplied + repairsApplied
-        }, token).ConfigureAwait(false);
+            int workers = Math.Max(0, state.WorkerCount);
+            long wood = Math.Max(0, state.WoodPerWorkerPerTick) * workers;
+            long stone = Math.Max(0, state.StonePerWorkerPerTick) * workers;
 
-        return new SettlementTickReport(settlementId, tickNumber, false, wood, stone, repairsApplied, repairsDeferred);
+            var gathered = new List<ResourceAmount>();
+            if (wood > 0) gathered.Add(new ResourceAmount("wood", wood));
+            if (stone > 0) gathered.Add(new ResourceAmount("stone", stone));
+            if (gathered.Count > 0)
+            {
+                string gatherOperationId = $"settlement:{settlementId}:tick:{tickNumber}:gather";
+                await _buildings.CreditResourcesOnceAsync(state.OwnerId, state.WorldId, gathered, gatherOperationId, token)
+                    .ConfigureAwait(false);
+            }
+
+            var structures = (await _buildings.ListClaimStructuresAsync(state.ClaimId, includeRemoved: false, token)
+                    .ConfigureAwait(false))
+                .OrderBy(s => s.StructureId, StringComparer.Ordinal)
+                .ToArray();
+            var actor = new BuildingActor(state.OwnerId, state.WorldId, BuildingActorRole.NpcArchitect, 0, 0, 0);
+
+            int repairsApplied = 0;
+            int repairsDeferred = 0;
+            int budget = Math.Max(0, state.MaxRepairsPerTick);
+
+            foreach (var target in structures)
+            {
+                Guid mutationId = DeterministicArchitectPlanner.DeterministicId(
+                    $"tick:{settlementId}:{tickNumber}:structure:{target.StructureId}", 0, 0);
+                var previousReceipt = await _buildings.FindReceiptAsync(target.WorldId, target.BaseVersion,
+                    mutationId.ToString("D"), token).ConfigureAwait(false);
+                if (previousReceipt is not null)
+                {
+                    // A retry after a crash must count already-applied repairs against this tick's quota.
+                    repairsApplied++;
+                    continue;
+                }
+                if (target.Health >= target.MaxHealth) continue;
+                if (repairsApplied >= budget)
+                {
+                    repairsDeferred++;
+                    continue;
+                }
+                long rev = await _buildings.GetChunkRevisionAsync(target.WorldId, target.BaseVersion, target.ChunkX, target.ChunkZ, token).ConfigureAwait(false);
+                var cmd = new BuildingCommand(mutationId, BuildingCommandType.Repair, rev, null, target.StructureId,
+                    target.ChunkX, target.ChunkZ, target.LocalX, target.Y, target.LocalZ, target.RotationDegrees);
+                var receipt = await _pipeline.ExecuteAsync(actor, cmd, token).ConfigureAwait(false);
+                if (receipt.Status == BuildingStatus.Applied || receipt.Status == BuildingStatus.Replayed)
+                    repairsApplied++;
+                else
+                    repairsDeferred++;
+            }
+
+            for (int attempt = 0; attempt < 4; attempt++)
+            {
+                if (await _settlements.TryAdvanceTickAsync(settlementId, state.LastProcessedTick, tickNumber,
+                        leaseOwner, wood, stone, repairsApplied, token).ConfigureAwait(false))
+                {
+                    leaseResolved = true;
+                    return new SettlementTickReport(settlementId, tickNumber, false, wood, stone, repairsApplied, repairsDeferred);
+                }
+
+                state = await _settlements.GetAsync(settlementId, token).ConfigureAwait(false)
+                    ?? throw new KeyNotFoundException($"Settlement '{settlementId}' not found.");
+                if (tickNumber <= state.LastProcessedTick)
+                {
+                    leaseResolved = true;
+                    return new SettlementTickReport(settlementId, tickNumber, true, 0, 0, 0, 0);
+                }
+            }
+            throw new InvalidOperationException($"Could not advance settlement '{settlementId}' tick {tickNumber} after bounded retries.");
+        }
+        finally
+        {
+            if (!leaseResolved)
+            {
+                try
+                {
+                    await _settlements.ReleaseTickLeaseAsync(settlementId, tickNumber, leaseOwner, CancellationToken.None)
+                        .ConfigureAwait(false);
+                }
+                catch
+                {
+                    // Lease expiration remains the recovery fallback if an explicit release fails.
+                }
+            }
+        }
     }
 }
