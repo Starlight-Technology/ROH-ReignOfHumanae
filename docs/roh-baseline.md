@@ -509,3 +509,27 @@ dotnet test src/Test/ROH.Test/ROH.Test.csproj --no-restore -c Debug --filter "Fu
 
 Os 3/3 `EditorBridgeTests` passaram sem avisos CS e o pacote Unity compilou com
 0 erros CS.
+
+### Loop mínimo de gameplay em 24/12/2026
+
+`src/Common/ROH.StandardModels/Gameplay/GameplayContracts.cs` define itens,
+slots, drops, definições de missão e resultados de combate. Em
+`src/Service/ROH.Service.World/Gameplay/`, `GameplayEngine` implementa a lógica
+autoritativa no servidor (nunca confia em dano, HP, XP ou loot do cliente):
+alcance melee, cooldown, recibos idempotentes, XP/level-up, loot determinístico,
+equipamento de arma/armadura, consumível de cura, respawn por tempo e máquina
+de estados de missão (`NotStarted -> Active -> ReadyToTurnIn -> Completed`).
+`MongoGameplayStore` persiste personagens, criaturas e recibos com
+`WriteConcern.WMajority`.
+
+Validação executada:
+
+```bash
+export PATH="$HOME/.dotnet:$PATH"
+bash scripts/roh-world-restart.sh -c Debug
+```
+
+A suíte `ROH.Test.World` passou 76/76 em Debug antes e depois de reiniciar o
+MongoDB, confirmando persistência de XP, inventário, progresso da missão e
+estado de criatura derrotada após reinício. Faltam exposição no transporte
+realtime, HUD/animações no cliente Unity e balanceamento/lore canônicos.
