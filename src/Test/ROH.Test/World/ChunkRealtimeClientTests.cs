@@ -257,4 +257,24 @@ public class ChunkRealtimeClientTests
         Assert.Empty(view);
         Assert.Equal(0, h.Client.Process(1));
     }
+
+    [Fact]
+    public void HasPendingRequestForTracksInFlightChunkRequest()
+    {
+        var h = new Harness();
+        var chunk = new ChunkCoord(0, -1);
+        var other = new ChunkCoord(1, 0);
+        h.Client.SetInterest([chunk, other]);
+        h.Client.OnConnected();
+
+        Assert.True(h.Session.HasPendingRequestFor(chunk));
+        Assert.True(h.Session.HasPendingRequestFor(other));
+
+        var first = DequeueSync(h.Client);
+        Assert.True(h.Client.TryHandleMessage(ChunkWireCodec.PageEvent,
+            Page(first.RequestId, ChunkStatus.Snapshot, null, 0, 0, 0), out var outcome));
+        Assert.Equal(ChunkClientOutcome.Applied, outcome);
+        Assert.False(h.Session.HasPendingRequestFor(new ChunkCoord(first.X, first.Z)));
+        Assert.True(h.Session.HasPendingRequestFor(other));
+    }
 }

@@ -181,6 +181,127 @@ public sealed class ChunkPrefabPlayModeTests
         }
     }
 
+    [UnityTest]
+    public IEnumerator TwoClientsConvergeOnNegativeChunkHouseAndWallAndRecoverOnReconnect()
+    {
+        Assert.IsTrue(Application.isPlaying);
+        string housePath = AssetDatabase.GenerateUniqueAssetPath("Assets/ROHTestHouse.prefab");
+        string wallPath = AssetDatabase.GenerateUniqueAssetPath("Assets/ROHTestWall.prefab");
+        var houseSrc = new GameObject("TestHouse");
+        var wallSrc = new GameObject("TestWall");
+        var rootA = new GameObject("ClientARoot");
+        var rootB = new GameObject("ClientBRoot");
+
+        var houseCol = houseSrc.AddComponent<BoxCollider>();
+        houseCol.size = new Vector3(4, 3, 4);
+        houseCol.center = new Vector3(0, 1.5f, 0);
+        var wallCol = wallSrc.AddComponent<BoxCollider>();
+        wallCol.size = new Vector3(2, 2, 1);
+        wallCol.center = new Vector3(0, 1f, 0);
+
+        var housePrefab = PrefabUtility.SaveAsPrefabAsset(houseSrc, housePath);
+        var wallPrefab = PrefabUtility.SaveAsPrefabAsset(wallSrc, wallPath);
+        houseSrc.SetActive(false);
+        wallSrc.SetActive(false);
+
+        try
+        {
+            Assert.IsNotNull(housePrefab);
+            Assert.IsNotNull(wallPrefab);
+
+            var catalog = new Dictionary<string, GameObject>
+            {
+                ["house_basic"] = housePrefab,
+                ["wall_modular"] = wallPrefab
+            };
+            var world = new ChunkWorldInfo("roh-alpha", 1, 1, 42, 256, 1);
+            var chunk = new ChunkCoord(0, -1); // world X [0..256), Z [-256..0)
+
+            var sessionA = new ChunkClientSession<GameObject>(world, new ChunkStreamer<GameObject>(key =>
+                UnityChunkPrefabs.Create(key.X, key.Z, 256, catalog, rootA.transform)));
+            var sessionB = new ChunkClientSession<GameObject>(world, new ChunkStreamer<GameObject>(key =>
+                UnityChunkPrefabs.Create(key.X, key.Z, 256, catalog, rootB.transform)));
+
+            // Both players stand in chunk (0, -1) near (8, 0, -8).
+            Assert.AreEqual(1, sessionA.SetPosition(8, -8, 0).Length);
+            Assert.AreEqual(1, sessionB.SetPosition(8, -8, 0).Length);
+
+            // Rev 1: house_basic at local (8, 0, 248) -> world (8, 0, -8).
+            var house = new ChunkPiece(Guid.NewGuid(), "house_basic", 8, 0, 248);
+            Assert.IsTrue(sessionA.TryCreateSyncRequest(chunk, false, out var reqA1));
+            Assert.IsTrue(sessionB.TryCreateSyncRequest(chunk, false, out var reqB1));
+            Assert.IsTrue(sessionA.HasPendingRequestFor(chunk));
+            Assert.AreEqual(ChunkClientOutcome.Applied, sessionA.AcceptPage(
+                new ChunkPageData(reqA1.RequestId, ChunkUpdateStatus.Snapshot, null, 1, 0, 1, new[] { house })));
+            Assert.AreEqual(ChunkClientOutcome.Applied, sessionB.AcceptPage(
+                new ChunkPageData(reqB1.RequestId, ChunkUpdateStatus.Snapshot, null, 1, 0, 1, new[] { house })));
+            Assert.IsFalse(sessionA.HasPendingRequestFor(chunk));
+
+            Assert.AreEqual(1, sessionA.Process(4));
+            Assert.AreEqual(1, sessionB.Process(4));
+            Assert.AreEqual(1, rootA.transform.childCount);
+            Assert.AreEqual(1, rootB.transform.childCount);
+
+            // Rev 2: incremental delta adds wall_modular at local (14, 0, 248) -> world (14, 0, -8).
+            var wall = new ChunkPiece(Guid.NewGuid(), "wall_modular", 14, 0, 248);
+            Assert.IsTrue(sessionA.TryCreateSyncRequest(chunk, false, out var reqA2));
+            Assert.IsTrue(sessionB.TryCreateSyncRequest(chunk, false, out var reqB2));
+            Assert.AreEqual(1, reqA2.KnownRevision);
+            Assert.AreEqual(1, reqB2.KnownRevision);
+            Assert.AreEqual(ChunkClientOutcome.Applied, sessionA.AcceptPage(
+                new ChunkPageData(reqA2.RequestId, ChunkUpdateStatus.Delta, 1, 2, 0, 1, new[] { wall })));
+            Assert.AreEqual(ChunkClientOutcome.Applied, sessionB.AcceptPage(
+                new ChunkPageData(reqB2.RequestId, ChunkUpdateStatus.Delta, 1, 2, 0, 1, new[] { wall })));
+
+            Assert.AreEqual(1, sessionA.Process(4));
+            Assert.AreEqual(1, sessionB.Process(4));
+            Physics.SyncTransforms();
+
+            Assert.AreEqual(2, rootA.transform.childCount);
+            Assert.AreEqual(2, rootB.transform.childCount);
+            Assert.AreEqual(new Vector3(8f, 0f, -8f), rootA.transform.GetChild(0).position);
+            Assert.AreEqual(new Vector3(14f, 0f, -8f), rootA.transform.GetChild(1).position);
+            Assert.AreEqual(rootA.transform.GetChild(0).position, rootB.transform.GetChild(0).position);
+            Assert.AreEqual(rootA.transform.GetChild(1).position, rootB.transform.GetChild(1).position);
+            Assert.IsTrue(Physics.CheckSphere(new Vector3(8f, 1.5f, -8f), 0.1f));
+            Assert.IsTrue(Physics.CheckSphere(new Vector3(14f, 1f, -8f), 0.1f));
+
+            // Client B disconnects -> drains completely -> reconnects with fresh snapshot.
+            sessionB.Disconnect();
+            Assert.AreEqual(2, sessionB.Process(10));
+            yield return null;
+            Assert.AreEqual(0, rootB.transform.childCount);
+
+            Assert.AreEqual(1, sessionB.SetPosition(8, -8, 0).Length);
+            Assert.IsTrue(sessionB.TryCreateSyncRequest(chunk, true, out var reqBReconnect));
+            Assert.IsNull(reqBReconnect.KnownRevision);
+            Assert.AreEqual(ChunkClientOutcome.Applied, sessionB.AcceptPage(
+                new ChunkPageData(reqBReconnect.RequestId, ChunkUpdateStatus.Snapshot, null, 2, 0, 2, new[] { house, wall })));
+            Assert.AreEqual(2, sessionB.Process(10));
+            Assert.AreEqual(2, rootB.transform.childCount);
+
+            // Both clients leave the region -> zero leaked instances or colliders.
+            sessionA.SetInterest(Array.Empty<ChunkCoord>());
+            sessionB.SetInterest(Array.Empty<ChunkCoord>());
+            Assert.AreEqual(2, sessionA.Process(10));
+            Assert.AreEqual(2, sessionB.Process(10));
+            yield return null;
+            Assert.AreEqual(0, rootA.transform.childCount);
+            Assert.AreEqual(0, rootB.transform.childCount);
+            Assert.IsFalse(Physics.CheckSphere(new Vector3(8f, 1.5f, -8f), 0.1f));
+            Assert.IsFalse(Physics.CheckSphere(new Vector3(14f, 1f, -8f), 0.1f));
+        }
+        finally
+        {
+            Object.Destroy(rootA);
+            Object.Destroy(rootB);
+            Object.Destroy(houseSrc);
+            Object.Destroy(wallSrc);
+            if (housePrefab) AssetDatabase.DeleteAsset(housePath);
+            if (wallPrefab) AssetDatabase.DeleteAsset(wallPath);
+        }
+    }
+
     [Test]
     public void RejectsSceneObjectsAndTriggerOnlyPrefabs()
     {

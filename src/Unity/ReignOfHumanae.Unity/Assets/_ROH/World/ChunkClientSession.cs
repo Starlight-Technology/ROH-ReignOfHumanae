@@ -174,6 +174,14 @@ namespace Assets.Scripts.World
 
         public bool IsPendingRequest(Guid requestId) => _pending.ContainsKey(requestId);
 
+        public bool HasPendingRequestFor(ChunkCoord key)
+        {
+            foreach (var download in _pending.Values)
+                if (download.Coord == key)
+                    return true;
+            return false;
+        }
+
         public bool TryGetPendingCoord(Guid requestId, out ChunkCoord coord)
         {
             if (_pending.TryGetValue(requestId, out var download))

@@ -411,6 +411,7 @@ src/Unity/ReignOfHumanae.Unity/Assets/_ROH/World/*
 !src/Unity/ReignOfHumanae.Unity/Assets/_ROH/World/ChunkPrefabLoader.cs
 !src/Unity/ReignOfHumanae.Unity/Assets/_ROH/World/ChunkRealtimeClient.cs
 !src/Unity/ReignOfHumanae.Unity/Assets/_ROH/World/ChunkRealtimeSocket.cs
+!src/Unity/ReignOfHumanae.Unity/Assets/_ROH/World/ChunkSessionBehaviour.cs
 !src/Unity/ReignOfHumanae.Unity/Assets/_ROH/World/ChunkStreamer.cs
 !src/Unity/ReignOfHumanae.Unity/Assets/_ROH/World/ChunkWireCodec.cs
 !src/Unity/ReignOfHumanae.Unity/Assets/_ROH/World/ChunkWireMessages.cs

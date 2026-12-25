@@ -943,3 +943,38 @@ bash scripts/roh-realtime-smoke.sh --restart --no-restore -c Release
 Filtro Debug 5/5 e suíte completa 243/243 em Debug e Release, tanto antes
 quanto depois do reinício. Logs locais em `/tmp/roh-respawn.log` e
 `/tmp/roh-respawn-full.log`. A validação visual no Unity continua pendente.
+
+### Sessão de chunks no Unity em 25/12/2026
+
+Na branch `ai/roh-006-unity-chunk-session`, foi adicionado
+`ChunkSessionBehaviour` (reutilizável, sem alterar `MainWorld.unity`) em
+`src/Unity/ReignOfHumanae.Unity/Assets/_ROH/World/ChunkSessionBehaviour.cs`
+(incluído na allow-list do `.gitignore`), ligando `WebSocketService`,
+`ChunkRealtimeSocket<GameObject>`, `ChunkRealtimeClient<GameObject>`,
+`ChunkStreamer<GameObject>` e `UnityChunkPrefabs` com rastreamento de alvo por
+fronteira de chunk, polling periódico não destrutivo (usando
+`ChunkClientSession.HasPendingRequestFor`) e descarte seguro em `OnDestroy()`.
+
+`src/Unity/Tests/ChunkPrefabPlayModeTests.cs` ganhou
+`TwoClientsConvergeOnNegativeChunkHouseAndWallAndRecoverOnReconnect`, validando
+dois clientes independentes no chunk negativo `(0, -1)` com casa/muro em
+`(8, 0, -8)` e `(14, 0, -8)`, snapshot inicial, delta incremental, colisores
+físicos, reconexão do cliente B e descarga completa ao sair da área.
+
+Validação executada:
+
+```bash
+export PATH="$HOME/.dotnet:$PATH"
+dotnet test src/Test/ROH.Test/ROH.Test.csproj --no-restore -c Debug --filter "FullyQualifiedName~ChunkRealtimeClientTests" -v minimal
+bash scripts/roh-unity-chunks.sh
+~/Unity/Hub/Editor/6000.6.7f1/Editor/Unity -batchmode -nographics -quit -projectPath "$PWD/src/Unity/ReignOfHumanae.Unity" -logFile /tmp/roh-main-compile.log
+```
+
+Resultados:
+- `ChunkRealtimeClientTests`: `6/6` (e suíte `Chunk` não-Mongo anterior `47/47`, 4 ignorados sem porta descartável).
+- PlayMode Unity 6000.6.7f1 isolado: `5/5`.
+- Compilação batchmode do projeto Unity principal: `0 erros CS` (`/tmp/roh-main-compile.BBMo0W.log`); `Assembly-CSharp.csproj` regenerado foi restaurado e não entrou no commit.
+
+Pendências mantidas: catálogo artístico aprovado, ativação explícita do
+protocolo `World.*` fora do host de teste, ligação na cena `MainWorld.unity` e
+playtest humano.
