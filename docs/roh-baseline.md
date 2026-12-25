@@ -978,3 +978,28 @@ Resultados:
 Pendências mantidas: catálogo artístico aprovado, ativação explícita do
 protocolo `World.*` fora do host de teste, ligação na cena `MainWorld.unity` e
 playtest humano.
+
+### Adaptador Unity para patches de terreno em 25/12/2026
+
+Na branch `ai/roh-008-unity-terrain-patches`, foi adicionado
+`src/Unity/ROH.WorldBuilder/Runtime/UnityTerrainPatchApplier.cs`, contendo:
+- `TerrainStateBlob`: decodificador binário little-endian compatível com
+  `ROH.StandardModels.World.TerrainStateCodec` (magic `0x54484F52`, versão 1,
+  cabeçalho de 32 bytes, teto de 12 MiB, verificação SHA-256, faixa `[0,1]`
+  para alturas e valores binários para holes).
+- `UnityTerrainPatchApplier`: captura/restaura `TerrainBaselineSnapshot` para
+  rollback exato, valida todas as resoluções e camadas antes de mutar
+  `TerrainData`, normaliza alphamaps, converte a semântica de holes
+  (`1 -> false`, `0 -> true` no Unity) e aplica camadas de detalhes.
+
+Validação executada:
+
+```bash
+bash scripts/roh-unity-terrain.sh
+```
+
+Resultado: `Terrain PlayMode passed 2/2` no Unity 6000.6.7f1 (aplicação de
+alturas/paint/holes/details com `Terrain.SampleHeight`, rollback para baseline
+e rejeição de hash adulterado, magic inválido, byte extra, hole não binário e
+incompatibilidade de resolução sem mutar o terreno). Permanecem fora do escopo o
+transporte de rede para patches de terreno e a validação visual HDRP.
