@@ -21,7 +21,14 @@
 # UNITY
 # ============================================================
 
-src/Unity/
+# Unity editor projects and assets are not part of backend images.
+# ROH.Service.World links the pure C# procedural core, so keep only that path.
+src/Unity/*
+!src/Unity/ROH.WorldBuilder/
+src/Unity/ROH.WorldBuilder/*
+!src/Unity/ROH.WorldBuilder/Runtime/
+src/Unity/ROH.WorldBuilder/Runtime/*
+!src/Unity/ROH.WorldBuilder/Runtime/Core/
 
 # ============================================================
 # OUTROS ARQUIVOS GERADOS
