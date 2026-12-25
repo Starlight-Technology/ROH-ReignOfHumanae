@@ -1076,3 +1076,43 @@ compilação, testes de política/JWT e build da imagem. O fallback local da cha
 produção é necessário configurar uma chave forte e a allowlist de admins. O
 fluxo de assets mantém aprovação e publicação humanas explícitas, sem
 auto-publicação.
+
+### Processamento em lote de pedidos pendentes do Asset Architect em 25/12/2026
+
+Na branch `ai/roh-compose-build`, o painel ganhou uma ação explícita para
+processar pedidos pendentes em lote limitado, sem aprovar nem publicar:
+
+- `AssetArchitectSystem.ProcessPendingRequestsAsync(maxRequests)` aceita de `1`
+  a `20` pedidos, chama `ProcessNextPendingAsync` em sequência e retorna os
+  pedidos processados. Cada pedido continua indo para `AwaitingReview` com
+  `RequiresHumanApproval = true` e relatório de validação; nenhum ativo é
+  aprovado, publicado ou exposto ao catálogo de runtime antes da revisão
+  humana.
+- `AssetArchitectAdminService.ProcessPendingRequestsAsync` exige a mesma
+  autorização administrativa server-side (JWT + allowlist) antes de processar
+  no máximo 10 pedidos por clique.
+- A tela `/Manager/AssetArchitect/AssetArchitectManager` ganhou o botão
+  `Process pending`, desabilitado durante carregamento/operação, que atualiza a
+  lista, o detalhe selecionado e informa a quantidade processada.
+
+Validação executada:
+
+```bash
+export PATH="$HOME/.dotnet:$PATH"
+dotnet test src/Test/ROH.Test/ROH.Test.csproj --no-restore -c Debug --filter "FullyQualifiedName~AssetArchitectTests" -v minimal
+dotnet test src/Test/ROH.Test/ROH.Test.csproj --no-restore -c Debug -v minimal
+dotnet build src/Site/ROH.Site/ROH.Site/ROH.Site.csproj -c Release --no-restore
+podman compose -f compose.yml build blazor
+```
+
+Resultados observados:
+- `AssetArchitectTests`: `16` aprovados e `1` teste Mongo ignorado (`17` total),
+  incluindo o novo teste de lote que confirma limite, idempotência,
+  `AwaitingReview`, validação aprovada e ausência de publicação automática.
+- Suíte backend Debug: `242` aprovados, `11` ignorados, `0` falhas de `253`.
+- Build Release do `ROH.Site`: `0` erros; imagem `roh_blazor` reconstruída com
+  exit `0`.
+
+Limitações: o botão não foi exercitado em navegador nem contra Mongo real em
+container; não há processamento automático em background, apenas disparo
+explícito de administrador. Aprovação e publicação continuam manuais.

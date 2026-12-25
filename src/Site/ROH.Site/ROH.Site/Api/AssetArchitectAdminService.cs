@@ -94,6 +94,14 @@ public sealed class AssetArchitectAdminService : IAssetArchitectAdminService
         return await System.ProcessRequestAsync(requestId, token).ConfigureAwait(false);
     }
 
+    public async Task<int> ProcessPendingRequestsAsync(int maxRequests = 10, CancellationToken token = default)
+    {
+        await AuthorizeAsync(token).ConfigureAwait(false);
+        IReadOnlyList<AssetRequest> processed =
+            await System.ProcessPendingRequestsAsync(maxRequests, token).ConfigureAwait(false);
+        return processed.Count;
+    }
+
     public async Task<AssetRequest> RejectRequestAsync(string requestId, string reason, CancellationToken token = default)
     {
         Guid reviewerId = await AuthorizeAsync(token).ConfigureAwait(false);

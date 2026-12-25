@@ -533,6 +533,57 @@ public sealed class AssetArchitectTests
     }
 
     [Fact]
+    public async Task ProcessPendingRequests_ProcessesBoundedBatchWithoutApprovalOrPublication()
+    {
+        var clock = new ManualClock();
+        var system = new AssetArchitectSystem(new InMemoryAssetArchitectStore(), clock: clock);
+        await system.InitializeAsync(Token);
+        Guid requester = Guid.NewGuid();
+        var queued = new List<AssetRequest>();
+        for (int i = 0; i < 3; i++)
+        {
+            queued.Add(await system.SubmitRequestAsync(
+                requester, AssetArchitectRequesterRole.TerritorialArchitect, "volcanic-region",
+                Requirement("batch-rock-" + i, "rock", "rock"), "batch-key-" + i, 10, Token));
+        }
+
+        IReadOnlyList<AssetRequest> firstBatch = await system.ProcessPendingRequestsAsync(2, Token);
+        Assert.Equal(2, firstBatch.Count);
+        Assert.Equal(2, firstBatch.Select(r => r.RequestId).Distinct().Count());
+        Assert.All(firstBatch, r => Assert.Equal(AssetRequestStatus.AwaitingReview, r.Status));
+        Assert.All(firstBatch, r => Assert.True(r.RequiresHumanApproval));
+        foreach (AssetRequest processed in firstBatch)
+        {
+            AssetDescriptor? asset = await system.InspectAssetAsync(
+                processed.ResultAssetId!, processed.ResultAssetVersion, Token);
+            Assert.NotNull(asset);
+            Assert.Equal(AssetPublicationStatus.PendingReview, asset!.PublicationStatus);
+            AssetValidationReport? report = await system.GetValidationReportAsync(
+                processed.ValidationReportId, processed.ResultAssetId, processed.ResultAssetVersion, Token);
+            Assert.NotNull(report);
+            Assert.True(report!.Passed);
+        }
+        Assert.Empty(system.SearchAssets(new AssetSearchQuery(
+            Category: "rock", Biome: "volcanic", Race: "demon", Style: "obsidian-fortress")));
+
+        IReadOnlyList<AssetRequest> pending = await system.ListRequestsAsync(AssetRequestStatus.Pending, 10, Token);
+        AssetRequest remaining = Assert.Single(pending);
+        Assert.Contains(queued, q => q.RequestId == remaining.RequestId);
+        Assert.DoesNotContain(firstBatch, r => r.RequestId == remaining.RequestId);
+
+        IReadOnlyList<AssetRequest> secondBatch = await system.ProcessPendingRequestsAsync(2, Token);
+        AssetRequest last = Assert.Single(secondBatch);
+        Assert.Equal(remaining.RequestId, last.RequestId);
+        Assert.Equal(AssetRequestStatus.AwaitingReview, last.Status);
+        Assert.Empty(await system.ProcessPendingRequestsAsync(2, Token));
+
+        await Assert.ThrowsAsync<ArgumentOutOfRangeException>(
+            () => system.ProcessPendingRequestsAsync(0, Token));
+        await Assert.ThrowsAsync<ArgumentOutOfRangeException>(
+            () => system.ProcessPendingRequestsAsync(AssetArchitectSystem.MaxPendingBatchSize + 1, Token));
+    }
+
+    [Fact]
     public async Task Admin_RejectRegenerationAndPublicationAreSupervised()
     {
         var clock = new ManualClock();

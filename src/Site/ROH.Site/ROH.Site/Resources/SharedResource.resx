@@ -503,6 +503,7 @@
   <data name="AssetArchitect.License" xml:space="preserve"><value>License</value></data>
   <data name="AssetArchitect.Audit" xml:space="preserve"><value>Audit Trail</value></data>
   <data name="AssetArchitect.Process" xml:space="preserve"><value>Process request</value></data>
+  <data name="AssetArchitect.ProcessPending" xml:space="preserve"><value>Process pending</value></data>
   <data name="AssetArchitect.Approve" xml:space="preserve"><value>Approve</value></data>
   <data name="AssetArchitect.Reject" xml:space="preserve"><value>Reject</value></data>
   <data name="AssetArchitect.Regenerate" xml:space="preserve"><value>Request regeneration</value></data>

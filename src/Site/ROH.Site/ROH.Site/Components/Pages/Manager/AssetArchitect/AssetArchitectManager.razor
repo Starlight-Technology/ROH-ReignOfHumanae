@@ -37,6 +37,9 @@
                 <MudButton Variant="Variant.Outlined" Color="Color.Primary" OnClick="LoadRequestsAsync" Disabled="@loading">
                     @_loc["AssetArchitect.Refresh"]
                 </MudButton>
+                <MudButton Variant="Variant.Outlined" Color="Color.Secondary" OnClick="ProcessPendingAsync" Disabled="@(loading || busy)">
+                    @_loc["AssetArchitect.ProcessPending"]
+                </MudButton>
                 @if (!string.IsNullOrEmpty(statusMessage))
                 {
                     <MudAlert Severity="Severity.Info" Dense="true" Style="margin:0;flex:1;">
@@ -469,6 +472,18 @@
             AssetRequest updated = await _service.ProcessRequestAsync(id);
             await RefreshSelectedAsync(updated.RequestId);
             statusMessage = "Request processed: " + updated.Status;
+        });
+    }
+
+    private Task ProcessPendingAsync()
+    {
+        return RunBusyAsync(async () =>
+        {
+            int processed = await _service.ProcessPendingRequestsAsync();
+            requests = (await _service.ListRequestsAsync(CurrentStatusFilter())).ToList();
+            if (!string.IsNullOrEmpty(selectedRequestId))
+                await LoadRequestDetailAsync(selectedRequestId);
+            statusMessage = "Processed " + processed + " pending request(s).";
         });
     }
 

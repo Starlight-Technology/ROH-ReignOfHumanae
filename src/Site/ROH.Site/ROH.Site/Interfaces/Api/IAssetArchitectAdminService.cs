@@ -24,6 +24,8 @@ public interface IAssetArchitectAdminService
 
     Task<AssetRequest> ProcessRequestAsync(string requestId, CancellationToken token = default);
 
+    Task<int> ProcessPendingRequestsAsync(int maxRequests = 10, CancellationToken token = default);
+
     Task<AssetRequest> RejectRequestAsync(string requestId, string reason, CancellationToken token = default);
 
     Task<AssetRequest> RequestRegenerationAsync(string requestId, string reason, CancellationToken token = default);

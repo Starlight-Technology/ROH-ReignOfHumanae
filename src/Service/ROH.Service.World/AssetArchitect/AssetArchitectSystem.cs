@@ -41,6 +41,7 @@ public sealed class AssetArchitectSystem
     private readonly TimeProvider _clock;
     private readonly SemaphoreSlim _processGate = new(1, 1);
     public const int MaxProcessingAttempts = 3;
+    public const int MaxPendingBatchSize = 20;
 
     public AssetCatalog Catalog => _catalog;
     public AssetValidator Validator => _validator;
@@ -291,6 +292,28 @@ public sealed class AssetArchitectSystem
         IReadOnlyList<AssetRequest> pending = await _store.ListRequestsAsync(AssetRequestStatus.Pending, 20, token).ConfigureAwait(false);
         if (pending.Count == 0) return null;
         return await ProcessRequestAsync(pending[0].RequestId, token).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// Explicit admin-triggered batch processing of queued requests. Each request
+    /// still requires human approval and publication; processing only resolves,
+    /// generates and validates assets within the bounded batch size.
+    /// </summary>
+    public async Task<IReadOnlyList<AssetRequest>> ProcessPendingRequestsAsync(int maxRequests, CancellationToken token)
+    {
+        if (maxRequests is < 1 or > MaxPendingBatchSize)
+            throw new ArgumentOutOfRangeException(nameof(maxRequests),
+                $"Pending batch size must be between 1 and {MaxPendingBatchSize}.");
+
+        var processed = new List<AssetRequest>(maxRequests);
+        for (int i = 0; i < maxRequests; i++)
+        {
+            token.ThrowIfCancellationRequested();
+            AssetRequest? next = await ProcessNextPendingAsync(token).ConfigureAwait(false);
+            if (next is null) break;
+            processed.Add(next);
+        }
+        return processed;
     }
 
     public async Task<AssetGenerationResult> GenerateProceduralAssetAsync(
