@@ -26,6 +26,7 @@
     </PackageReference>
   </ItemGroup>
   <ItemGroup>
+    <Compile Include="..\..\Unity\ReignOfHumanae.Unity\Assets\_ROH\World\BuildingPreviewValidator.cs" Link="World\BuildingPreviewValidator.cs" />
     <Compile Include="..\..\Unity\ReignOfHumanae.Unity\Assets\_ROH\World\ChunkClientSession.cs" Link="World\ChunkClientSession.cs" />
     <Compile Include="..\..\Unity\ReignOfHumanae.Unity\Assets\_ROH\World\ChunkInterest.cs" Link="World\ChunkInterest.cs" />
     <Compile Include="..\..\Unity\ReignOfHumanae.Unity\Assets\_ROH\World\ChunkPrefabLoader.cs" Link="World\ChunkPrefabLoader.cs" />

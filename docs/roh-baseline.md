@@ -1003,3 +1003,22 @@ alturas/paint/holes/details com `Terrain.SampleHeight`, rollback para baseline
 e rejeição de hash adulterado, magic inválido, byte extra, hole não binário e
 incompatibilidade de resolução sem mutar o terreno). Permanecem fora do escopo o
 transporte de rede para patches de terreno e a validação visual HDRP.
+
+### Validador local de ghost preview em 25/12/2026
+
+Na branch `ai/roh-007-unity-preview`, foi adicionado
+`src/Unity/ReignOfHumanae.Unity/Assets/_ROH/World/BuildingPreviewValidator.cs`
+(incluído na allow-list do `.gitignore` e vinculado ao `ROH.Test.csproj`). Ele
+espelha apenas para feedback visual (não confiável) as checagens de entrada,
+limites do chunk, distância, inclinação, sobreposição contra `ChunkPiece`s e
+recursos exibidos. A `BuildingPipeline` do servidor continua sendo a única
+autoridade.
+
+Validação executada:
+
+```bash
+export PATH="$HOME/.dotnet:$PATH"
+dotnet test src/Test/ROH.Test/ROH.Test.csproj --no-restore -c Release --filter "FullyQualifiedName~BuildingPreviewValidatorTests|FullyQualifiedName~ChunkRealtimeClientTests" -v minimal
+```
+
+Resultado: `7/7` aprovados em Release sem avisos CS nos arquivos novos.
