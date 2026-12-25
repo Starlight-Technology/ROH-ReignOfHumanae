@@ -4,6 +4,8 @@ namespace ROH.Site.Interfaces.Api;
 
 public interface IAssetArchitectAdminService
 {
+    Task<Guid> AuthorizeAsync(CancellationToken token = default);
+
     Task<AssetRequest?> GetRequestAsync(string requestId, CancellationToken token = default);
 
     Task<AssetValidationReport?> GetValidationReportAsync(string? reportId, string? assetId, string? assetVersion, CancellationToken token = default);
@@ -16,13 +18,13 @@ public interface IAssetArchitectAdminService
 
     Task<IReadOnlyList<AssetRequest>> ListRequestsAsync(AssetRequestStatus? status, int limit = 200, CancellationToken token = default);
 
-    Task<AssetRequest> ApproveRequestAsync(string requestId, Guid reviewerId, string notes, CancellationToken token = default);
+    Task<AssetRequest> ApproveRequestAsync(string requestId, string notes, CancellationToken token = default);
 
-    Task<AssetDescriptor> AuthorizePublicationAsync(string assetId, string version, Guid reviewerId, CancellationToken token = default);
+    Task<AssetDescriptor> AuthorizePublicationAsync(string assetId, string version, CancellationToken token = default);
 
     Task<AssetRequest> ProcessRequestAsync(string requestId, CancellationToken token = default);
 
-    Task<AssetRequest> RejectRequestAsync(string requestId, Guid reviewerId, string reason, CancellationToken token = default);
+    Task<AssetRequest> RejectRequestAsync(string requestId, string reason, CancellationToken token = default);
 
-    Task<AssetRequest> RequestRegenerationAsync(string requestId, Guid reviewerId, string reason, CancellationToken token = default);
+    Task<AssetRequest> RequestRegenerationAsync(string requestId, string reason, CancellationToken token = default);
 }

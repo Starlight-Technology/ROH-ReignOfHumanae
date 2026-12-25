@@ -60,7 +60,9 @@ builder.Services.AddBlazoredLocalStorage();
 //builder.Services.AddScoped<AuthenticationStateProvider, CustomAuthenticationStateProvider>();
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddMudServices();
-builder.Services.AddSingleton<ROH.Site.Interfaces.Api.IAssetArchitectAdminService, ROH.Site.Api.AssetArchitectAdminService>();
+builder.Services.AddSingleton<ROH.Site.Api.AssetArchitectAdminRuntime>();
+builder.Services.AddSingleton<ROH.Site.Api.AssetArchitectAdminAccess>();
+builder.Services.AddScoped<ROH.Site.Interfaces.Api.IAssetArchitectAdminService, ROH.Site.Api.AssetArchitectAdminService>();
 builder.Services.AddCoronaTheming(
     CoronaThemes.Dark(
         new CoronaThemeOverrides(

@@ -766,8 +766,9 @@ Limitações e bloqueadores registrados:
 - Providers externos de IA e busca licenciada permanecem interfaces opcionais,
   desabilitadas por padrão e sem serviços pagos; o teste cobre que não são
   chamados sem autorização.
-- O painel admin foi validado por compilação; não houve teste visual em browser
-  nem validação de papéis/claims além do padrão de token já existente no Site.
+- O painel admin foi validado por compilação na entrega inicial; a autorização
+  administrativa foi reforçada em 25/12/2026 (seção abaixo), mas não houve
+  teste visual em browser.
 - HDRP/Lit real e validação visual com GPU não foram exercitados no projeto
   temporário isolado (usa fallback `Standard` se HDRP não estiver disponível);
   a geração em projeto Unity principal deve usar o shader HDRP já instalado.
@@ -1022,3 +1023,56 @@ dotnet test src/Test/ROH.Test/ROH.Test.csproj --no-restore -c Release --filter "
 ```
 
 Resultado: `7/7` aprovados em Release sem avisos CS nos arquivos novos.
+
+### Autorização administrativa e persistência do Asset Architect em 25/12/2026
+
+Na branch `ai/roh-compose-build`, o painel do Asset Architect passou a validar
+quem administra no servidor e o serviço Blazor do Compose passou a usar o
+MongoDB configurado:
+
+- `ROH.Service.Authentication.JwtTokenValidator` valida o token emitido pelo
+  `AuthService` no servidor (assinatura HMAC SHA-256, issuer, audience,
+  expiração com `ClockSkew = Zero`) e exige `jti` com GUID de conta não vazio.
+- `ROH.Service.World.AssetArchitect.AssetArchitectAdminPolicy` lê a allowlist
+  `ROH_ASSET_ARCHITECT_ADMIN_IDS` (GUIDs separados por vírgula, ponto e vírgula
+  ou espaços). Configuração ausente, vazia ou inválida nega todos os acessos
+  (fail closed).
+- `ROH.Site.Api.AssetArchitectAdminAccess` combina a validação do JWT com a
+  allowlist; `AssetArchitectAdminService` exige autorização em toda leitura e
+  mutação e deriva o `reviewerId` do `jti` validado, removendo a identidade
+  enviada pelo cliente. A tela mostra acesso negado quando o token é inválido,
+  expirado ou de conta fora da allowlist.
+- `AssetArchitectAdminRuntime` concentra a inicialização única do catálogo e a
+  recuperação de pedidos interrompidos, usando Mongo quando
+  `ROH_MONGO_WORLD_CONNECTION_STRING`/`ROH_MONGO_WORLD_DATABASE` existem e
+  memória apenas como fallback local.
+- `compose.yml` passou a definir no `blazor` a conexão/database do Mongo, a
+  dependência de saúde do `mongodb` e o repasse de
+  `ROH_ASSET_ARCHITECT_ADMIN_IDS` (vazio por padrão, negando acesso até ser
+  configurado). O `Dockerfile` do Site foi atualizado com os projetos de
+  restore necessários.
+
+Validação executada:
+
+```bash
+export PATH="$HOME/.dotnet:$PATH"
+dotnet test src/Test/ROH.Test/ROH.Test.csproj --no-restore -c Debug --filter "FullyQualifiedName~JwtTokenValidatorTests|FullyQualifiedName~AssetArchitectAdminPolicyTests" -v minimal
+dotnet test src/Test/ROH.Test/ROH.Test.csproj --no-restore -c Debug -v minimal
+dotnet build src/Site/ROH.Site/ROH.Site/ROH.Site.csproj -c Release --no-restore
+podman compose -f compose.yml build blazor
+```
+
+Resultados observados:
+- Filtro de autenticação/política: `7/7` aprovados.
+- Suíte backend Debug: `241` aprovados, `11` ignorados (testes `[Mongo]` e
+  integrações dependentes de banco descartável), `0` falhas de `252`.
+- Build Release do `ROH.Site`: `0` erros; imagem `roh_blazor` construída pelo
+  `podman compose` com exit `0`.
+
+Limitações registradas: não houve teste de navegador nem execução do container
+Blazor contra Mongo; a persistência/admin do painel foi verificada por
+compilação, testes de política/JWT e build da imagem. O fallback local da chave
+`ROH_KEY_TOKEN` continua o mesmo dos demais serviços de desenvolvimento; em
+produção é necessário configurar uma chave forte e a allowlist de admins. O
+fluxo de assets mantém aprovação e publicação humanas explícitas, sem
+auto-publicação.

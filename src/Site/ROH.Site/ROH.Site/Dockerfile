@@ -12,10 +12,14 @@ FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
 ARG BUILD_CONFIGURATION=Release
 WORKDIR /src
 COPY ["Directory.Build.props", "."]
+COPY ["Corona/Corona/Corona.csproj", "Corona/Corona/"]
 COPY ["src/Site/ROH.Site/ROH.Site/ROH.Site.csproj", "src/Site/ROH.Site/ROH.Site/"]
+COPY ["src/Site/ROH.Site/ROH.Site.Client/ROH.Site.Client.csproj", "src/Site/ROH.Site/ROH.Site.Client/"]
+COPY ["src/Common/ROH.Contracts/ROH.Contracts.csproj", "src/Common/ROH.Contracts/"]
 COPY ["src/Common/ROH.StandardModels/ROH.StandardModels.csproj", "src/Common/ROH.StandardModels/"]
 COPY ["src/Common/ROH.Utils/ROH.Utils.csproj", "src/Common/ROH.Utils/"]
-COPY ["src/Site/ROH.Site/ROH.Site.Client/ROH.Site.Client.csproj", "src/Site/ROH.Site/ROH.Site.Client/"]
+COPY ["src/Service/ROH.Service.Authentication/ROH.Service.Authentication.csproj", "src/Service/ROH.Service.Authentication/"]
+COPY ["src/Service/ROH.Service.World/ROH.Service.World.csproj", "src/Service/ROH.Service.World/"]
 RUN dotnet restore "./src/Site/ROH.Site/ROH.Site/ROH.Site.csproj"
 COPY . .
 WORKDIR "/src/src/Site/ROH.Site/ROH.Site"

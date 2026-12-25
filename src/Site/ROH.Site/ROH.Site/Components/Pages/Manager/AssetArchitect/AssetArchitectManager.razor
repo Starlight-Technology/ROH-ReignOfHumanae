@@ -1,11 +1,8 @@
 @page "/Manager/AssetArchitect/AssetArchitectManager"
 
-@using System.Security.Claims
-@using System.Security.Cryptography
 @using System.Text
 @using ROH.Service.World.AssetArchitect
 @using ROH.Site.Components.Custom
-@using ROH.Site.Helpers
 @using ROH.Site.Interfaces.Api
 @using ROH.Site.Interfaces.Helpers
 
@@ -14,6 +11,14 @@
 @inject IStringLocalizer<SharedResource> _loc
 
 <AuthorizeComponent>
+    @if (accessDenied)
+    {
+        <CardComponent Header="@_loc["Shared.AccessDenied"]">
+            <p>@_loc["Shared.NotAuthorized"]</p>
+        </CardComponent>
+    }
+    else
+    {
     <CardComponent Header="@_loc["AssetArchitect.Manager"]">
         <CoronaStack Spacing="1rem" FullWidth="true">
             <div style="display:flex;gap:.75rem;flex-wrap:wrap;align-items:center;">
@@ -282,6 +287,7 @@
             </CardComponent>
         }
     }
+    }
 </AuthorizeComponent>
 
 @code {
@@ -297,12 +303,37 @@
     private string notes = "Reviewed in Asset Architect admin panel.";
     private string reason = string.Empty;
     private string statusMessage = string.Empty;
-    private bool loading;
+    private bool loading = true;
     private bool busy;
+    private bool accessDenied;
 
-    protected override async Task OnInitializedAsync()
+    protected override async Task OnAfterRenderAsync(bool firstRender)
     {
-        await LoadRequestsAsync();
+        if (!firstRender) return;
+        _auth.Initialize();
+        try
+        {
+            await _service.AuthorizeAsync();
+            await LoadRequestsAsync();
+        }
+        catch (UnauthorizedAccessException)
+        {
+            accessDenied = true;
+            requests.Clear();
+            selectedRequest = null;
+            selectedAsset = null;
+            selectedReport = null;
+            audit.Clear();
+        }
+        catch (Exception ex)
+        {
+            statusMessage = "Error: " + ex.Message;
+        }
+        finally
+        {
+            loading = false;
+            StateHasChanged();
+        }
     }
 
     private static string ShortId(string id) => id.Length <= 12 ? id : id[..12] + "...";
@@ -405,21 +436,6 @@
         }
     }
 
-    private async Task<Guid> ReviewerIdAsync()
-    {
-        string token = await _auth.GetToken();
-        if (string.IsNullOrWhiteSpace(token)) return Guid.Empty;
-        foreach (Claim claim in JwtParser.ParseClaimsFromJwt(token))
-        {
-            if ((claim.Type is ClaimTypes.NameIdentifier or "sub" or "nameid" or "userId") &&
-                Guid.TryParse(claim.Value, out Guid parsed) && parsed != Guid.Empty)
-                return parsed;
-        }
-        using SHA256 sha = SHA256.Create();
-        byte[] hash = sha.ComputeHash(Encoding.UTF8.GetBytes(token));
-        return new Guid(hash.AsSpan(0, 16));
-    }
-
     private async Task RunBusyAsync(Func<Task> action)
     {
         busy = true;
@@ -462,8 +478,7 @@
         string id = selectedRequest.RequestId;
         return RunBusyAsync(async () =>
         {
-            Guid reviewer = await ReviewerIdAsync();
-            AssetRequest updated = await _service.ApproveRequestAsync(id, reviewer, notes);
+            AssetRequest updated = await _service.ApproveRequestAsync(id, notes);
             await RefreshSelectedAsync(updated.RequestId);
             statusMessage = "Request approved.";
         });
@@ -475,8 +490,7 @@
         string id = selectedRequest.RequestId;
         return RunBusyAsync(async () =>
         {
-            Guid reviewer = await ReviewerIdAsync();
-            AssetRequest updated = await _service.RejectRequestAsync(id, reviewer, reason);
+            AssetRequest updated = await _service.RejectRequestAsync(id, reason);
             await RefreshSelectedAsync(updated.RequestId);
             statusMessage = "Request rejected.";
         });
@@ -488,8 +502,7 @@
         string id = selectedRequest.RequestId;
         return RunBusyAsync(async () =>
         {
-            Guid reviewer = await ReviewerIdAsync();
-            AssetRequest created = await _service.RequestRegenerationAsync(id, reviewer, reason);
+            AssetRequest created = await _service.RequestRegenerationAsync(id, reason);
             await RefreshSelectedAsync(created.RequestId);
             statusMessage = "Regeneration requested: " + ShortId(created.RequestId);
         });
@@ -502,8 +515,7 @@
         string version = selectedAsset.Version;
         return RunBusyAsync(async () =>
         {
-            Guid reviewer = await ReviewerIdAsync();
-            await _service.AuthorizePublicationAsync(assetId, version, reviewer);
+            await _service.AuthorizePublicationAsync(assetId, version);
             await LoadRequestDetailAsync(selectedRequestId!);
             statusMessage = "Publication authorized.";
         });
