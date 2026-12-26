@@ -1,0 +1,2 @@
+# Include the complete root AGENTS.md and allow room for scoped instructions.
+project_doc_max_bytes = 65536
