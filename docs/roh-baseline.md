@@ -1396,3 +1396,34 @@ A execução parou antes do reinício dos bancos.
 A criação do pedido e a auditoria ainda usam gravações separadas. Uma falha
 entre essas operações pode deixar o registro de auditoria ausente. Processamento
 e revisão continuam com bloqueios por instância.
+
+### Publicação por versão e recuperação paginada em 26/12/2026
+
+A autorização explícita de publicação agora exige uma versão e só alcança
+pedidos aprovados com o mesmo ID de asset e a mesma versão. O serviço percorre
+os pedidos aprovados em páginas de até 100 registros, ordenadas pelo ID do
+pedido. A recuperação após reinício usa a mesma leitura para pedidos em
+`Resolving`. O cursor avança pelo último ID lido, mesmo quando a atualização
+remove um registro do filtro.
+
+As duas operações conferem o estado esperado no momento da gravação. Assim,
+uma alteração de estado entre leitura e escrita impede a substituição daquele
+registro. A verificação não distingue duas edições que mantêm o mesmo estado.
+O filtro de publicação por asset e versão ocorre em memória por página para
+manter compatibilidade com os documentos antigos. A ordenação por prioridade
+na lista do painel e o limite do processamento por clique permanecem iguais.
+
+Os testes cobrem 101 pedidos interrompidos, múltiplas páginas de aprovações
+(501 pedidos adicionais em memória e 101 no MongoDB), uma versão distinta e
+uma gravação atrasada após publicação.
+
+```bash
+export DOTNET_PROCESSOR_COUNT=4
+dotnet test src/Test/ROH.Test --no-restore -c Release --filter FullyQualifiedName~AssetArchitect
+bash scripts/roh-realtime-smoke.sh --restart --no-restore --no-build -c Release
+```
+
+O filtro em Release passou em 31 testes e ignorou 5 que exigem MongoDB.
+O smoke passou em 269 de 270 na primeira fase, incluindo os testes da fila
+no MongoDB. A migração do PostgreSQL no teste de dois clientes excedeu o prazo
+durante o build paralelo do Compose. O script parou antes do reinício.

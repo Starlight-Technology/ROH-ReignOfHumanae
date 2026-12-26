@@ -21,7 +21,8 @@ public sealed class InMemoryAssetArchitectStore : IAssetArchitectStore
 {
     private sealed record AssetDoc(string Id, string AssetId, string Version, bool IsLatest, DateTime UpdatedUtc, string PayloadJson);
     private sealed record ReportDoc(string Id, string PayloadJson);
-    private sealed record RequestDoc(string Id, string IdempotencyKey, Guid RequesterId, DateTime UpdatedUtc, string PayloadJson);
+    private sealed record RequestDoc(string Id, string IdempotencyKey, Guid RequesterId, AssetRequestStatus Status,
+        DateTime UpdatedUtc, string PayloadJson);
     private sealed record AuditDoc(string Id, string? AssetId, DateTime TimestampUtc, string PayloadJson);
     private readonly Lock _gate = new();
     private readonly Dictionary<string, AssetDoc> _assets = new(StringComparer.Ordinal);
@@ -115,7 +116,7 @@ public sealed class InMemoryAssetArchitectStore : IAssetArchitectStore
     }
 
     private static RequestDoc ToRequestDoc(AssetRequest request) =>
-        new(request.RequestId, request.IdempotencyKey, request.RequesterId,
+        new(request.RequestId, request.IdempotencyKey, request.RequesterId, request.Status,
             request.UpdatedUtc, AssetArchitectJson.Serialize(request));
 
     public Task<bool> TryCreateRequestAsync(AssetRequest request, CancellationToken token)
@@ -124,6 +125,33 @@ public sealed class InMemoryAssetArchitectStore : IAssetArchitectStore
         lock (_gate)
         {
             return Task.FromResult(_requests.TryAdd(request.RequestId, ToRequestDoc(request)));
+        }
+    }
+
+    public Task<bool> TryTransitionRequestAsync(AssetRequest request, AssetRequestStatus expectedStatus, CancellationToken token)
+    {
+        token.ThrowIfCancellationRequested();
+        lock (_gate)
+        {
+            if (!_requests.TryGetValue(request.RequestId, out var current) || current.Status != expectedStatus)
+                return Task.FromResult(false);
+            _requests[request.RequestId] = ToRequestDoc(request);
+            return Task.FromResult(true);
+        }
+    }
+
+    public Task<IReadOnlyList<AssetRequest>> ReadRequestPageAsync(
+        AssetRequestStatus status, string? afterId, int limit, CancellationToken token)
+    {
+        token.ThrowIfCancellationRequested();
+        lock (_gate)
+        {
+            return Task.FromResult<IReadOnlyList<AssetRequest>>(_requests.Values
+                .Where(d => d.Status == status && string.CompareOrdinal(d.Id, afterId) > 0)
+                .OrderBy(d => d.Id, StringComparer.Ordinal)
+                .Take(Math.Clamp(limit, 1, 500))
+                .Select(d => AssetArchitectJson.Deserialize<AssetRequest>(d.PayloadJson))
+                .ToArray());
         }
     }
 
@@ -308,6 +336,33 @@ public sealed class MongoAssetArchitectStore : IAssetArchitectStore
         {
             return false;
         }
+    }
+
+    public async Task<bool> TryTransitionRequestAsync(AssetRequest request, AssetRequestStatus expectedStatus, CancellationToken token)
+    {
+        token.ThrowIfCancellationRequested();
+        var result = await _requests.ReplaceOneAsync(
+            d => d.Id == request.RequestId && d.Status == (int)expectedStatus,
+            ToRequestDoc(request), cancellationToken: token).ConfigureAwait(false);
+        return result.MatchedCount == 1;
+    }
+
+    public async Task<IReadOnlyList<AssetRequest>> ReadRequestPageAsync(
+        AssetRequestStatus status, string? afterId, int limit, CancellationToken token)
+    {
+        token.ThrowIfCancellationRequested();
+        var filters = Builders<RequestDoc>.Filter;
+        var filter = filters.Eq(d => d.Status, (int)status);
+        if (afterId is not null) filter &= filters.Gt(d => d.Id, afterId);
+        var docs = await _requests.Find(filter).SortBy(d => d.Id)
+            .Limit(Math.Clamp(limit, 1, 500)).ToListAsync(token).ConfigureAwait(false);
+        return docs.Select(d =>
+        {
+            var request = AssetArchitectJson.Deserialize<AssetRequest>(d.PayloadJson);
+            if (request.RequestId != d.Id || request.Status != status)
+                throw new InvalidDataException("Inconsistent asset request in maintenance page.");
+            return request;
+        }).ToArray();
     }
 
     public async Task SaveRequestAsync(AssetRequest request, CancellationToken token)

@@ -808,6 +808,65 @@ public sealed class AssetArchitectTests
     }
 
     [Fact]
+    public Task PublicationAndRecoveryVisitEveryPageAndRespectVersions() =>
+        VerifyMaintenancePagesAsync(new InMemoryAssetArchitectStore(), 501);
+
+    [Mongo]
+    public async Task MongoPublicationAndRecoveryVisitEveryPageAndRespectVersions()
+    {
+        int port = int.Parse(Environment.GetEnvironmentVariable("ROH_SMOKE_MONGO_PORT")!);
+        using MongoClient mongo = new($"mongodb://127.0.0.1:{port}/?directConnection=true&serverSelectionTimeoutMS=10000");
+        var db = mongo.GetDatabase("roh_asset_pages_" + Guid.NewGuid().ToString("N"));
+        await VerifyMaintenancePagesAsync(new MongoAssetArchitectStore(db), 101);
+    }
+
+    private static async Task VerifyMaintenancePagesAsync(IAssetArchitectStore store, int count)
+    {
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(60));
+        CancellationToken token = timeout.Token;
+        var (system, asset, _) = await GeneratedApprovedAsync(ProceduralAssetKind.Rock, store);
+        var original = Assert.Single(await store.ListRequestsAsync(AssetRequestStatus.Approved, 1, token));
+        var reviewer = Guid.NewGuid();
+        await Assert.ThrowsAsync<ArgumentException>(() =>
+            system.AuthorizePublicationAsync(asset.AssetId, " ", reviewer, token));
+
+        async Task<AssetRequest> SeedAsync(string key, AssetRequestStatus status, string? version)
+        {
+            var request = await system.SubmitRequestAsync(original.RequesterId, original.RequesterRole,
+                original.WorldId, original.Requirement, key, 20, token);
+            var updated = request with
+            {
+                Status = status,
+                ResultAssetId = version is null ? null : asset.AssetId,
+                ResultAssetVersion = version
+            };
+            await store.SaveRequestAsync(updated, token);
+            return updated;
+        }
+
+        var other = await SeedAsync("other-version", AssetRequestStatus.Approved, "another-version");
+        for (int i = 0; i < count; i++)
+            await SeedAsync("matching-" + i, AssetRequestStatus.Approved, asset.Version);
+        for (int i = 0; i < 101; i++)
+            await SeedAsync("interrupted-" + i, AssetRequestStatus.Resolving, null);
+
+        await system.InitializeAsync(token);
+        Assert.Empty(await store.ListRequestsAsync(AssetRequestStatus.Resolving, 1, token));
+        Assert.Equal(101, (await store.ListRequestsAsync(AssetRequestStatus.Pending, 200, token)).Count);
+        await system.AuthorizePublicationAsync(asset.AssetId, asset.Version, reviewer, token);
+        var remaining = Assert.Single(await store.ListRequestsAsync(AssetRequestStatus.Approved, 500, token));
+        Assert.Equal(other.RequestId, remaining.RequestId);
+        Assert.DoesNotContain(remaining.Events, e => e.Type == AssetRequestEventType.Published);
+
+        // A delayed writer must not revert the now-published request.
+        Assert.False(await store.TryTransitionRequestAsync(original with { Status = AssetRequestStatus.Rejected },
+            AssetRequestStatus.Approved, token));
+        var published = Assert.IsType<AssetRequest>(await store.GetRequestAsync(original.RequestId, token));
+        Assert.Equal(AssetRequestStatus.Published, published.Status);
+        Assert.Single(published.Events, e => e.Type == AssetRequestEventType.Published);
+    }
+
+    [Fact]
     public async Task AdminReviewTransitionsAreGuardedAndPublicationIsIdempotent()
     {
         var clock = new ManualClock();
@@ -1369,6 +1428,13 @@ public sealed class AssetArchitectTests
         public Task<bool> TryCreateRequestAsync(AssetRequest request, CancellationToken token) =>
             inner.TryCreateRequestAsync(request, token);
 
+        public Task<bool> TryTransitionRequestAsync(AssetRequest request, AssetRequestStatus expectedStatus, CancellationToken token) =>
+            inner.TryTransitionRequestAsync(request, expectedStatus, token);
+
+        public Task<IReadOnlyList<AssetRequest>> ReadRequestPageAsync(
+            AssetRequestStatus status, string? afterId, int limit, CancellationToken token) =>
+            inner.ReadRequestPageAsync(status, afterId, limit, token);
+
         public Task SaveRequestAsync(AssetRequest request, CancellationToken token) =>
             inner.SaveRequestAsync(request, token);
 
@@ -1459,6 +1525,13 @@ public sealed class AssetArchitectTests
 
         public Task<bool> TryCreateRequestAsync(AssetRequest request, CancellationToken token) =>
             inner.TryCreateRequestAsync(request, token);
+
+        public Task<bool> TryTransitionRequestAsync(AssetRequest request, AssetRequestStatus expectedStatus, CancellationToken token) =>
+            inner.TryTransitionRequestAsync(request, expectedStatus, token);
+
+        public Task<IReadOnlyList<AssetRequest>> ReadRequestPageAsync(
+            AssetRequestStatus status, string? afterId, int limit, CancellationToken token) =>
+            inner.ReadRequestPageAsync(status, afterId, limit, token);
 
         public Task SaveRequestAsync(AssetRequest request, CancellationToken token) =>
             inner.SaveRequestAsync(request, token);

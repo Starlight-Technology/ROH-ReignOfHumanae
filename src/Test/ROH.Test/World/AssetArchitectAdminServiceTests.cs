@@ -101,6 +101,13 @@ public sealed class AssetArchitectAdminServiceTests
         public Task<bool> TryCreateRequestAsync(AssetRequest request, CancellationToken token) =>
             inner.TryCreateRequestAsync(request, token);
 
+        public Task<bool> TryTransitionRequestAsync(AssetRequest request, AssetRequestStatus expectedStatus, CancellationToken token) =>
+            inner.TryTransitionRequestAsync(request, expectedStatus, token);
+
+        public Task<IReadOnlyList<AssetRequest>> ReadRequestPageAsync(
+            AssetRequestStatus status, string? afterId, int limit, CancellationToken token) =>
+            inner.ReadRequestPageAsync(status, afterId, limit, token);
+
         public Task SaveRequestAsync(AssetRequest request, CancellationToken token) =>
             inner.SaveRequestAsync(request, token);
 

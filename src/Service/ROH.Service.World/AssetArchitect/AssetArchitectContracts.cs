@@ -392,6 +392,10 @@ public interface IAssetArchitectStore
     Task<AssetValidationReport?> GetValidationReportAsync(string reportId, CancellationToken token);
     /// <summary>Atomically inserts a new request. Returns false if the ID already exists.</summary>
     Task<bool> TryCreateRequestAsync(AssetRequest request, CancellationToken token);
+    Task<bool> TryTransitionRequestAsync(AssetRequest request, AssetRequestStatus expectedStatus, CancellationToken token);
+    /// <summary>Read a maintenance page in ascending ID order, excluding the cursor itself.</summary>
+    Task<IReadOnlyList<AssetRequest>> ReadRequestPageAsync(
+        AssetRequestStatus status, string? afterId, int limit, CancellationToken token);
     Task SaveRequestAsync(AssetRequest request, CancellationToken token);
     Task<AssetRequest?> GetRequestAsync(string requestId, CancellationToken token);
     Task<AssetRequest?> FindRequestByIdempotencyKeyAsync(Guid requesterId, string key, CancellationToken token);

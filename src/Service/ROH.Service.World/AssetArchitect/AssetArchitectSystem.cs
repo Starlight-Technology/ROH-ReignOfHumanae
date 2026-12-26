@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 using System.Security.Cryptography;
 using System.Text;
 using ROH.StandardModels.World;
@@ -79,10 +80,30 @@ public sealed class AssetArchitectSystem
         await RecoverInterruptedRequestsAsync(token).ConfigureAwait(false);
     }
 
+    private async IAsyncEnumerable<AssetRequest> EnumerateRequestsAsync(
+        AssetRequestStatus status, [EnumeratorCancellation] CancellationToken token)
+    {
+        // Updating a request removes it from the status filter. Paging by offset would skip rows.
+        const int pageSize = 100;
+        string? afterId = null;
+        while (true)
+        {
+            var page = await _store.ReadRequestPageAsync(status, afterId, pageSize, token).ConfigureAwait(false);
+            foreach (var request in page)
+            {
+                token.ThrowIfCancellationRequested();
+                if (string.CompareOrdinal(request.RequestId, afterId) <= 0)
+                    throw new InvalidDataException("Asset request cursor did not advance.");
+                afterId = request.RequestId;
+                yield return request;
+            }
+            if (page.Count < pageSize) yield break;
+        }
+    }
+
     public async Task RecoverInterruptedRequestsAsync(CancellationToken token)
     {
-        IReadOnlyList<AssetRequest> interrupted = await _store.ListRequestsAsync(AssetRequestStatus.Resolving, 100, token).ConfigureAwait(false);
-        foreach (AssetRequest request in interrupted)
+        await foreach (var request in EnumerateRequestsAsync(AssetRequestStatus.Resolving, token).ConfigureAwait(false))
         {
             DateTime now = _clock.GetUtcNow().UtcDateTime;
             AssetRequest recovered = request with
@@ -92,7 +113,7 @@ public sealed class AssetArchitectSystem
                 Events = AppendEvent(request.Events, AssetRequestEventType.Created,
                     "Request recovered from interrupted Resolving state after restart.", _options.MaxRequestEvents, now)
             };
-            await _store.SaveRequestAsync(recovered, token).ConfigureAwait(false);
+            await _store.TryTransitionRequestAsync(recovered, AssetRequestStatus.Resolving, token).ConfigureAwait(false);
         }
     }
 
@@ -584,6 +605,7 @@ public sealed class AssetArchitectSystem
     public async Task<AssetDescriptor> AuthorizePublicationAsync(string assetId, string version, Guid reviewerId, CancellationToken token)
     {
         token.ThrowIfCancellationRequested();
+        ArgumentException.ThrowIfNullOrWhiteSpace(version);
         if (reviewerId == Guid.Empty) throw new ArgumentException("Reviewer identity is required.", nameof(reviewerId));
         await _mutationGate.WaitAsync(token).ConfigureAwait(false);
         try
@@ -605,17 +627,16 @@ public sealed class AssetArchitectSystem
                 : asset;
             if (newlyPublished)
                 await SaveAssetAsync(published, token).ConfigureAwait(false);
-            IReadOnlyList<AssetRequest> requests = await _store.ListRequestsAsync(null, 500, token).ConfigureAwait(false);
-            foreach (AssetRequest request in requests.Where(r => r.ResultAssetId == assetId &&
-                         r.Status == AssetRequestStatus.Approved))
+            await foreach (var request in EnumerateRequestsAsync(AssetRequestStatus.Approved, token).ConfigureAwait(false))
             {
-                await _store.SaveRequestAsync(request with
+                if (request.ResultAssetId != assetId || request.ResultAssetVersion != version) continue;
+                await _store.TryTransitionRequestAsync(request with
                 {
                     Status = AssetRequestStatus.Published,
                     UpdatedUtc = now,
                     Events = AppendEvent(request.Events, AssetRequestEventType.Published,
                         "Publication authorized by " + reviewerId + ".", _options.MaxRequestEvents, now)
-                }, token).ConfigureAwait(false);
+                }, AssetRequestStatus.Approved, token).ConfigureAwait(false);
             }
             if (newlyPublished)
                 await AuditAsync("asset.published", reviewerId.ToString("D"), assetId, version, null,
