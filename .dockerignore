@@ -10,6 +10,16 @@
 .vscode/
 .idea/
 
+# Local credentials and development sessions
+.aws/
+.agents/
+.codex/
+.konvoy/
+.env
+.env.*
+opencode.json
+CHECKPOINT.md
+
 # ============================================================
 # .NET BUILD OUTPUT
 # ============================================================
@@ -37,6 +47,8 @@ src/Unity/ROH.WorldBuilder/Runtime/*
 **/node_modules/
 **/TestResults/
 **/coverage/
+StrykerOutput/
+AssetBundleTests/
 
 # ============================================================
 # DOCKER
