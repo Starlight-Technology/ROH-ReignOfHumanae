@@ -40,6 +40,7 @@ public sealed class AssetArchitectSystem
     private readonly AssetArchitectOptions _options;
     private readonly TimeProvider _clock;
     private readonly SemaphoreSlim _processGate = new(1, 1);
+    private readonly SemaphoreSlim _pendingBatchGate = new(1, 1);
     public const int MaxProcessingAttempts = 3;
     public const int MaxPendingBatchSize = 20;
 
@@ -156,6 +157,8 @@ public sealed class AssetArchitectSystem
             AssetRequest request = await _store.GetRequestAsync(requestId, token).ConfigureAwait(false)
                 ?? throw new KeyNotFoundException("Asset request not found: " + requestId);
             if (IsTerminal(request.Status)) return request;
+            // Review is already queued; reprocessing requires an explicit regeneration request.
+            if (request.Status == AssetRequestStatus.AwaitingReview) return request;
             if (request.Attempts >= MaxProcessingAttempts)
             {
                 DateTime exhausted = _clock.GetUtcNow().UtcDateTime;
@@ -305,15 +308,23 @@ public sealed class AssetArchitectSystem
             throw new ArgumentOutOfRangeException(nameof(maxRequests),
                 $"Pending batch size must be between 1 and {MaxPendingBatchSize}.");
 
-        var processed = new List<AssetRequest>(maxRequests);
-        for (int i = 0; i < maxRequests; i++)
+        await _pendingBatchGate.WaitAsync(token).ConfigureAwait(false);
+        try
         {
-            token.ThrowIfCancellationRequested();
-            AssetRequest? next = await ProcessNextPendingAsync(token).ConfigureAwait(false);
-            if (next is null) break;
-            processed.Add(next);
+            var processed = new List<AssetRequest>(maxRequests);
+            for (int i = 0; i < maxRequests; i++)
+            {
+                token.ThrowIfCancellationRequested();
+                AssetRequest? next = await ProcessNextPendingAsync(token).ConfigureAwait(false);
+                if (next is null) break;
+                processed.Add(next);
+            }
+            return processed;
         }
-        return processed;
+        finally
+        {
+            _pendingBatchGate.Release();
+        }
     }
 
     public async Task<AssetGenerationResult> GenerateProceduralAssetAsync(

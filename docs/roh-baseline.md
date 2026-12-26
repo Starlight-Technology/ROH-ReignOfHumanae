@@ -1174,3 +1174,44 @@ mudança apenas de ambiente no `compose.yml`. O fallback de desenvolvimento de
 `ROH_KEY_TOKEN` continua presente; produção exige chave forte e allowlist
 configurada. Nenhum processamento em background, autoaprovação ou
 autopublicação foi adicionado.
+
+### Idempotência da fila do Asset Architect sob reprocessamento e lotes concorrentes em 25/12/2026
+
+Na branch `ai/roh-019-admin-verification`, a fila de pedidos do Asset Architect
+foi endurecida contra reprocessamento acidental e lotes concorrentes:
+
+- `AssetArchitectSystem.ProcessRequestAsync` devolve o pedido inalterado quando
+  ele já está em `AwaitingReview`, sem nova tentativa, novo relatório ou novo
+  evento de auditoria; regeneração continua sendo uma ação explícita via
+  `RequestRegenerationAsync`, que cria um novo pedido pendente.
+- `AssetArchitectSystem.ProcessPendingRequestsAsync` serializa lotes com um
+  semáforo próprio (`_pendingBatchGate`), mantendo `_processGate` por pedido.
+  Lotes concorrentes não escolhem o mesmo pedido pendente nem deixam outro
+  pedido para trás; cada pedido processado continua indo para `AwaitingReview`
+  com aprovação humana obrigatória.
+- `AssetArchitectTests` cobre o reprocessamento idempotente e dois lotes
+  concorrentes de tamanho 1, usando um store de teste que bloqueia a primeira
+  listagem de pendentes para forçar a disputa.
+
+Validação executada:
+
+```bash
+export PATH="$HOME/.dotnet:$PATH"
+dotnet test src/Test/ROH.Test/ROH.Test.csproj --no-restore -c Debug --filter "FullyQualifiedName~AssetArchitectTests|FullyQualifiedName~AssetArchitectAdminServiceTests" -v minimal
+dotnet test src/Test/ROH.Test/ROH.Test.csproj --no-restore -c Debug -v minimal
+bash scripts/roh-world-restart.sh -c Debug --no-restore
+dotnet build src/Site/ROH.Site/ROH.Site/ROH.Site.csproj -c Release --no-restore
+```
+
+Resultados observados:
+- Filtro Asset Architect/admin: `21` aprovados, `2` testes Mongo ignorados de
+  `23`.
+- Suíte backend Debug: `247` aprovados, `12` ignorados, `0` falhas de `259`.
+- `roh-world-restart.sh` em Debug: suíte `ROH.Test.World` com `119` aprovados
+  e `2` ignorados antes e depois de reiniciar o MongoDB descartável.
+- Build Release do `ROH.Site`: `0` erros (4 avisos preexistentes de NuGet).
+
+Limitações: a serialização de lotes é por processo (`AssetArchitectSystem`);
+não foi adicionada coordenação distribuída entre múltiplas instâncias do
+servidor. O painel e o fluxo de aprovação/publicação não mudaram e continuam
+sem execução automática.

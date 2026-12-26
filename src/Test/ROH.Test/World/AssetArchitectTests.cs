@@ -584,6 +584,77 @@ public sealed class AssetArchitectTests
     }
 
     [Fact]
+    public async Task ReProcessingAwaitingReviewRequest_IsIdempotentUntilExplicitRegeneration()
+    {
+        var system = new AssetArchitectSystem(new InMemoryAssetArchitectStore(), clock: new ManualClock());
+        await system.InitializeAsync(Token);
+        Guid requester = Guid.NewGuid();
+        AssetRequest created = await system.SubmitRequestAsync(
+            requester, AssetArchitectRequesterRole.TerritorialArchitect, "volcanic-region",
+            Requirement("idempotent-review", "rock", "rock"), "idempotent-review-key", 10, Token);
+        AssetRequest processed = await system.ProcessRequestAsync(created.RequestId, Token);
+        Assert.Equal(AssetRequestStatus.AwaitingReview, processed.Status);
+        Assert.Equal(1, processed.Attempts);
+        Assert.NotNull(processed.ResultAssetId);
+        Assert.NotNull(processed.ResultAssetVersion);
+        Assert.NotNull(processed.ValidationReportId);
+
+        AssetRequest repeated = await system.ProcessRequestAsync(created.RequestId, Token);
+        Assert.Equal(processed.RequestId, repeated.RequestId);
+        Assert.Equal(AssetRequestStatus.AwaitingReview, repeated.Status);
+        Assert.Equal(1, repeated.Attempts);
+        Assert.Equal(processed.ResultAssetId, repeated.ResultAssetId);
+        Assert.Equal(processed.ResultAssetVersion, repeated.ResultAssetVersion);
+        Assert.Equal(processed.ValidationReportId, repeated.ValidationReportId);
+        Assert.Equal(processed.Events.Count, repeated.Events.Count);
+        IReadOnlyList<AssetAuditRecord> audit = await system.ListAuditAsync(processed.ResultAssetId, 100, Token);
+        Assert.Single(audit, a => a.Action == "asset.registered");
+
+        AssetRequest regenerated = await system.RequestRegenerationAsync(
+            processed.RequestId, Guid.NewGuid(), "explicit retry", Token);
+        Assert.NotEqual(processed.RequestId, regenerated.RequestId);
+        Assert.Equal(AssetRequestStatus.Pending, regenerated.Status);
+    }
+
+    [Fact]
+    public async Task ConcurrentPendingBatches_ProcessEachPendingRequestOnce()
+    {
+        var store = new BlockingPendingListStore(new InMemoryAssetArchitectStore());
+        var system = new AssetArchitectSystem(store, clock: new ManualClock());
+        await system.InitializeAsync(Token);
+        Guid requester = Guid.NewGuid();
+        AssetRequest firstQueued = await system.SubmitRequestAsync(
+            requester, AssetArchitectRequesterRole.TerritorialArchitect, "volcanic-region",
+            Requirement("concurrent-batch-1", "rock", "rock"), "concurrent-batch-key-1", 10, Token);
+        AssetRequest secondQueued = await system.SubmitRequestAsync(
+            requester, AssetArchitectRequesterRole.TerritorialArchitect, "volcanic-region",
+            Requirement("concurrent-batch-2", "rock", "rock"), "concurrent-batch-key-2", 10, Token);
+
+        Task<IReadOnlyList<AssetRequest>> firstBatchTask = system.ProcessPendingRequestsAsync(1, Token);
+        await store.WaitUntilFirstPendingListAsync();
+        Task<IReadOnlyList<AssetRequest>> secondBatchTask = system.ProcessPendingRequestsAsync(1, Token);
+        await Task.Yield();
+        store.ReleaseFirstPendingList();
+
+        IReadOnlyList<AssetRequest>[] batches = await Task.WhenAll(firstBatchTask, secondBatchTask);
+        AssetRequest firstProcessed = Assert.Single(batches[0]);
+        AssetRequest secondProcessed = Assert.Single(batches[1]);
+        Assert.NotEqual(firstProcessed.RequestId, secondProcessed.RequestId);
+        string[] queuedIds = new[] { firstQueued.RequestId, secondQueued.RequestId }
+            .OrderBy(id => id, StringComparer.Ordinal).ToArray();
+        string[] processedIds = new[] { firstProcessed.RequestId, secondProcessed.RequestId }
+            .OrderBy(id => id, StringComparer.Ordinal).ToArray();
+        Assert.Equal(queuedIds, processedIds);
+        Assert.All(batches.Select(batch => Assert.Single(batch)), request =>
+        {
+            Assert.Equal(AssetRequestStatus.AwaitingReview, request.Status);
+            Assert.Equal(1, request.Attempts);
+            Assert.True(request.RequiresHumanApproval);
+        });
+        Assert.Empty(await system.ListRequestsAsync(AssetRequestStatus.Pending, 10, Token));
+    }
+
+    [Fact]
     public async Task Admin_RejectRegenerationAndPublicationAreSupervised()
     {
         var clock = new ManualClock();
@@ -958,6 +1029,62 @@ public sealed class AssetArchitectTests
         private readonly BlenderProcessResult _result = result;
         public Task<BlenderProcessResult> RunAsync(string executable, IReadOnlyList<string> arguments,
             TimeSpan timeout, CancellationToken token) => Task.FromResult(_result);
+    }
+
+    private sealed class BlockingPendingListStore(IAssetArchitectStore inner) : IAssetArchitectStore
+    {
+        private readonly TaskCompletionSource<bool> _firstListEntered = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        private readonly TaskCompletionSource<bool> _releaseFirstList = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        private int _blockedPendingList;
+
+        public Task WaitUntilFirstPendingListAsync() => _firstListEntered.Task;
+
+        public void ReleaseFirstPendingList() => _releaseFirstList.TrySetResult(true);
+
+        public Task SaveAssetAsync(AssetDescriptor asset, CancellationToken token) => inner.SaveAssetAsync(asset, token);
+
+        public Task<IReadOnlyList<AssetDescriptor>> ListLatestAssetsAsync(CancellationToken token) =>
+            inner.ListLatestAssetsAsync(token);
+
+        public Task<IReadOnlyList<AssetDescriptor>> ListAssetVersionsAsync(string assetId, CancellationToken token) =>
+            inner.ListAssetVersionsAsync(assetId, token);
+
+        public Task<AssetDescriptor?> GetAssetAsync(string assetId, string? version, CancellationToken token) =>
+            inner.GetAssetAsync(assetId, version, token);
+
+        public Task SaveValidationReportAsync(AssetValidationReport report, CancellationToken token) =>
+            inner.SaveValidationReportAsync(report, token);
+
+        public Task<AssetValidationReport?> GetValidationReportAsync(string reportId, CancellationToken token) =>
+            inner.GetValidationReportAsync(reportId, token);
+
+        public Task SaveRequestAsync(AssetRequest request, CancellationToken token) =>
+            inner.SaveRequestAsync(request, token);
+
+        public Task<AssetRequest?> GetRequestAsync(string requestId, CancellationToken token) =>
+            inner.GetRequestAsync(requestId, token);
+
+        public Task<AssetRequest?> FindRequestByIdempotencyKeyAsync(string key, CancellationToken token) =>
+            inner.FindRequestByIdempotencyKeyAsync(key, token);
+
+        public async Task<IReadOnlyList<AssetRequest>> ListRequestsAsync(
+            AssetRequestStatus? status, int limit, CancellationToken token)
+        {
+            IReadOnlyList<AssetRequest> snapshot = await inner.ListRequestsAsync(status, limit, token);
+            if (status == AssetRequestStatus.Pending &&
+                Interlocked.Increment(ref _blockedPendingList) == 1)
+            {
+                _firstListEntered.TrySetResult(true);
+                await _releaseFirstList.Task.WaitAsync(token);
+            }
+            return snapshot;
+        }
+
+        public Task SaveAuditAsync(AssetAuditRecord record, CancellationToken token) =>
+            inner.SaveAuditAsync(record, token);
+
+        public Task<IReadOnlyList<AssetAuditRecord>> ListAuditAsync(string? assetId, int limit, CancellationToken token) =>
+            inner.ListAuditAsync(assetId, limit, token);
     }
 
     private sealed class FakeExternalProvider(string id, bool requiresPaidAuthorization) : IExternalAssetProvider
