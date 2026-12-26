@@ -1441,3 +1441,14 @@ DOTNET_PROCESSOR_COUNT=4 dotnet test src/Test/ROH.Test --no-restore -c Release -
 ```
 
 O filtro Release passou em 32 testes e ignorou 5 sem conexão ao MongoDB.
+
+### Validação isolada do backend em 26/12/2026
+
+Com o código de `007ba277` já compilado em Release, o comando abaixo passou em
+271 de 271 testes antes e depois do reinício do PostgreSQL e do MongoDB
+descartáveis. O teste de dois clientes manteve o prazo original. Os dois
+timeouts das execuções anteriores não se repetiram com o Compose parado.
+
+```bash
+DOTNET_PROCESSOR_COUNT=4 bash scripts/roh-realtime-smoke.sh --restart --no-restore --no-build -c Release
+```
