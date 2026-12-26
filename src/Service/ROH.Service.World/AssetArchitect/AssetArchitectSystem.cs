@@ -40,6 +40,7 @@ public sealed class AssetArchitectSystem
     private readonly AssetArchitectOptions _options;
     private readonly TimeProvider _clock;
     private readonly SemaphoreSlim _mutationGate = new(1, 1);
+    private readonly SemaphoreSlim _submitGate = new(1, 1);
     private readonly SemaphoreSlim _pendingBatchGate = new(1, 1);
     public const int MaxProcessingAttempts = 3;
     public const int MaxPendingBatchSize = 20;
@@ -114,35 +115,43 @@ public sealed class AssetArchitectSystem
         if (worldId is not null && worldId.Length > 96)
             throw new ArgumentException("WorldId is too long.", nameof(worldId));
 
-        AssetRequest? existing = await _store.FindRequestByIdempotencyKeyAsync(idempotencyKey, token).ConfigureAwait(false);
-        if (existing is not null) return existing;
+        await _submitGate.WaitAsync(token).ConfigureAwait(false);
+        try
+        {
+            AssetRequest? existing = await _store.FindRequestByIdempotencyKeyAsync(idempotencyKey, token).ConfigureAwait(false);
+            if (existing is not null) return existing;
 
-        DateTime now = _clock.GetUtcNow().UtcDateTime;
-        string requestId = "areq-" + ShortHash(requesterId.ToString("D") + "|" + idempotencyKey);
-        AssetRequest request = new AssetRequest(
-            requestId,
-            idempotencyKey,
-            requesterId,
-            requesterRole,
-            worldId,
-            requirement,
-            Math.Clamp(priority, 0, 100),
-            AssetRequestStatus.Pending,
-            null,
-            null,
-            null,
-            null,
-            0,
-            null,
-            false,
-            now,
-            now,
-            [new AssetRequestEvent(AssetRequestEventType.Created,
-                "Asset request queued by " + requesterRole + ".", now)]);
-        await _store.SaveRequestAsync(request, token).ConfigureAwait(false);
-        await AuditAsync("request.created", requesterId.ToString("D"), requirement.RequirementId, null, requestId,
-            "Queued " + requirement.Category + "/" + requirement.Subcategory, token).ConfigureAwait(false);
-        return request;
+            DateTime now = _clock.GetUtcNow().UtcDateTime;
+            string requestId = "areq-" + ShortHash(requesterId.ToString("D") + "|" + idempotencyKey);
+            AssetRequest request = new AssetRequest(
+                requestId,
+                idempotencyKey,
+                requesterId,
+                requesterRole,
+                worldId,
+                requirement,
+                Math.Clamp(priority, 0, 100),
+                AssetRequestStatus.Pending,
+                null,
+                null,
+                null,
+                null,
+                0,
+                null,
+                false,
+                now,
+                now,
+                [new AssetRequestEvent(AssetRequestEventType.Created,
+                    "Asset request queued by " + requesterRole + ".", now)]);
+            await _store.SaveRequestAsync(request, token).ConfigureAwait(false);
+            await AuditAsync("request.created", requesterId.ToString("D"), requirement.RequirementId, null, requestId,
+                "Queued " + requirement.Category + "/" + requirement.Subcategory, token).ConfigureAwait(false);
+            return request;
+        }
+        finally
+        {
+            _submitGate.Release();
+        }
     }
 
     public async Task<AssetRequest?> GetRequestAsync(string requestId, CancellationToken token) =>

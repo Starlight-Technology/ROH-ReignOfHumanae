@@ -1305,3 +1305,41 @@ Limitações: o semáforo de mutações é por instância/processo; não há CAS
 transação no MongoDB coordenando múltiplas instâncias do serviço. A aprovação e
 a publicação continuam exclusivamente manuais por administrador autorizado,
 sem execução automática.
+
+### Idempotência de submissões concorrentes do Asset Architect em 26/12/2026
+
+Na mesma branch, `SubmitRequestAsync` passou a serializar por processo a
+consulta da chave de idempotência, a criação, a gravação do pedido e a
+auditoria usando `_submitGate`. Duas chamadas concorrentes com a mesma chave
+agora retornam o mesmo pedido e produzem um único registro
+`request.created`, em vez de auditorias duplicadas.
+
+- `RequestRegenerationAsync` mantém `_mutationGate` e chama
+  `SubmitRequestAsync` (`_submitGate`); nenhum fluxo adquire `_mutationGate`
+  dentro de `_submitGate`, sem ciclo de locks.
+- `ConcurrentDuplicateSubmissions_ConvergeToSingleRequestAndAudit` usa um
+  store que bloqueia a primeira consulta de idempotência e mede a concorrência
+  máxima de consultas, confirmando serialização e registro único de auditoria.
+
+Validação executada:
+
+```bash
+export PATH="$HOME/.dotnet:$PATH"
+dotnet test src/Test/ROH.Test/ROH.Test.csproj --no-restore -c Debug --filter "FullyQualifiedName~AssetArchitectTests|FullyQualifiedName~AssetArchitectAdminServiceTests" -v minimal
+dotnet test src/Test/ROH.Test/ROH.Test.csproj --no-restore -c Debug -v minimal
+bash scripts/roh-world-restart.sh -c Debug --no-restore
+dotnet build src/Site/ROH.Site/ROH.Site/ROH.Site.csproj --no-restore -c Release -v minimal
+```
+
+Resultados observados:
+- Filtro Asset Architect/admin: `23` aprovados, `2` testes Mongo ignorados de
+  `25`.
+- Suíte backend Debug sem bancos: `250` aprovados, `12` ignorados, `0` falhas
+  de `262`.
+- `roh-world-restart.sh` em Debug: `121` aprovados e `2` ignorados de `123`
+  antes e depois de reiniciar o MongoDB descartável.
+- Build Release do `ROH.Site`: `0` erros (4 avisos preexistentes de NuGet).
+
+Limitações: a serialização de submissões é por processo; múltiplas instâncias
+do serviço ainda não têm coordenação distribuída/CAS no MongoDB, dependendo do
+ID determinístico do pedido e do upsert para convergência.

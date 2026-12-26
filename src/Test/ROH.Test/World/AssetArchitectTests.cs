@@ -655,6 +655,33 @@ public sealed class AssetArchitectTests
     }
 
     [Fact]
+    public async Task ConcurrentDuplicateSubmissions_ConvergeToSingleRequestAndAudit()
+    {
+        var store = new BlockingFirstLookupStore(new InMemoryAssetArchitectStore());
+        var system = new AssetArchitectSystem(store, clock: new ManualClock());
+        await system.InitializeAsync(Token);
+        Guid requester = Guid.NewGuid();
+
+        Task<AssetRequest> first = system.SubmitRequestAsync(
+            requester, AssetArchitectRequesterRole.TerritorialArchitect, "volcanic-region",
+            Requirement("duplicate-submit", "rock", "rock"), "duplicate-submit-key", 10, Token);
+        await store.WaitUntilFirstLookupAsync();
+        Task<AssetRequest> second = system.SubmitRequestAsync(
+            requester, AssetArchitectRequesterRole.TerritorialArchitect, "volcanic-region",
+            Requirement("duplicate-submit", "rock", "rock"), "duplicate-submit-key", 10, Token);
+        await Task.Delay(100, Token);
+        Assert.Equal(1, store.MaxConcurrentLookups);
+        store.ReleaseFirstLookup();
+
+        AssetRequest[] results = await Task.WhenAll(first, second);
+        Assert.Equal(results[0].RequestId, results[1].RequestId);
+        Assert.Equal(1, store.MaxConcurrentLookups);
+        Assert.Single(await system.ListRequestsAsync(null, 10, Token));
+        IReadOnlyList<AssetAuditRecord> audit = await system.ListAuditAsync(null, 100, Token);
+        Assert.Single(audit, a => a.Action == "request.created");
+    }
+
+    [Fact]
     public async Task AdminReviewTransitionsAreGuardedAndPublicationIsIdempotent()
     {
         var clock = new ManualClock();
@@ -1153,6 +1180,80 @@ public sealed class AssetArchitectTests
             }
             return snapshot;
         }
+
+        public Task SaveAuditAsync(AssetAuditRecord record, CancellationToken token) =>
+            inner.SaveAuditAsync(record, token);
+
+        public Task<IReadOnlyList<AssetAuditRecord>> ListAuditAsync(string? assetId, int limit, CancellationToken token) =>
+            inner.ListAuditAsync(assetId, limit, token);
+    }
+
+    private sealed class BlockingFirstLookupStore(IAssetArchitectStore inner) : IAssetArchitectStore
+    {
+        private readonly TaskCompletionSource<bool> _firstLookupEntered = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        private readonly TaskCompletionSource<bool> _releaseFirstLookup = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        private readonly object _countGate = new();
+        private int _activeLookups;
+        private int _maxConcurrentLookups;
+        private int _lookupCount;
+
+        public int MaxConcurrentLookups
+        {
+            get { lock (_countGate) return _maxConcurrentLookups; }
+        }
+
+        public Task WaitUntilFirstLookupAsync() => _firstLookupEntered.Task;
+
+        public void ReleaseFirstLookup() => _releaseFirstLookup.TrySetResult(true);
+
+        public async Task<AssetRequest?> FindRequestByIdempotencyKeyAsync(string key, CancellationToken token)
+        {
+            lock (_countGate)
+            {
+                _activeLookups++;
+                if (_activeLookups > _maxConcurrentLookups) _maxConcurrentLookups = _activeLookups;
+            }
+            try
+            {
+                if (Interlocked.Increment(ref _lookupCount) == 1)
+                {
+                    _firstLookupEntered.TrySetResult(true);
+                    await _releaseFirstLookup.Task.WaitAsync(token);
+                }
+                return await inner.FindRequestByIdempotencyKeyAsync(key, token);
+            }
+            finally
+            {
+                lock (_countGate) _activeLookups--;
+            }
+        }
+
+        public Task SaveAssetAsync(AssetDescriptor asset, CancellationToken token) => inner.SaveAssetAsync(asset, token);
+
+        public Task<IReadOnlyList<AssetDescriptor>> ListLatestAssetsAsync(CancellationToken token) =>
+            inner.ListLatestAssetsAsync(token);
+
+        public Task<IReadOnlyList<AssetDescriptor>> ListAssetVersionsAsync(string assetId, CancellationToken token) =>
+            inner.ListAssetVersionsAsync(assetId, token);
+
+        public Task<AssetDescriptor?> GetAssetAsync(string assetId, string? version, CancellationToken token) =>
+            inner.GetAssetAsync(assetId, version, token);
+
+        public Task SaveValidationReportAsync(AssetValidationReport report, CancellationToken token) =>
+            inner.SaveValidationReportAsync(report, token);
+
+        public Task<AssetValidationReport?> GetValidationReportAsync(string reportId, CancellationToken token) =>
+            inner.GetValidationReportAsync(reportId, token);
+
+        public Task SaveRequestAsync(AssetRequest request, CancellationToken token) =>
+            inner.SaveRequestAsync(request, token);
+
+        public Task<AssetRequest?> GetRequestAsync(string requestId, CancellationToken token) =>
+            inner.GetRequestAsync(requestId, token);
+
+        public Task<IReadOnlyList<AssetRequest>> ListRequestsAsync(
+            AssetRequestStatus? status, int limit, CancellationToken token) =>
+            inner.ListRequestsAsync(status, limit, token);
 
         public Task SaveAuditAsync(AssetAuditRecord record, CancellationToken token) =>
             inner.SaveAuditAsync(record, token);
