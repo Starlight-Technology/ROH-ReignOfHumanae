@@ -33,6 +33,16 @@ Choosing an OSI-approved license like MIT makes the project easier to adopt, per
 - Gateway listens on ports 9001 (HTTP/1.1) and 9002 (HTTP/1.1 + HTTP/2) by default.
 - gRPC services run on dedicated ports, many configured to use HTTP/2.
 
+### Architect administration
+
+Starting the backend does not schedule territorial architects. A host must explicitly invoke the simulation. The Site panel manages assets only.
+
+1. Set `ROH_ASSET_ARCHITECT_ADMIN_IDS` to a comma-separated list of authorized account GUIDs before starting the Site. An empty list denies access.
+2. Sign in with a listed account and open `/Manager/AssetArchitect/AssetArchitectManager`.
+3. Choose **Process pending** to process up to ten requests. Review generated assets and authorize publication separately.
+
+Compose stores the queue in MongoDB (`ROHWorld`). When running the Site separately, configure `ROH_MONGO_WORLD_CONNECTION_STRING` for persistence. The Site falls back to `ROH_MONGO_PLAYER_CONNECTION_STRING` when the world setting is absent and to in-memory storage when neither is configured.
+
 ### Unity (IL2CPP, .NET Standard 2.1)
 
 Unity builds using IL2CPP and .NET Standard 2.1 must use gRPC-Web compatible handlers. Use `YetAnotherHttpHandler` (Cysharp) in the Unity client. Do not use Microsoft's `GrpcWebHandler` because it depends on .NET APIs not available in Unity.

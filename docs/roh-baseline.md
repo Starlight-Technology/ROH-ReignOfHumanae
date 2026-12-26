@@ -1367,3 +1367,32 @@ bash scripts/roh-world-restart.sh --no-restore -c Debug --no-build
 O filtro passou em 29 testes e ignorou 3 sem MongoDB. A suíte World passou
 em 125 testes antes e depois do reinício. Dois testes exigem um replica set
 e foram ignorados nas duas execuções. A revisão e publicação continuam manuais.
+
+### Criação concorrente em duas instâncias do Asset Architect em 26/12/2026
+
+A leitura anterior à criação podia ficar desatualizada. Se outra instância
+processasse o mesmo pedido nesse intervalo, uma substituição com upsert
+voltaria a fila para `Pending`. Agora a criação usa `TryAdd` sob lock em memória
+e `InsertOneAsync` com o índice único de `_id` no MongoDB. Em caso de duplicata,
+o serviço relê e verifica o pedido existente. Apenas a instância que inseriu
+o documento registra `request.created`.
+
+Os testes pausam a primeira instância logo após uma consulta sem resultado.
+Outra instância insere o pedido e o processa até `AwaitingReview`. Ao retomar,
+a primeira recebe o estado atualizado. Os testes verificam o estado persistido,
+as tentativas e a existência de uma única entrada de criação na auditoria.
+
+```bash
+dotnet test src/Test/ROH.Test --no-restore -c Debug --filter FullyQualifiedName~AssetArchitect
+bash scripts/roh-realtime-smoke.sh --restart --no-restore -c Release
+```
+
+O filtro em Debug passou em 30 testes e ignorou 4 sem MongoDB.
+Na primeira fase em Release, 267 de 268 testes passaram, incluindo a disputa
+no MongoDB. O teste de dois clientes excedeu o tempo de 20 segundos na conexão
+ao PostgreSQL durante as migrações, enquanto o Compose compilava as imagens.
+A execução parou antes do reinício dos bancos.
+
+A criação do pedido e a auditoria ainda usam gravações separadas. Uma falha
+entre essas operações pode deixar o registro de auditoria ausente. Processamento
+e revisão continuam com bloqueios por instância.

@@ -390,6 +390,8 @@ public interface IAssetArchitectStore
     Task<AssetDescriptor?> GetAssetAsync(string assetId, string? version, CancellationToken token);
     Task SaveValidationReportAsync(AssetValidationReport report, CancellationToken token);
     Task<AssetValidationReport?> GetValidationReportAsync(string reportId, CancellationToken token);
+    /// <summary>Atomically inserts a new request. Returns false if the ID already exists.</summary>
+    Task<bool> TryCreateRequestAsync(AssetRequest request, CancellationToken token);
     Task SaveRequestAsync(AssetRequest request, CancellationToken token);
     Task<AssetRequest?> GetRequestAsync(string requestId, CancellationToken token);
     Task<AssetRequest?> FindRequestByIdempotencyKeyAsync(Guid requesterId, string key, CancellationToken token);

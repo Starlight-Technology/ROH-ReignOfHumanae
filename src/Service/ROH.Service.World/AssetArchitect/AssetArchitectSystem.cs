@@ -144,7 +144,13 @@ public sealed class AssetArchitectSystem
                 now,
                 [new AssetRequestEvent(AssetRequestEventType.Created,
                     "Asset request queued by " + requesterRole + ".", now)]);
-            await _store.SaveRequestAsync(request, token).ConfigureAwait(false);
+            // Another server may have already processed this request since the lookup.
+            if (!await _store.TryCreateRequestAsync(request, token).ConfigureAwait(false))
+            {
+                return await _store.FindRequestByIdempotencyKeyAsync(requesterId, idempotencyKey, token)
+                    .ConfigureAwait(false)
+                    ?? throw new InvalidDataException("Conflicting asset request could not be verified.");
+            }
             await AuditAsync("request.created", requesterId.ToString("D"), requirement.RequirementId, null, requestId,
                 "Queued " + requirement.Category + "/" + requirement.Subcategory, token).ConfigureAwait(false);
             return request;

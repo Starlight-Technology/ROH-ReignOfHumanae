@@ -683,6 +683,60 @@ public sealed class AssetArchitectTests
     }
 
     [Fact]
+    public async Task StaleSubmissionCannotResetAnotherInstanceReview()
+    {
+        var store = new InMemoryAssetArchitectStore();
+        await VerifyStaleSubmissionAsync(store, store);
+    }
+
+    [Mongo]
+    public async Task MongoStaleSubmissionCannotResetAnotherInstanceReview()
+    {
+        int port = int.Parse(Environment.GetEnvironmentVariable("ROH_SMOKE_MONGO_PORT")!);
+        using MongoClient mongo = new($"mongodb://127.0.0.1:{port}/?directConnection=true&serverSelectionTimeoutMS=10000");
+        var db = mongo.GetDatabase("roh_asset_race_" + Guid.NewGuid().ToString("N"));
+        await VerifyStaleSubmissionAsync(new MongoAssetArchitectStore(db), new MongoAssetArchitectStore(db));
+    }
+
+    private static async Task VerifyStaleSubmissionAsync(IAssetArchitectStore first, IAssetArchitectStore second)
+    {
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+        CancellationToken token = timeout.Token;
+        var delayed = new BlockingFirstLookupStore(first);
+        var slow = new AssetArchitectSystem(delayed, clock: new ManualClock());
+        var fast = new AssetArchitectSystem(second, clock: new ManualClock());
+        await slow.InitializeAsync(token);
+        await fast.InitializeAsync(token);
+        Guid requester = Guid.NewGuid();
+        Task<AssetRequest> SubmitAsync(AssetArchitectSystem system) => system.SubmitRequestAsync(
+            requester, AssetArchitectRequesterRole.TerritorialArchitect, "volcanic-region",
+            Requirement("concurrent", "rock", "rock"), "concurrent-key", 10, token);
+
+        Task<AssetRequest> stale = SubmitAsync(slow);
+        await delayed.WaitUntilFirstLookupAsync().WaitAsync(token);
+        AssetRequest processed;
+        try
+        {
+            AssetRequest winner = await SubmitAsync(fast);
+            processed = await fast.ProcessRequestAsync(winner.RequestId, token);
+            Assert.Equal(AssetRequestStatus.AwaitingReview, processed.Status);
+        }
+        finally
+        {
+            delayed.ReleaseFirstLookup();
+        }
+
+        AssetRequest replay = await stale;
+        Assert.Equal(processed.RequestId, replay.RequestId);
+        Assert.Equal(processed.Status, replay.Status);
+        Assert.Equal(processed.ResultAssetId, replay.ResultAssetId);
+        AssetRequest persisted = Assert.Single(await fast.ListRequestsAsync(null, 10, token));
+        Assert.Equal(processed.Status, persisted.Status);
+        Assert.Equal(processed.Attempts, persisted.Attempts);
+        Assert.Single(await fast.ListAuditAsync(null, 100, token), entry => entry.Action == "request.created");
+    }
+
+    [Fact]
     public async Task IdempotencyKeysAreScopedPerRequester()
     {
         var system = new AssetArchitectSystem(new InMemoryAssetArchitectStore(), clock: new ManualClock());
@@ -1312,6 +1366,9 @@ public sealed class AssetArchitectTests
         public Task<AssetValidationReport?> GetValidationReportAsync(string reportId, CancellationToken token) =>
             inner.GetValidationReportAsync(reportId, token);
 
+        public Task<bool> TryCreateRequestAsync(AssetRequest request, CancellationToken token) =>
+            inner.TryCreateRequestAsync(request, token);
+
         public Task SaveRequestAsync(AssetRequest request, CancellationToken token) =>
             inner.SaveRequestAsync(request, token);
 
@@ -1368,12 +1425,14 @@ public sealed class AssetArchitectTests
             }
             try
             {
+                // Freeze the initial read while another instance can insert and process the request.
+                var result = await inner.FindRequestByIdempotencyKeyAsync(requesterId, key, token);
                 if (Interlocked.Increment(ref _lookupCount) == 1)
                 {
                     _firstLookupEntered.TrySetResult(true);
                     await _releaseFirstLookup.Task.WaitAsync(token);
                 }
-                return await inner.FindRequestByIdempotencyKeyAsync(requesterId, key, token);
+                return result;
             }
             finally
             {
@@ -1397,6 +1456,9 @@ public sealed class AssetArchitectTests
 
         public Task<AssetValidationReport?> GetValidationReportAsync(string reportId, CancellationToken token) =>
             inner.GetValidationReportAsync(reportId, token);
+
+        public Task<bool> TryCreateRequestAsync(AssetRequest request, CancellationToken token) =>
+            inner.TryCreateRequestAsync(request, token);
 
         public Task SaveRequestAsync(AssetRequest request, CancellationToken token) =>
             inner.SaveRequestAsync(request, token);

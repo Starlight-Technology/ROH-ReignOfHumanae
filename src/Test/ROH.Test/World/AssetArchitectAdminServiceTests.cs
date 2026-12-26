@@ -98,6 +98,9 @@ public sealed class AssetArchitectAdminServiceTests
         public Task<AssetValidationReport?> GetValidationReportAsync(string reportId, CancellationToken token) =>
             inner.GetValidationReportAsync(reportId, token);
 
+        public Task<bool> TryCreateRequestAsync(AssetRequest request, CancellationToken token) =>
+            inner.TryCreateRequestAsync(request, token);
+
         public Task SaveRequestAsync(AssetRequest request, CancellationToken token) =>
             inner.SaveRequestAsync(request, token);
 

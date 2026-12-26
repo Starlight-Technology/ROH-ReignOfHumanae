@@ -114,13 +114,25 @@ public sealed class InMemoryAssetArchitectStore : IAssetArchitectStore
         }
     }
 
+    private static RequestDoc ToRequestDoc(AssetRequest request) =>
+        new(request.RequestId, request.IdempotencyKey, request.RequesterId,
+            request.UpdatedUtc, AssetArchitectJson.Serialize(request));
+
+    public Task<bool> TryCreateRequestAsync(AssetRequest request, CancellationToken token)
+    {
+        token.ThrowIfCancellationRequested();
+        lock (_gate)
+        {
+            return Task.FromResult(_requests.TryAdd(request.RequestId, ToRequestDoc(request)));
+        }
+    }
+
     public Task SaveRequestAsync(AssetRequest request, CancellationToken token)
     {
         token.ThrowIfCancellationRequested();
         lock (_gate)
         {
-            _requests[request.RequestId] = new RequestDoc(request.RequestId, request.IdempotencyKey,
-                request.RequesterId, request.UpdatedUtc, AssetArchitectJson.Serialize(request));
+            _requests[request.RequestId] = ToRequestDoc(request);
         }
         return Task.CompletedTask;
     }
@@ -277,14 +289,31 @@ public sealed class MongoAssetArchitectStore : IAssetArchitectStore
         return doc is null ? null : AssetArchitectJson.Deserialize<AssetValidationReport>(doc.PayloadJson);
     }
 
-    public async Task SaveRequestAsync(AssetRequest request, CancellationToken token)
-    {
-        token.ThrowIfCancellationRequested();
-        RequestDoc doc = new(request.RequestId, request.IdempotencyKey, (int)request.Status, request.Priority,
+    private static RequestDoc ToRequestDoc(AssetRequest request) =>
+        new(request.RequestId, request.IdempotencyKey, (int)request.Status, request.Priority,
             request.CreatedUtc, request.UpdatedUtc, AssetArchitectJson.Serialize(request))
         {
             RequesterId = request.RequesterId.ToString("D")
         };
+
+    public async Task<bool> TryCreateRequestAsync(AssetRequest request, CancellationToken token)
+    {
+        token.ThrowIfCancellationRequested();
+        try
+        {
+            await _requests.InsertOneAsync(ToRequestDoc(request), cancellationToken: token).ConfigureAwait(false);
+            return true;
+        }
+        catch (MongoWriteException ex) when (ex.WriteError?.Category == ServerErrorCategory.DuplicateKey)
+        {
+            return false;
+        }
+    }
+
+    public async Task SaveRequestAsync(AssetRequest request, CancellationToken token)
+    {
+        token.ThrowIfCancellationRequested();
+        RequestDoc doc = ToRequestDoc(request);
         await _requests.ReplaceOneAsync(d => d.Id == doc.Id, doc, new ReplaceOptions { IsUpsert = true }, token).ConfigureAwait(false);
     }
 
