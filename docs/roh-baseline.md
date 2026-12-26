@@ -1260,3 +1260,48 @@ consistência para chaves não-ASCII foi verificada por inspeção do código e
 pelos testes do emissor/validador, não por um token real emitido pelo Gateway
 com chave alternativa. Produção continua exigindo chave forte e allowlist
 configurada; nenhuma credencial real foi usada.
+
+### Guardas de revisão e idempotência de publicação do Asset Architect em 26/12/2026
+
+Na branch `ai/roh-019-admin-verification`, as mutações de revisão do
+`AssetArchitectSystem` passaram a compartilhar o mesmo semáforo por processo
+(`_mutationGate`, antes `_processGate`) e ganharam guardas de estado:
+
+- `ProcessRequestAsync` mantém a idempotência em `AwaitingReview` e em estados
+  terminais; `ApproveRequestAsync` só aceita pedidos `AwaitingReview`
+  (continua idempotente para pedidos já `Approved`/`Published`). Pedido
+  `Pending` ou `Rejected` não pode ser aprovado por engano.
+- `RejectRequestAsync` é idempotente em pedidos `Rejected` e recusa pedidos ou
+  assets já `Published`, sem rebaixar o estado do asset publicado.
+- `AuthorizePublicationAsync` serializa com as demais mutações; quando o asset
+  já está `Published`, devolve o descritor sem alterar `UpdatedUtc` e sem
+  duplicar o registro de auditoria `asset.published`.
+- `AdminReviewTransitionsAreGuardedAndPublicationIsIdempotent` cobre aprovação
+  prematura, pedido rejeitado, aprovação e publicação idempotentes, rejeição de
+  pedido publicado e tentativa de rejeitar pedido `Approved` que referencia
+  asset já publicado.
+
+Validação executada:
+
+```bash
+export PATH="$HOME/.dotnet:$PATH"
+dotnet test src/Test/ROH.Test/ROH.Test.csproj --no-restore -c Debug --filter "FullyQualifiedName~AssetArchitectTests|FullyQualifiedName~AssetArchitectAdminServiceTests" -v minimal
+dotnet test src/Test/ROH.Test/ROH.Test.csproj --no-restore -c Debug -v minimal
+bash scripts/roh-world-restart.sh -c Debug --no-restore
+dotnet build src/Site/ROH.Site/ROH.Site/ROH.Site.csproj --no-restore -c Release -v minimal
+```
+
+Resultados observados:
+- Filtro Asset Architect/admin: `22` aprovados, `2` testes Mongo ignorados de
+  `24`.
+- Suíte backend Debug sem bancos: `249` aprovados, `12` ignorados, `0` falhas
+  de `261`.
+- `roh-world-restart.sh` em Debug: `120` aprovados e `2` ignorados de `122`
+  antes e depois de reiniciar o MongoDB descartável, incluindo persistência
+  admin/reviewer e fila no Mongo.
+- Build Release do `ROH.Site`: `0` erros (4 avisos preexistentes de NuGet).
+
+Limitações: o semáforo de mutações é por instância/processo; não há CAS ou
+transação no MongoDB coordenando múltiplas instâncias do serviço. A aprovação e
+a publicação continuam exclusivamente manuais por administrador autorizado,
+sem execução automática.

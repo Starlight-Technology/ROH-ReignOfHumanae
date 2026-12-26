@@ -39,7 +39,7 @@ public sealed class AssetArchitectSystem
     private readonly ExternalProviderRegistry _externalProviders;
     private readonly AssetArchitectOptions _options;
     private readonly TimeProvider _clock;
-    private readonly SemaphoreSlim _processGate = new(1, 1);
+    private readonly SemaphoreSlim _mutationGate = new(1, 1);
     private readonly SemaphoreSlim _pendingBatchGate = new(1, 1);
     public const int MaxProcessingAttempts = 3;
     public const int MaxPendingBatchSize = 20;
@@ -151,7 +151,7 @@ public sealed class AssetArchitectSystem
     public async Task<AssetRequest> ProcessRequestAsync(string requestId, CancellationToken token)
     {
         if (string.IsNullOrWhiteSpace(requestId)) throw new ArgumentException("Request id is required.", nameof(requestId));
-        await _processGate.WaitAsync(token).ConfigureAwait(false);
+        await _mutationGate.WaitAsync(token).ConfigureAwait(false);
         try
         {
             AssetRequest request = await _store.GetRequestAsync(requestId, token).ConfigureAwait(false)
@@ -286,7 +286,7 @@ public sealed class AssetArchitectSystem
         }
         finally
         {
-            _processGate.Release();
+            _mutationGate.Release();
         }
     }
 
@@ -442,133 +442,174 @@ public sealed class AssetArchitectSystem
     {
         token.ThrowIfCancellationRequested();
         if (reviewerId == Guid.Empty) throw new ArgumentException("Reviewer identity is required.", nameof(reviewerId));
-        AssetRequest request = await _store.GetRequestAsync(requestId, token).ConfigureAwait(false)
-            ?? throw new KeyNotFoundException("Asset request not found: " + requestId);
-        if (request.Status is AssetRequestStatus.Approved or AssetRequestStatus.Published) return request;
-        if (string.IsNullOrWhiteSpace(request.ResultAssetId))
-            throw new InvalidOperationException("Request has no generated/candidate asset to approve.");
-        AssetDescriptor asset = await RequireAssetAsync(request.ResultAssetId, request.ResultAssetVersion, token).ConfigureAwait(false);
-        AssetValidationReport? report = await GetValidationReportAsync(request.ValidationReportId, asset.AssetId,
-            asset.Version, token).ConfigureAwait(false);
-        if (asset.ValidationStatus != AssetValidationStatus.Passed || report is null || !report.Passed)
-            throw new InvalidOperationException("Asset must pass validation before approval.");
-        AssetDescriptor approved = asset with
+        await _mutationGate.WaitAsync(token).ConfigureAwait(false);
+        try
         {
-            PublicationStatus = AssetPublicationStatus.Approved,
-            UpdatedUtc = _clock.GetUtcNow().UtcDateTime
-        };
-        await SaveAssetAsync(approved, token).ConfigureAwait(false);
-        DateTime now = _clock.GetUtcNow().UtcDateTime;
-        AssetRequest updated = request with
+            AssetRequest request = await _store.GetRequestAsync(requestId, token).ConfigureAwait(false)
+                ?? throw new KeyNotFoundException("Asset request not found: " + requestId);
+            if (request.Status is AssetRequestStatus.Approved or AssetRequestStatus.Published) return request;
+            if (request.Status != AssetRequestStatus.AwaitingReview)
+                throw new InvalidOperationException("Only requests awaiting review can be approved.");
+            if (string.IsNullOrWhiteSpace(request.ResultAssetId))
+                throw new InvalidOperationException("Request has no generated/candidate asset to approve.");
+            AssetDescriptor asset = await RequireAssetAsync(request.ResultAssetId, request.ResultAssetVersion, token).ConfigureAwait(false);
+            AssetValidationReport? report = await GetValidationReportAsync(request.ValidationReportId, asset.AssetId,
+                asset.Version, token).ConfigureAwait(false);
+            if (asset.ValidationStatus != AssetValidationStatus.Passed || report is null || !report.Passed)
+                throw new InvalidOperationException("Asset must pass validation before approval.");
+            AssetDescriptor approved = asset with
+            {
+                PublicationStatus = AssetPublicationStatus.Approved,
+                UpdatedUtc = _clock.GetUtcNow().UtcDateTime
+            };
+            await SaveAssetAsync(approved, token).ConfigureAwait(false);
+            DateTime now = _clock.GetUtcNow().UtcDateTime;
+            AssetRequest updated = request with
+            {
+                Status = AssetRequestStatus.Approved,
+                RequiresHumanApproval = false,
+                UpdatedUtc = now,
+                Events = AppendEvent(request.Events, AssetRequestEventType.Approved,
+                    "Approved by " + reviewerId + ": " + Truncate(notes, 200), _options.MaxRequestEvents, now)
+            };
+            await _store.SaveRequestAsync(updated, token).ConfigureAwait(false);
+            await AuditAsync("asset.approved", reviewerId.ToString("D"), approved.AssetId, approved.Version, requestId,
+                Truncate(notes, 240), token).ConfigureAwait(false);
+            return updated;
+        }
+        finally
         {
-            Status = AssetRequestStatus.Approved,
-            RequiresHumanApproval = false,
-            UpdatedUtc = now,
-            Events = AppendEvent(request.Events, AssetRequestEventType.Approved,
-                "Approved by " + reviewerId + ": " + Truncate(notes, 200), _options.MaxRequestEvents, now)
-        };
-        await _store.SaveRequestAsync(updated, token).ConfigureAwait(false);
-        await AuditAsync("asset.approved", reviewerId.ToString("D"), approved.AssetId, approved.Version, requestId,
-            Truncate(notes, 240), token).ConfigureAwait(false);
-        return updated;
+            _mutationGate.Release();
+        }
     }
 
     public async Task<AssetRequest> RejectRequestAsync(string requestId, Guid reviewerId, string reason, CancellationToken token)
     {
         token.ThrowIfCancellationRequested();
         if (reviewerId == Guid.Empty) throw new ArgumentException("Reviewer identity is required.", nameof(reviewerId));
-        AssetRequest request = await _store.GetRequestAsync(requestId, token).ConfigureAwait(false)
-            ?? throw new KeyNotFoundException("Asset request not found: " + requestId);
-        if (!string.IsNullOrWhiteSpace(request.ResultAssetId))
+        await _mutationGate.WaitAsync(token).ConfigureAwait(false);
+        try
         {
-            AssetDescriptor? asset = await InspectAssetAsync(request.ResultAssetId, request.ResultAssetVersion, token).ConfigureAwait(false);
-            if (asset is not null)
+            AssetRequest request = await _store.GetRequestAsync(requestId, token).ConfigureAwait(false)
+                ?? throw new KeyNotFoundException("Asset request not found: " + requestId);
+            if (request.Status == AssetRequestStatus.Rejected) return request;
+            if (request.Status == AssetRequestStatus.Published)
+                throw new InvalidOperationException("Published requests cannot be rejected without an explicit unpublish workflow.");
+            if (!string.IsNullOrWhiteSpace(request.ResultAssetId))
             {
-                AssetDescriptor rejected = asset with
+                AssetDescriptor? asset = await InspectAssetAsync(request.ResultAssetId, request.ResultAssetVersion, token).ConfigureAwait(false);
+                if (asset is not null)
                 {
-                    PublicationStatus = AssetPublicationStatus.Rejected,
-                    UpdatedUtc = _clock.GetUtcNow().UtcDateTime
-                };
-                await SaveAssetAsync(rejected, token).ConfigureAwait(false);
+                    if (asset.PublicationStatus == AssetPublicationStatus.Published)
+                        throw new InvalidOperationException("Published assets cannot be rejected without an explicit unpublish workflow.");
+                    AssetDescriptor rejected = asset with
+                    {
+                        PublicationStatus = AssetPublicationStatus.Rejected,
+                        UpdatedUtc = _clock.GetUtcNow().UtcDateTime
+                    };
+                    await SaveAssetAsync(rejected, token).ConfigureAwait(false);
+                }
             }
+            DateTime now = _clock.GetUtcNow().UtcDateTime;
+            AssetRequest updated = request with
+            {
+                Status = AssetRequestStatus.Rejected,
+                FailureReason = Truncate(reason, 240),
+                UpdatedUtc = now,
+                Events = AppendEvent(request.Events, AssetRequestEventType.Rejected,
+                    "Rejected by " + reviewerId + ": " + Truncate(reason, 200), _options.MaxRequestEvents, now)
+            };
+            await _store.SaveRequestAsync(updated, token).ConfigureAwait(false);
+            await AuditAsync("asset.rejected", reviewerId.ToString("D"), request.ResultAssetId ?? request.Requirement.RequirementId,
+                request.ResultAssetVersion, requestId, Truncate(reason, 240), token).ConfigureAwait(false);
+            return updated;
         }
-        DateTime now = _clock.GetUtcNow().UtcDateTime;
-        AssetRequest updated = request with
+        finally
         {
-            Status = AssetRequestStatus.Rejected,
-            FailureReason = Truncate(reason, 240),
-            UpdatedUtc = now,
-            Events = AppendEvent(request.Events, AssetRequestEventType.Rejected,
-                "Rejected by " + reviewerId + ": " + Truncate(reason, 200), _options.MaxRequestEvents, now)
-        };
-        await _store.SaveRequestAsync(updated, token).ConfigureAwait(false);
-        await AuditAsync("asset.rejected", reviewerId.ToString("D"), request.ResultAssetId ?? request.Requirement.RequirementId,
-            request.ResultAssetVersion, requestId, Truncate(reason, 240), token).ConfigureAwait(false);
-        return updated;
+            _mutationGate.Release();
+        }
     }
 
     public async Task<AssetRequest> RequestRegenerationAsync(string requestId, Guid reviewerId, string reason, CancellationToken token)
     {
         token.ThrowIfCancellationRequested();
-        AssetRequest old = await _store.GetRequestAsync(requestId, token).ConfigureAwait(false)
-            ?? throw new KeyNotFoundException("Asset request not found: " + requestId);
-        DateTime now = _clock.GetUtcNow().UtcDateTime;
-        string suffix = ShortHash(old.RequestId + "|" + now.Ticks + "|" + reason);
-        AssetRequirement regeneratedRequirement = old.Requirement with
+        if (reviewerId == Guid.Empty) throw new ArgumentException("Reviewer identity is required.", nameof(reviewerId));
+        await _mutationGate.WaitAsync(token).ConfigureAwait(false);
+        try
         {
-            RequirementId = Truncate(old.Requirement.RequirementId + "-regen-" + suffix, 96)
-        };
-        string idempotencyKey = old.IdempotencyKey + "-regen-" + suffix;
-        AssetRequest regenerated = await SubmitRequestAsync(reviewerId, old.RequesterRole, old.WorldId,
-            regeneratedRequirement, idempotencyKey, old.Priority, token).ConfigureAwait(false);
-        AssetRequest markedOld = old with
+            AssetRequest old = await _store.GetRequestAsync(requestId, token).ConfigureAwait(false)
+                ?? throw new KeyNotFoundException("Asset request not found: " + requestId);
+            DateTime now = _clock.GetUtcNow().UtcDateTime;
+            string suffix = ShortHash(old.RequestId + "|" + now.Ticks + "|" + reason);
+            AssetRequirement regeneratedRequirement = old.Requirement with
+            {
+                RequirementId = Truncate(old.Requirement.RequirementId + "-regen-" + suffix, 96)
+            };
+            string idempotencyKey = old.IdempotencyKey + "-regen-" + suffix;
+            AssetRequest regenerated = await SubmitRequestAsync(reviewerId, old.RequesterRole, old.WorldId,
+                regeneratedRequirement, idempotencyKey, old.Priority, token).ConfigureAwait(false);
+            AssetRequest markedOld = old with
+            {
+                UpdatedUtc = now,
+                Events = AppendEvent(old.Events, AssetRequestEventType.RegenerationRequested,
+                    "Regeneration requested by " + reviewerId + ": " + Truncate(reason, 200), _options.MaxRequestEvents, now)
+            };
+            await _store.SaveRequestAsync(markedOld, token).ConfigureAwait(false);
+            await AuditAsync("asset.regeneration_requested", reviewerId.ToString("D"), old.ResultAssetId ?? old.Requirement.RequirementId,
+                old.ResultAssetVersion, regenerated.RequestId, Truncate(reason, 240), token).ConfigureAwait(false);
+            return regenerated;
+        }
+        finally
         {
-            UpdatedUtc = now,
-            Events = AppendEvent(old.Events, AssetRequestEventType.RegenerationRequested,
-                "Regeneration requested by " + reviewerId + ": " + Truncate(reason, 200), _options.MaxRequestEvents, now)
-        };
-        await _store.SaveRequestAsync(markedOld, token).ConfigureAwait(false);
-        await AuditAsync("asset.regeneration_requested", reviewerId.ToString("D"), old.ResultAssetId ?? old.Requirement.RequirementId,
-            old.ResultAssetVersion, regenerated.RequestId, Truncate(reason, 240), token).ConfigureAwait(false);
-        return regenerated;
+            _mutationGate.Release();
+        }
     }
 
     public async Task<AssetDescriptor> AuthorizePublicationAsync(string assetId, string version, Guid reviewerId, CancellationToken token)
     {
         token.ThrowIfCancellationRequested();
         if (reviewerId == Guid.Empty) throw new ArgumentException("Reviewer identity is required.", nameof(reviewerId));
-        AssetDescriptor asset = await RequireAssetAsync(assetId, version, token).ConfigureAwait(false);
-        if (asset.ValidationStatus != AssetValidationStatus.Passed ||
-            asset.PublicationStatus is not (AssetPublicationStatus.Approved or AssetPublicationStatus.Published))
-            throw new InvalidOperationException("Only approved, validation-passed assets may be authorized for publication.");
-        if (!asset.License.RedistributionAllowed)
-            throw new InvalidOperationException("Asset license does not allow redistribution.");
-        if (string.IsNullOrWhiteSpace(asset.AddressableAddress) ||
-            !asset.AddressableAddress.StartsWith("assets/", StringComparison.Ordinal) ||
-            asset.AddressableAddress.Contains("..", StringComparison.Ordinal))
-            throw new InvalidOperationException("Asset needs a safe addressable address under 'assets/' before publication.");
-        DateTime now = _clock.GetUtcNow().UtcDateTime;
-        AssetDescriptor published = asset with
+        await _mutationGate.WaitAsync(token).ConfigureAwait(false);
+        try
         {
-            PublicationStatus = AssetPublicationStatus.Published,
-            UpdatedUtc = now
-        };
-        await SaveAssetAsync(published, token).ConfigureAwait(false);
-        IReadOnlyList<AssetRequest> requests = await _store.ListRequestsAsync(null, 500, token).ConfigureAwait(false);
-        foreach (AssetRequest request in requests.Where(r => r.ResultAssetId == assetId &&
-                     r.Status == AssetRequestStatus.Approved))
-        {
-            await _store.SaveRequestAsync(request with
+            AssetDescriptor asset = await RequireAssetAsync(assetId, version, token).ConfigureAwait(false);
+            if (asset.ValidationStatus != AssetValidationStatus.Passed ||
+                asset.PublicationStatus is not (AssetPublicationStatus.Approved or AssetPublicationStatus.Published))
+                throw new InvalidOperationException("Only approved, validation-passed assets may be authorized for publication.");
+            if (!asset.License.RedistributionAllowed)
+                throw new InvalidOperationException("Asset license does not allow redistribution.");
+            if (string.IsNullOrWhiteSpace(asset.AddressableAddress) ||
+                !asset.AddressableAddress.StartsWith("assets/", StringComparison.Ordinal) ||
+                asset.AddressableAddress.Contains("..", StringComparison.Ordinal))
+                throw new InvalidOperationException("Asset needs a safe addressable address under 'assets/' before publication.");
+            bool newlyPublished = asset.PublicationStatus != AssetPublicationStatus.Published;
+            DateTime now = _clock.GetUtcNow().UtcDateTime;
+            AssetDescriptor published = newlyPublished
+                ? asset with { PublicationStatus = AssetPublicationStatus.Published, UpdatedUtc = now }
+                : asset;
+            if (newlyPublished)
+                await SaveAssetAsync(published, token).ConfigureAwait(false);
+            IReadOnlyList<AssetRequest> requests = await _store.ListRequestsAsync(null, 500, token).ConfigureAwait(false);
+            foreach (AssetRequest request in requests.Where(r => r.ResultAssetId == assetId &&
+                         r.Status == AssetRequestStatus.Approved))
             {
-                Status = AssetRequestStatus.Published,
-                UpdatedUtc = now,
-                Events = AppendEvent(request.Events, AssetRequestEventType.Published,
-                    "Publication authorized by " + reviewerId + ".", _options.MaxRequestEvents, now)
-            }, token).ConfigureAwait(false);
+                await _store.SaveRequestAsync(request with
+                {
+                    Status = AssetRequestStatus.Published,
+                    UpdatedUtc = now,
+                    Events = AppendEvent(request.Events, AssetRequestEventType.Published,
+                        "Publication authorized by " + reviewerId + ".", _options.MaxRequestEvents, now)
+                }, token).ConfigureAwait(false);
+            }
+            if (newlyPublished)
+                await AuditAsync("asset.published", reviewerId.ToString("D"), assetId, version, null,
+                    "Explicit publication authorization granted.", token).ConfigureAwait(false);
+            return published;
         }
-        await AuditAsync("asset.published", reviewerId.ToString("D"), assetId, version, null,
-            "Explicit publication authorization granted.", token).ConfigureAwait(false);
-        return published;
+        finally
+        {
+            _mutationGate.Release();
+        }
     }
 
     public async Task<IReadOnlyList<AssetDescriptor>> ListAssetVersionsAsync(string assetId, CancellationToken token)

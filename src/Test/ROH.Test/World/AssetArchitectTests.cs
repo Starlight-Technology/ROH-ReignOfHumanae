@@ -655,6 +655,80 @@ public sealed class AssetArchitectTests
     }
 
     [Fact]
+    public async Task AdminReviewTransitionsAreGuardedAndPublicationIsIdempotent()
+    {
+        var clock = new ManualClock();
+        var system = new AssetArchitectSystem(new InMemoryAssetArchitectStore(), clock: clock);
+        await system.InitializeAsync(Token);
+        Guid requester = Guid.NewGuid();
+        Guid reviewer = Guid.NewGuid();
+
+        AssetRequest pending = await system.SubmitRequestAsync(
+            requester, AssetArchitectRequesterRole.TerritorialArchitect, "volcanic-region",
+            Requirement("guard-pending", "rock", "rock"), "guard-pending-key", 10, Token);
+        await Assert.ThrowsAsync<InvalidOperationException>(
+            () => system.ApproveRequestAsync(pending.RequestId, reviewer, "too early", Token));
+        Assert.Equal(AssetRequestStatus.Pending,
+            (await system.GetRequestAsync(pending.RequestId, Token))!.Status);
+
+        AssetRequest awaitingRejection = await system.ProcessRequestAsync(pending.RequestId, Token);
+        AssetRequest rejected = await system.RejectRequestAsync(
+            awaitingRejection.RequestId, reviewer, "not suitable", Token);
+        await Assert.ThrowsAsync<InvalidOperationException>(
+            () => system.ApproveRequestAsync(rejected.RequestId, reviewer, "reconsider", Token));
+        Assert.Equal(AssetRequestStatus.Rejected,
+            (await system.GetRequestAsync(rejected.RequestId, Token))!.Status);
+        Assert.Equal(AssetPublicationStatus.Rejected,
+            (await system.InspectAssetAsync(rejected.ResultAssetId!, rejected.ResultAssetVersion, Token))!.PublicationStatus);
+
+        AssetRequest pendingToPublish = await system.SubmitRequestAsync(
+            requester, AssetArchitectRequesterRole.TerritorialArchitect, "volcanic-region",
+            Requirement("guard-publish", "rock", "rock"), "guard-publish-key", 10, Token);
+        AssetRequest awaitingReview = await system.ProcessRequestAsync(pendingToPublish.RequestId, Token);
+        AssetRequest approved = await system.ApproveRequestAsync(
+            awaitingReview.RequestId, reviewer, "reviewed", Token);
+        AssetRequest approvedAgain = await system.ApproveRequestAsync(
+            approved.RequestId, reviewer, "reviewed again", Token);
+        Assert.Equal(AssetRequestStatus.Approved, approvedAgain.Status);
+        IReadOnlyList<AssetAuditRecord> approvedAudit = await system.ListAuditAsync(approved.ResultAssetId, 100, Token);
+        Assert.Single(approvedAudit, a => a.Action == "asset.approved");
+
+        AssetDescriptor published = await system.AuthorizePublicationAsync(
+            approved.ResultAssetId!, approved.ResultAssetVersion!, reviewer, Token);
+        Assert.Equal(AssetPublicationStatus.Published, published.PublicationStatus);
+        clock.Now = clock.Now.AddHours(1);
+        AssetDescriptor publishedAgain = await system.AuthorizePublicationAsync(
+            published.AssetId, published.Version, reviewer, Token);
+        Assert.Equal(AssetPublicationStatus.Published, publishedAgain.PublicationStatus);
+        Assert.Equal(published.UpdatedUtc, publishedAgain.UpdatedUtc);
+        IReadOnlyList<AssetAuditRecord> publishedAudit = await system.ListAuditAsync(published.AssetId, 100, Token);
+        Assert.Single(publishedAudit, a => a.Action == "asset.published");
+        Assert.Equal(AssetRequestStatus.Published,
+            (await system.GetRequestAsync(approved.RequestId, Token))!.Status);
+
+        await Assert.ThrowsAsync<InvalidOperationException>(
+            () => system.RejectRequestAsync(approved.RequestId, reviewer, "too late", Token));
+        AssetRequest finalRequest = (await system.GetRequestAsync(approved.RequestId, Token))!;
+        Assert.Equal(AssetRequestStatus.Published, finalRequest.Status);
+        AssetDescriptor finalAsset = (await system.InspectAssetAsync(
+            published.AssetId, published.Version, Token))!;
+        Assert.Equal(AssetPublicationStatus.Published, finalAsset.PublicationStatus);
+
+        AssetRequest reuse = await system.SubmitRequestAsync(
+            requester, AssetArchitectRequesterRole.TerritorialArchitect, "volcanic-region",
+            Requirement("guard-publish", "rock", "rock"), "guard-publish-reuse-key", 10, Token);
+        AssetRequest reuseApproved = await system.ProcessRequestAsync(reuse.RequestId, Token);
+        Assert.Equal(AssetRequestStatus.Approved, reuseApproved.Status);
+        Assert.Equal(published.AssetId, reuseApproved.ResultAssetId);
+        await Assert.ThrowsAsync<InvalidOperationException>(
+            () => system.RejectRequestAsync(reuse.RequestId, reviewer, "asset already published", Token));
+        Assert.Equal(AssetRequestStatus.Approved,
+            (await system.GetRequestAsync(reuse.RequestId, Token))!.Status);
+        Assert.Equal(AssetPublicationStatus.Published,
+            (await system.InspectAssetAsync(published.AssetId, published.Version, Token))!.PublicationStatus);
+    }
+
+    [Fact]
     public async Task Admin_RejectRegenerationAndPublicationAreSupervised()
     {
         var clock = new ManualClock();
