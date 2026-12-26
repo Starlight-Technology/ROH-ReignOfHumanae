@@ -118,11 +118,12 @@ public sealed class AssetArchitectSystem
         await _submitGate.WaitAsync(token).ConfigureAwait(false);
         try
         {
-            AssetRequest? existing = await _store.FindRequestByIdempotencyKeyAsync(idempotencyKey, token).ConfigureAwait(false);
+            AssetRequest? existing = await _store.FindRequestByIdempotencyKeyAsync(requesterId, idempotencyKey, token)
+                .ConfigureAwait(false);
             if (existing is not null) return existing;
 
             DateTime now = _clock.GetUtcNow().UtcDateTime;
-            string requestId = "areq-" + ShortHash(requesterId.ToString("D") + "|" + idempotencyKey);
+            string requestId = RequestIdFor(requesterId, idempotencyKey);
             AssetRequest request = new AssetRequest(
                 requestId,
                 idempotencyKey,
@@ -554,8 +555,8 @@ public sealed class AssetArchitectSystem
             {
                 RequirementId = Truncate(old.Requirement.RequirementId + "-regen-" + suffix, 96)
             };
-            string idempotencyKey = old.IdempotencyKey + "-regen-" + suffix;
-            AssetRequest regenerated = await SubmitRequestAsync(reviewerId, old.RequesterRole, old.WorldId,
+            string idempotencyKey = "regen-" + suffix;
+            AssetRequest regenerated = await SubmitRequestAsync(old.RequesterId, old.RequesterRole, old.WorldId,
                 regeneratedRequirement, idempotencyKey, old.Priority, token).ConfigureAwait(false);
             AssetRequest markedOld = old with
             {
@@ -794,6 +795,10 @@ public sealed class AssetArchitectSystem
                 return false;
         return true;
     }
+
+    // Keep the original request ID format so existing documents can be read by primary key.
+    internal static string RequestIdFor(Guid requesterId, string key) =>
+        "areq-" + ShortHash(requesterId.ToString("D") + "|" + key);
 
     private static string ShortHash(string text)
     {

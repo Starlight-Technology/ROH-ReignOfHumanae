@@ -21,7 +21,7 @@ public sealed class InMemoryAssetArchitectStore : IAssetArchitectStore
 {
     private sealed record AssetDoc(string Id, string AssetId, string Version, bool IsLatest, DateTime UpdatedUtc, string PayloadJson);
     private sealed record ReportDoc(string Id, string PayloadJson);
-    private sealed record RequestDoc(string Id, string IdempotencyKey, DateTime UpdatedUtc, string PayloadJson);
+    private sealed record RequestDoc(string Id, string IdempotencyKey, Guid RequesterId, DateTime UpdatedUtc, string PayloadJson);
     private sealed record AuditDoc(string Id, string? AssetId, DateTime TimestampUtc, string PayloadJson);
     private readonly Lock _gate = new();
     private readonly Dictionary<string, AssetDoc> _assets = new(StringComparer.Ordinal);
@@ -120,7 +120,7 @@ public sealed class InMemoryAssetArchitectStore : IAssetArchitectStore
         lock (_gate)
         {
             _requests[request.RequestId] = new RequestDoc(request.RequestId, request.IdempotencyKey,
-                request.UpdatedUtc, AssetArchitectJson.Serialize(request));
+                request.RequesterId, request.UpdatedUtc, AssetArchitectJson.Serialize(request));
         }
         return Task.CompletedTask;
     }
@@ -136,12 +136,13 @@ public sealed class InMemoryAssetArchitectStore : IAssetArchitectStore
         }
     }
 
-    public Task<AssetRequest?> FindRequestByIdempotencyKeyAsync(string key, CancellationToken token)
+    public Task<AssetRequest?> FindRequestByIdempotencyKeyAsync(Guid requesterId, string key, CancellationToken token)
     {
         token.ThrowIfCancellationRequested();
         lock (_gate)
         {
-            RequestDoc? doc = _requests.Values.FirstOrDefault(r => r.IdempotencyKey == key);
+            RequestDoc? doc = _requests.Values.FirstOrDefault(r =>
+                r.RequesterId == requesterId && r.IdempotencyKey == key);
             return Task.FromResult(doc is null ? null : AssetArchitectJson.Deserialize<AssetRequest>(doc.PayloadJson));
         }
     }
@@ -196,7 +197,10 @@ public sealed class MongoAssetArchitectStore : IAssetArchitectStore
         DateTime UpdatedUtc, string PayloadJson);
     private sealed record ReportDoc(string Id, string AssetId, string Version, bool Passed, DateTime GeneratedUtc, string PayloadJson);
     private sealed record RequestDoc(
-        string Id, string IdempotencyKey, int Status, int Priority, DateTime CreatedUtc, DateTime UpdatedUtc, string PayloadJson);
+        string Id, string IdempotencyKey, int Status, int Priority, DateTime CreatedUtc, DateTime UpdatedUtc, string PayloadJson)
+    {
+        public string? RequesterId { get; init; }
+    }
     private sealed record AuditDoc(string Id, string AssetId, DateTime TimestampUtc, string PayloadJson);
 
     private readonly IMongoCollection<AssetDoc> _assets;
@@ -277,7 +281,10 @@ public sealed class MongoAssetArchitectStore : IAssetArchitectStore
     {
         token.ThrowIfCancellationRequested();
         RequestDoc doc = new(request.RequestId, request.IdempotencyKey, (int)request.Status, request.Priority,
-            request.CreatedUtc, request.UpdatedUtc, AssetArchitectJson.Serialize(request));
+            request.CreatedUtc, request.UpdatedUtc, AssetArchitectJson.Serialize(request))
+        {
+            RequesterId = request.RequesterId.ToString("D")
+        };
         await _requests.ReplaceOneAsync(d => d.Id == doc.Id, doc, new ReplaceOptions { IsUpsert = true }, token).ConfigureAwait(false);
     }
 
@@ -288,11 +295,20 @@ public sealed class MongoAssetArchitectStore : IAssetArchitectStore
         return doc is null ? null : AssetArchitectJson.Deserialize<AssetRequest>(doc.PayloadJson);
     }
 
-    public async Task<AssetRequest?> FindRequestByIdempotencyKeyAsync(string key, CancellationToken token)
+    public async Task<AssetRequest?> FindRequestByIdempotencyKeyAsync(Guid requesterId, string key, CancellationToken token)
     {
         token.ThrowIfCancellationRequested();
-        RequestDoc? doc = await _requests.Find(d => d.IdempotencyKey == key).FirstOrDefaultAsync(token).ConfigureAwait(false);
-        return doc is null ? null : AssetArchitectJson.Deserialize<AssetRequest>(doc.PayloadJson);
+        string id = AssetArchitectSystem.RequestIdFor(requesterId, key);
+        RequestDoc? doc = await _requests.Find(d => d.Id == id).FirstOrDefaultAsync(token).ConfigureAwait(false);
+        if (doc is null) return null;
+
+        // Legacy documents carry the requester only inside PayloadJson. Never
+        // return or overwrite an inconsistent document, even on a matching ID.
+        var request = AssetArchitectJson.Deserialize<AssetRequest>(doc.PayloadJson);
+        if (request.RequestId != id || request.RequesterId != requesterId || request.IdempotencyKey != key ||
+            doc.IdempotencyKey != key || (doc.RequesterId is not null && doc.RequesterId != requesterId.ToString("D")))
+            throw new InvalidDataException("Persisted asset request identity does not match its lookup key.");
+        return request;
     }
 
     public async Task<IReadOnlyList<AssetRequest>> ListRequestsAsync(AssetRequestStatus? status, int limit, CancellationToken token)

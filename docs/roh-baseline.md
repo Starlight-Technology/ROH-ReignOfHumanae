@@ -1343,3 +1343,27 @@ Resultados observados:
 Limitações: a serialização de submissões é por processo; múltiplas instâncias
 do serviço ainda não têm coordenação distribuída/CAS no MongoDB, dependendo do
 ID determinístico do pedido e do upsert para convergência.
+
+### Escopo de idempotência por solicitante e propriedade na regeneração em 26/12/2026
+
+Na branch `ai/roh-019-queue-consistency`, a fila passou a separar pedidos por
+solicitante. Dois arquitetos podem enviar a mesma chave pelo bridge
+`RequestAsset` sem receber os dados um do outro.
+
+O MongoDB consulta o índice de `_id` pelo identificador determinístico original.
+A leitura confere a identidade e a chave no JSON, inclusive em documentos antigos
+sem o campo externo `RequesterId`. A busca independe do tamanho de uma página.
+O teste de reinício remove esse campo em um banco descartável e confere que o
+reenvio pelo dono recupera o mesmo pedido com uma única entrada de criação.
+
+A regeneração mantém o solicitante original, registra o revisor na auditoria e
+usa uma nova chave curta mesmo quando a chave anterior já ocupava 128 caracteres.
+
+```bash
+dotnet test src/Test/ROH.Test --no-restore -c Debug --filter FullyQualifiedName~AssetArchitect
+bash scripts/roh-world-restart.sh --no-restore -c Debug --no-build
+```
+
+O filtro passou em 29 testes e ignorou 3 sem MongoDB. A suíte World passou
+em 125 testes antes e depois do reinício. Dois testes exigem um replica set
+e foram ignorados nas duas execuções. A revisão e publicação continuam manuais.

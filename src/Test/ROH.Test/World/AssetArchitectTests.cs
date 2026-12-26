@@ -1,4 +1,5 @@
 using System.Text.Json;
+using MongoDB.Bson;
 using MongoDB.Driver;
 using ROH.Service.World.AssetArchitect;
 using ROH.Service.World.Bridge;
@@ -682,6 +683,77 @@ public sealed class AssetArchitectTests
     }
 
     [Fact]
+    public async Task IdempotencyKeysAreScopedPerRequester()
+    {
+        var system = new AssetArchitectSystem(new InMemoryAssetArchitectStore(), clock: new ManualClock());
+        await system.InitializeAsync(Token);
+        Guid firstRequester = Guid.NewGuid();
+        Guid secondRequester = Guid.NewGuid();
+
+        AssetRequest first = await system.SubmitRequestAsync(
+            firstRequester, AssetArchitectRequesterRole.TerritorialArchitect, "world-a",
+            Requirement("scope-first", "rock", "rock"), "shared-idempotency-key", 10, Token);
+        AssetRequest second = await system.SubmitRequestAsync(
+            secondRequester, AssetArchitectRequesterRole.TerritorialArchitect, "world-b",
+            Requirement("scope-second", "rock", "rock"), "shared-idempotency-key", 20, Token);
+
+        Assert.NotEqual(first.RequestId, second.RequestId);
+        Assert.Equal(firstRequester, first.RequesterId);
+        Assert.Equal(secondRequester, second.RequesterId);
+        AssetRequest storedFirst = (await system.GetRequestAsync(first.RequestId, Token))!;
+        AssetRequest storedSecond = (await system.GetRequestAsync(second.RequestId, Token))!;
+        Assert.Equal("scope-first", storedFirst.Requirement.RequirementId);
+        Assert.Equal("world-a", storedFirst.WorldId);
+        Assert.Equal("scope-second", storedSecond.Requirement.RequirementId);
+        Assert.Equal("world-b", storedSecond.WorldId);
+
+        AssetRequest firstRepeat = await system.SubmitRequestAsync(
+            firstRequester, AssetArchitectRequesterRole.TerritorialArchitect, "world-a",
+            Requirement("scope-first", "rock", "rock"), "shared-idempotency-key", 10, Token);
+        AssetRequest secondRepeat = await system.SubmitRequestAsync(
+            secondRequester, AssetArchitectRequesterRole.TerritorialArchitect, "world-b",
+            Requirement("scope-second", "rock", "rock"), "shared-idempotency-key", 20, Token);
+        Assert.Equal(first.RequestId, firstRepeat.RequestId);
+        Assert.Equal(second.RequestId, secondRepeat.RequestId);
+        Assert.Equal(2, (await system.ListRequestsAsync(null, 10, Token)).Count);
+        IReadOnlyList<AssetAuditRecord> audit = await system.ListAuditAsync(null, 100, Token);
+        Assert.Equal(2, audit.Count(a => a.Action == "request.created"));
+    }
+
+    [Fact]
+    public async Task RegenerationPreservesRequesterOwnershipAndBoundsIdempotencyKey()
+    {
+        var system = new AssetArchitectSystem(new InMemoryAssetArchitectStore(), clock: new ManualClock());
+        await system.InitializeAsync(Token);
+        Guid requester = Guid.NewGuid();
+        Guid reviewer = Guid.NewGuid();
+        string maximumKey = new('k', 128);
+        AssetRequest original = await system.SubmitRequestAsync(
+            requester, AssetArchitectRequesterRole.TerritorialArchitect, "volcanic-region",
+            Requirement("regen-long-key", "rock", "rock"), maximumKey, 5, Token);
+        AssetRequest processed = await system.ProcessRequestAsync(original.RequestId, Token);
+        AssetRequest rejected = await system.RejectRequestAsync(
+            processed.RequestId, reviewer, "retry needed", Token);
+
+        AssetRequest regenerated = await system.RequestRegenerationAsync(
+            rejected.RequestId, reviewer, "retry with same owner", Token);
+
+        Assert.Equal(requester, regenerated.RequesterId);
+        Assert.NotEqual(original.RequestId, regenerated.RequestId);
+        Assert.Equal(AssetRequestStatus.Pending, regenerated.Status);
+        Assert.True(regenerated.IdempotencyKey.Length <= 128);
+        Assert.NotEqual(maximumKey, regenerated.IdempotencyKey);
+        Assert.Equal(requester,
+            (await system.GetRequestAsync(regenerated.RequestId, Token))!.RequesterId);
+        AssetRequest originalAfter = (await system.GetRequestAsync(rejected.RequestId, Token))!;
+        Assert.Contains(originalAfter.Events, e => e.Type == AssetRequestEventType.RegenerationRequested);
+        IReadOnlyList<AssetAuditRecord> audit = await system.ListAuditAsync(null, 100, Token);
+        Assert.Contains(audit, a => a.Action == "asset.regeneration_requested" &&
+                                    a.ActorId == reviewer.ToString("D") &&
+                                    a.RequestId == regenerated.RequestId);
+    }
+
+    [Fact]
     public async Task AdminReviewTransitionsAreGuardedAndPublicationIsIdempotent()
     {
         var clock = new ManualClock();
@@ -1014,6 +1086,47 @@ public sealed class AssetArchitectTests
     }
 
     [Fact]
+    public async Task Bridge_RequestAssetIdempotencyKeyIsScopedByCaller()
+    {
+        var system = new AssetArchitectSystem(new InMemoryAssetArchitectStore(), clock: new ManualClock());
+        await system.InitializeAsync(Token);
+        var bridge = new EditorBridgeDispatcher(new PrefabCatalog(1, Array.Empty<PrefabDefinition>()));
+        bridge.RegisterAssetArchitectTools(system);
+        Guid firstCaller = Guid.NewGuid();
+        Guid secondCaller = Guid.NewGuid();
+
+        BridgeToolResponse first = await bridge.DispatchAsync(new BridgeToolRequest(
+            "RequestAsset", BridgeCallerScope.RuntimeNpc, false, "bridge-scope-1",
+            Args(new
+            {
+                requirementId = "bridge-scope-first", category = "rock", subcategory = "rock",
+                biome = "volcanic", race = "demon", style = "obsidian-fortress",
+                idempotencyKey = "shared-bridge-key", worldId = "world-first"
+            }), CallerId: firstCaller), Token);
+        BridgeToolResponse second = await bridge.DispatchAsync(new BridgeToolRequest(
+            "RequestAsset", BridgeCallerScope.RuntimeNpc, false, "bridge-scope-2",
+            Args(new
+            {
+                requirementId = "bridge-scope-second", category = "rock", subcategory = "rock",
+                biome = "volcanic", race = "demon", style = "obsidian-fortress",
+                idempotencyKey = "shared-bridge-key", worldId = "world-second"
+            }), CallerId: secondCaller), Token);
+
+        Assert.Equal(BridgeStatus.Ok, first.Status);
+        Assert.Equal(BridgeStatus.Ok, second.Status);
+        JsonElement firstData = JsonSerializer.SerializeToElement(first.Data);
+        JsonElement secondData = JsonSerializer.SerializeToElement(second.Data);
+        string firstRequestId = firstData.GetProperty("RequestId").GetString()!;
+        string secondRequestId = secondData.GetProperty("RequestId").GetString()!;
+        Assert.NotEqual(firstRequestId, secondRequestId);
+        Assert.Equal(firstCaller, firstData.GetProperty("RequesterId").GetGuid());
+        Assert.Equal(secondCaller, secondData.GetProperty("RequesterId").GetGuid());
+        Assert.Equal("world-first", firstData.GetProperty("WorldId").GetString());
+        Assert.Equal("world-second", secondData.GetProperty("WorldId").GetString());
+        Assert.Equal(2, (await system.ListRequestsAsync(null, 10, Token)).Count);
+    }
+
+    [Fact]
     public async Task BlenderProvider_IsOptionalAndFailsCleanlyWhenMissingOrDenied()
     {
         var runner = new FakeBlenderRunner(new BlenderProcessResult(1, "", "not found", false));
@@ -1061,6 +1174,36 @@ public sealed class AssetArchitectTests
     }
 
     [Mongo]
+    public async Task LegacyRequestSurvivesRestartAndCannotBeReturnedToAnotherRequester()
+    {
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(20));
+        var token = timeout.Token;
+        int port = int.Parse(Environment.GetEnvironmentVariable("ROH_SMOKE_MONGO_PORT")!);
+        using MongoClient mongo = new($"mongodb://127.0.0.1:{port}/?directConnection=true&serverSelectionTimeoutMS=10000");
+        var db = mongo.GetDatabase("roh_asset_request_legacy");
+        var store = new MongoAssetArchitectStore(db);
+        var system = new AssetArchitectSystem(store);
+        var documents = db.GetCollection<BsonDocument>("world_asset_requests");
+        Guid owner = new("932a8940-10bf-49de-af4e-5c011df07283");
+        const string key = "shared-legacy";
+        if (Environment.GetEnvironmentVariable("ROH_VERIFY_RESTART") != "1")
+        {
+            var original = await system.SubmitRequestAsync(owner, AssetArchitectRequesterRole.TerritorialArchitect,
+                "world", Requirement("legacy", "rock", "rock"), key, 5, token);
+            await documents.UpdateOneAsync(new BsonDocument("_id", original.RequestId),
+                Builders<BsonDocument>.Update.Unset("RequesterId"), cancellationToken: token);
+        }
+
+        var legacy = Assert.IsType<AssetRequest>(await store.FindRequestByIdempotencyKeyAsync(owner, key, token));
+        Assert.Equal(owner, legacy.RequesterId);
+        Assert.Null(await store.FindRequestByIdempotencyKeyAsync(Guid.NewGuid(), key, token));
+        var replay = await system.SubmitRequestAsync(owner, AssetArchitectRequesterRole.TerritorialArchitect,
+            "world", Requirement("legacy", "rock", "rock"), key, 5, token);
+        Assert.Equal(legacy.RequestId, replay.RequestId);
+        Assert.Single(await store.ListAuditAsync(null, 10, token));
+    }
+
+    [Mongo]
     public async Task MongoStore_PersistsAssetsRequestsReportsAuditAndRecoversAfterRestart()
     {
         using CancellationTokenSource timeout = new(TimeSpan.FromSeconds(30));
@@ -1081,6 +1224,16 @@ public sealed class AssetArchitectTests
             AssetArchitectRequesterRole.TerritorialArchitect, "volcanic-region",
             Requirement("mongo-rock", "rock", "rock"), "mongo-idempotency", 5, token);
         Assert.Equal(created.RequestId, duplicate.RequestId);
+        Guid otherDemon = Guid.NewGuid();
+        AssetRequest otherScoped = await system.SubmitRequestAsync(otherDemon,
+            AssetArchitectRequesterRole.TerritorialArchitect, "volcanic-region",
+            Requirement("mongo-rock-other", "rock", "rock"), "mongo-idempotency", 5, token);
+        Assert.NotEqual(created.RequestId, otherScoped.RequestId);
+        Assert.Equal(otherDemon, otherScoped.RequesterId);
+        AssetRequest otherDuplicate = await system.SubmitRequestAsync(otherDemon,
+            AssetArchitectRequesterRole.TerritorialArchitect, "volcanic-region",
+            Requirement("mongo-rock-other", "rock", "rock"), "mongo-idempotency", 5, token);
+        Assert.Equal(otherScoped.RequestId, otherDuplicate.RequestId);
         AssetRequest processed = await system.ProcessRequestAsync(created.RequestId, token);
         Assert.Equal(AssetRequestStatus.AwaitingReview, processed.Status);
         Assert.NotNull(processed.ResultAssetId);
@@ -1165,8 +1318,8 @@ public sealed class AssetArchitectTests
         public Task<AssetRequest?> GetRequestAsync(string requestId, CancellationToken token) =>
             inner.GetRequestAsync(requestId, token);
 
-        public Task<AssetRequest?> FindRequestByIdempotencyKeyAsync(string key, CancellationToken token) =>
-            inner.FindRequestByIdempotencyKeyAsync(key, token);
+        public Task<AssetRequest?> FindRequestByIdempotencyKeyAsync(Guid requesterId, string key, CancellationToken token) =>
+            inner.FindRequestByIdempotencyKeyAsync(requesterId, key, token);
 
         public async Task<IReadOnlyList<AssetRequest>> ListRequestsAsync(
             AssetRequestStatus? status, int limit, CancellationToken token)
@@ -1206,7 +1359,7 @@ public sealed class AssetArchitectTests
 
         public void ReleaseFirstLookup() => _releaseFirstLookup.TrySetResult(true);
 
-        public async Task<AssetRequest?> FindRequestByIdempotencyKeyAsync(string key, CancellationToken token)
+        public async Task<AssetRequest?> FindRequestByIdempotencyKeyAsync(Guid requesterId, string key, CancellationToken token)
         {
             lock (_countGate)
             {
@@ -1220,7 +1373,7 @@ public sealed class AssetArchitectTests
                     _firstLookupEntered.TrySetResult(true);
                     await _releaseFirstLookup.Task.WaitAsync(token);
                 }
-                return await inner.FindRequestByIdempotencyKeyAsync(key, token);
+                return await inner.FindRequestByIdempotencyKeyAsync(requesterId, key, token);
             }
             finally
             {

@@ -392,7 +392,7 @@ public interface IAssetArchitectStore
     Task<AssetValidationReport?> GetValidationReportAsync(string reportId, CancellationToken token);
     Task SaveRequestAsync(AssetRequest request, CancellationToken token);
     Task<AssetRequest?> GetRequestAsync(string requestId, CancellationToken token);
-    Task<AssetRequest?> FindRequestByIdempotencyKeyAsync(string key, CancellationToken token);
+    Task<AssetRequest?> FindRequestByIdempotencyKeyAsync(Guid requesterId, string key, CancellationToken token);
     Task<IReadOnlyList<AssetRequest>> ListRequestsAsync(AssetRequestStatus? status, int limit, CancellationToken token);
     Task SaveAuditAsync(AssetAuditRecord record, CancellationToken token);
     Task<IReadOnlyList<AssetAuditRecord>> ListAuditAsync(string? assetId, int limit, CancellationToken token);

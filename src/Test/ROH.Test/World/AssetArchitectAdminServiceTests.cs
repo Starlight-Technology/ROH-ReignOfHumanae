@@ -104,8 +104,8 @@ public sealed class AssetArchitectAdminServiceTests
         public Task<AssetRequest?> GetRequestAsync(string requestId, CancellationToken token) =>
             inner.GetRequestAsync(requestId, token);
 
-        public Task<AssetRequest?> FindRequestByIdempotencyKeyAsync(string key, CancellationToken token) =>
-            inner.FindRequestByIdempotencyKeyAsync(key, token);
+        public Task<AssetRequest?> FindRequestByIdempotencyKeyAsync(Guid requesterId, string key, CancellationToken token) =>
+            inner.FindRequestByIdempotencyKeyAsync(requesterId, key, token);
 
         public Task<IReadOnlyList<AssetRequest>> ListRequestsAsync(
             AssetRequestStatus? status, int limit, CancellationToken token)
