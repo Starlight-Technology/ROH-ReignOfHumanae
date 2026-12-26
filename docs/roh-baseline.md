@@ -1116,3 +1116,61 @@ Resultados observados:
 Limitações: o botão não foi exercitado em navegador nem contra Mongo real em
 container; não há processamento automático em background, apenas disparo
 explícito de administrador. Aprovação e publicação continuam manuais.
+
+### Cobertura admin, token compartilhado e verificação em navegador em 25/12/2026
+
+Na branch `ai/roh-019-admin-verification`, a autorização administrativa do
+Asset Architect ganhou testes dedicados e o Compose passou a encaminhar
+`ROH_KEY_TOKEN` de forma consistente:
+
+- `src/Test/ROH.Test/World/AssetArchitectAdminServiceTests.cs` referencia
+  `ROH.Site` e cobre `AssetArchitectAdminService`/`AssetArchitectAdminRuntime`:
+  tokens vazios, inválidos, com chave errada, expirados, com issuer errado e de
+  conta fora da allowlist são negados em todas as operações administrativas sem
+  mutar pedido nem auditar; allowlist vazia falha fechada; token admin válido
+  autoriza o lote limitado, mantém `AwaitingReview` com aprovação humana e
+  deriva o `reviewerId` do `jti` validado para aprovação/publicação; o runtime
+  inicializa uma vez mesmo sob concorrência, recupera pedidos interrompidos
+  após falha transitória e persiste revisão/publicação em Mongo através de
+  reinício.
+- `compose.yml` passa `ROH_KEY_TOKEN` (com o fallback de desenvolvimento já
+  usado pelo código) para todos os serviços que o consomem: `gateway`,
+  `blazor`, `api-versionfiles` e `api-login`. `podman compose -f compose.yml
+  config` confirmou o repasse com valores explícitos de ambiente.
+
+Validação executada:
+
+```bash
+export PATH="$HOME/.dotnet:$PATH"
+dotnet test src/Test/ROH.Test/ROH.Test.csproj --no-restore -c Debug -v minimal
+bash scripts/roh-world-restart.sh -c Debug --no-restore
+dotnet build src/Site/ROH.Site/ROH.Site/ROH.Site.csproj -c Release --no-restore
+ROH_KEY_TOKEN=test-key-123 ROH_ASSET_ARCHITECT_ADMIN_IDS=11111111-1111-1111-1111-111111111111 podman compose -f compose.yml config
+```
+
+Resultados observados:
+- Suíte backend Debug: `245` aprovados, `12` ignorados, `0` falhas de `257`
+  (inclui os novos testes de serviço/runtime).
+- `roh-world-restart.sh` (Mongo descartável em loopback, antes e depois de
+  reiniciar o Mongo): suíte `ROH.Test.World` com `117` aprovados e `2`
+  ignorados em cada execução, incluindo o teste Mongo de
+  `AssetArchitectAdminServiceTests`.
+- Build Release do `ROH.Site`: `0` erros.
+- `compose.yml config`: `ROH_KEY_TOKEN` presente em `gateway`, `blazor`,
+  `api-versionfiles` e `api-login`; allowlist apenas em `blazor`.
+
+Verificação manual em navegador: com a imagem `roh_blazor:latest` já construída
+desta branch, um container Blazor e um MongoDB descartável em loopback, Firefox
+162 headless via Marionette abriu
+`/Manager/AssetArchitect/AssetArchitectManager` com JWT de conta na allowlist:
+o painel carregou e o botão `PROCESS PENDING` respondeu
+`Processed 0 pending request(s).`. Com JWT válido de conta fora da allowlist, a
+página exibiu `ACCESS DENIED`/`You are not authorized to view this page.`.
+
+Limitações: o teste de navegador exercitou o painel sem pedidos pendentes e não
+repetiu o clique de revisão contra Mongo real a partir do browser; esse fluxo
+foi coberto pelo teste Mongo de serviço. A imagem não foi reconstruída após a
+mudança apenas de ambiente no `compose.yml`. O fallback de desenvolvimento de
+`ROH_KEY_TOKEN` continua presente; produção exige chave forte e allowlist
+configurada. Nenhum processamento em background, autoaprovação ou
+autopublicação foi adicionado.

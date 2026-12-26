@@ -51,6 +51,7 @@
     <ProjectReference Include="..\..\Database\ROH.Context.Player\ROH.Context.Player.csproj" />
     <ProjectReference Include="..\..\Database\ROH.Context.Version\ROH.Context.Version.csproj" />
     <ProjectReference Include="..\..\Gateway\ROH.Gateway\ROH.Gateway.csproj" />
+    <ProjectReference Include="..\..\Site\ROH.Site\ROH.Site\ROH.Site.csproj" />
     <ProjectReference Include="..\..\Service\ROH.Service.Account\ROH.Service.Account.csproj" />
     <ProjectReference Include="..\..\Service\ROH.Service.Authentication\ROH.Service.Authentication.csproj" />
     <ProjectReference Include="..\..\Service\ROH.Service.Exception\ROH.Service.Exception.csproj" />

@@ -85,6 +85,9 @@ services:
       mongodb:
         condition: service_healthy
 
+    environment:
+      ROH_KEY_TOKEN: "${ROH_KEY_TOKEN:-thisisaverysecurekeywith32charslong!}"
+
     networks:
       - roh_network
 
@@ -112,6 +115,7 @@ services:
         condition: service_healthy
 
     environment:
+      ROH_KEY_TOKEN: "${ROH_KEY_TOKEN:-thisisaverysecurekeywith32charslong!}"
       ROH_MONGO_WORLD_CONNECTION_STRING: "mongodb://mongodb:27017/?retryWrites=false&serverSelectionTimeoutMS=5000&connectTimeoutMS=10000"
       ROH_MONGO_WORLD_DATABASE: "ROHWorld"
       ROH_ASSET_ARCHITECT_ADMIN_IDS: "${ROH_ASSET_ARCHITECT_ADMIN_IDS:-}"
@@ -137,6 +141,7 @@ services:
       - "9100:9100"
 
     environment:
+      ROH_KEY_TOKEN: "${ROH_KEY_TOKEN:-thisisaverysecurekeywith32charslong!}"
       ROH_DATABASE_CONNECTION_STRING_FILE: "Host=postgres;Port=5432;Database=ROH.FILE;Username=postgres;Password=postgres123;"
       DOTNET_SYSTEM_NET_HTTP_SOCKETSHTTPHANDLER_HTTP2UNENCRYPTEDSUPPORT: "true"
 
@@ -226,6 +231,7 @@ services:
       - "9103:9103"
 
     environment:
+      ROH_KEY_TOKEN: "${ROH_KEY_TOKEN:-thisisaverysecurekeywith32charslong!}"
       ROH_DATABASE_CONNECTION_STRING_ACCOUNT: "Host=postgres;Port=5432;Database=ROH.ACCOUNT;Username=postgres;Password=postgres123;"
       DOTNET_SYSTEM_NET_HTTP_SOCKETSHTTPHANDLER_HTTP2UNENCRYPTEDSUPPORT: "true"
 
