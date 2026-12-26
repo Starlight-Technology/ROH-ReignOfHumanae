@@ -1427,3 +1427,17 @@ O filtro em Release passou em 31 testes e ignorou 5 que exigem MongoDB.
 O smoke passou em 269 de 270 na primeira fase, incluindo os testes da fila
 no MongoDB. A migração do PostgreSQL no teste de dois clientes excedeu o prazo
 durante o build paralelo do Compose. O script parou antes do reinício.
+
+### Revisão vinculada ao relatório e à versão em 26/12/2026
+
+Quando um pedido identifica um asset sem indicar a versão, a aprovação e a
+rejeição são recusadas. A aprovação exige que o relatório aprovado corresponda
+ao ID e à versão do candidato. Uma revisão atrasada também não pode reverter
+um asset já publicado para `Approved`. Os testes simulam dados inconsistentes
+e uma segunda solicitação de revisão para o mesmo asset.
+
+```bash
+DOTNET_PROCESSOR_COUNT=4 dotnet test src/Test/ROH.Test --no-restore -c Release --filter FullyQualifiedName~AssetArchitect
+```
+
+O filtro Release passou em 32 testes e ignorou 5 sem conexão ao MongoDB.

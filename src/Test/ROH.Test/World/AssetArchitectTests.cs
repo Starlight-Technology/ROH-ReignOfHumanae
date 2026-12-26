@@ -867,6 +867,45 @@ public sealed class AssetArchitectTests
     }
 
     [Fact]
+    public async Task ReviewRequiresAnExactVersionAndMatchingReportAndCannotUndoPublication()
+    {
+        var store = new InMemoryAssetArchitectStore();
+        var system = new AssetArchitectSystem(store, clock: new ManualClock());
+        var reviewer = Guid.NewGuid();
+        var request = await system.SubmitRequestAsync(Guid.NewGuid(), AssetArchitectRequesterRole.TerritorialArchitect,
+            "world", Requirement("review", "rock", "rock"), "review", 10, Token);
+        var candidate = await system.ProcessRequestAsync(request.RequestId, Token);
+        var report = Assert.IsType<AssetValidationReport>(
+            await store.GetValidationReportAsync(candidate.ValidationReportId!, Token));
+
+        Task<AssetRequest> ApproveAsync() => system.ApproveRequestAsync(request.RequestId, reviewer, "ok", Token);
+        await store.SaveRequestAsync(candidate with { ResultAssetVersion = null }, Token);
+        await Assert.ThrowsAsync<InvalidOperationException>(ApproveAsync);
+        await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            system.RejectRequestAsync(request.RequestId, reviewer, "reject", Token));
+        await store.SaveRequestAsync(candidate, Token);
+        await store.SaveValidationReportAsync(report with { AssetId = "unrelated" }, Token);
+        await Assert.ThrowsAsync<InvalidOperationException>(ApproveAsync);
+        await store.SaveValidationReportAsync(report with { AssetVersion = "different" }, Token);
+        await Assert.ThrowsAsync<InvalidOperationException>(ApproveAsync);
+        Assert.Equal(AssetPublicationStatus.PendingReview,
+            (await store.GetAssetAsync(report.AssetId, report.AssetVersion, Token))!.PublicationStatus);
+
+        await store.SaveValidationReportAsync(report, Token);
+        await ApproveAsync();
+        await system.AuthorizePublicationAsync(report.AssetId, report.AssetVersion, reviewer, Token);
+        // Another review can still refer to the same deterministic asset.
+        var other = await system.SubmitRequestAsync(candidate.RequesterId, candidate.RequesterRole,
+            candidate.WorldId, candidate.Requirement, "another-review", 10, Token);
+        await store.SaveRequestAsync(candidate with { RequestId = other.RequestId, IdempotencyKey = other.IdempotencyKey }, Token);
+        await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            system.ApproveRequestAsync(other.RequestId, reviewer, "late", Token));
+        Assert.Equal(AssetPublicationStatus.Published,
+            (await store.GetAssetAsync(report.AssetId, report.AssetVersion, Token))!.PublicationStatus);
+        Assert.Single(await store.ListAuditAsync(report.AssetId, 100, Token), a => a.Action == "asset.approved");
+    }
+
+    [Fact]
     public async Task AdminReviewTransitionsAreGuardedAndPublicationIsIdempotent()
     {
         var clock = new ManualClock();

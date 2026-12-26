@@ -487,13 +487,16 @@ public sealed class AssetArchitectSystem
             if (request.Status is AssetRequestStatus.Approved or AssetRequestStatus.Published) return request;
             if (request.Status != AssetRequestStatus.AwaitingReview)
                 throw new InvalidOperationException("Only requests awaiting review can be approved.");
-            if (string.IsNullOrWhiteSpace(request.ResultAssetId))
-                throw new InvalidOperationException("Request has no generated/candidate asset to approve.");
+            if (string.IsNullOrWhiteSpace(request.ResultAssetId) || string.IsNullOrWhiteSpace(request.ResultAssetVersion))
+                throw new InvalidOperationException("Approval requires a specific asset and version.");
             AssetDescriptor asset = await RequireAssetAsync(request.ResultAssetId, request.ResultAssetVersion, token).ConfigureAwait(false);
+            if (asset.PublicationStatus is not (AssetPublicationStatus.PendingReview or AssetPublicationStatus.Approved))
+                throw new InvalidOperationException("This asset version is no longer available for approval.");
             AssetValidationReport? report = await GetValidationReportAsync(request.ValidationReportId, asset.AssetId,
                 asset.Version, token).ConfigureAwait(false);
-            if (asset.ValidationStatus != AssetValidationStatus.Passed || report is null || !report.Passed)
-                throw new InvalidOperationException("Asset must pass validation before approval.");
+            if (asset.ValidationStatus != AssetValidationStatus.Passed || report is null || !report.Passed ||
+                report.AssetId != asset.AssetId || report.AssetVersion != asset.Version)
+                throw new InvalidOperationException("Approval requires a passing report for this exact asset version.");
             AssetDescriptor approved = asset with
             {
                 PublicationStatus = AssetPublicationStatus.Approved,
@@ -534,6 +537,8 @@ public sealed class AssetArchitectSystem
                 throw new InvalidOperationException("Published requests cannot be rejected without an explicit unpublish workflow.");
             if (!string.IsNullOrWhiteSpace(request.ResultAssetId))
             {
+                if (string.IsNullOrWhiteSpace(request.ResultAssetVersion))
+                    throw new InvalidOperationException("Rejection requires a specific asset version.");
                 AssetDescriptor? asset = await InspectAssetAsync(request.ResultAssetId, request.ResultAssetVersion, token).ConfigureAwait(false);
                 if (asset is not null)
                 {
