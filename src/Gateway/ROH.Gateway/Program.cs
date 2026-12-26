@@ -52,7 +52,8 @@ builder.Services
                 ValidateAudience = true,
                 ValidateLifetime = true,
                 ValidateIssuerSigningKey = true,
-                IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(tokenKey)),
+                IssuerSigningKey = new SymmetricSecurityKey(Encoding.ASCII.GetBytes(tokenKey)),
+                ValidAlgorithms = [SecurityAlgorithms.HmacSha256],
                 ValidIssuer = "ROH.Services.Authentication.AuthService",
                 ValidAudience = "ROH.Gateway"
             });

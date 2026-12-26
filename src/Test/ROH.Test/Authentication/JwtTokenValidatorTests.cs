@@ -93,4 +93,32 @@ public sealed class JwtTokenValidatorTests
         Assert.False(JwtTokenValidator.TryValidate(missingToken, Key, out _));
         Assert.False(JwtTokenValidator.TryValidate(CreateToken(Guid.Empty), Key, out _));
     }
+
+    [Fact]
+    public void RejectsUnsupportedAlgorithmAndMissingExpiration()
+    {
+        Guid accountId = Guid.NewGuid();
+        string longerKey = "0123456789abcdef0123456789abcdef0123456789abcdef";
+        var hs384 = new SigningCredentials(
+            new SymmetricSecurityKey(Encoding.ASCII.GetBytes(longerKey)), SecurityAlgorithms.HmacSha384);
+        var unsupported = new JwtSecurityToken(
+            JwtTokenValidator.Issuer,
+            JwtTokenValidator.Audience,
+            [new Claim(JwtRegisteredClaimNames.Sub, "admin"), new Claim(JwtRegisteredClaimNames.Jti, accountId.ToString())],
+            expires: DateTime.UtcNow.AddMinutes(5),
+            signingCredentials: hs384);
+        string unsupportedToken = new JwtSecurityTokenHandler().WriteToken(unsupported);
+
+        var hs256 = new SigningCredentials(
+            new SymmetricSecurityKey(Encoding.ASCII.GetBytes(Key)), SecurityAlgorithms.HmacSha256);
+        var noExpiration = new JwtSecurityToken(
+            JwtTokenValidator.Issuer,
+            JwtTokenValidator.Audience,
+            [new Claim(JwtRegisteredClaimNames.Sub, "admin"), new Claim(JwtRegisteredClaimNames.Jti, accountId.ToString())],
+            signingCredentials: hs256);
+        string noExpirationToken = new JwtSecurityTokenHandler().WriteToken(noExpiration);
+
+        Assert.False(JwtTokenValidator.TryValidate(unsupportedToken, longerKey, out _));
+        Assert.False(JwtTokenValidator.TryValidate(noExpirationToken, Key, out _));
+    }
 }

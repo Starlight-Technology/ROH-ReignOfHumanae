@@ -83,6 +83,7 @@ public partial class RealtimeIdentityService(IServiceScopeFactory scopeFactory) 
         {
             ClockSkew = TimeSpan.FromSeconds(30),
             IssuerSigningKey = new SymmetricSecurityKey(Encoding.ASCII.GetBytes(keyToken)),
+            ValidAlgorithms = [SecurityAlgorithms.HmacSha256],
             ValidAudience = "ROH.Gateway",
             ValidIssuer = "ROH.Services.Authentication.AuthService",
             ValidateAudience = true,

@@ -1215,3 +1215,48 @@ Limitações: a serialização de lotes é por processo (`AssetArchitectSystem`)
 não foi adicionada coordenação distribuída entre múltiplas instâncias do
 servidor. O painel e o fluxo de aprovação/publicação não mudaram e continuam
 sem execução automática.
+
+### Consistência da validação JWT em 26/12/2026
+
+Na branch `ai/roh-019-admin-verification`, a validação de token foi alinhada
+entre emissor e consumidores:
+
+- `AuthService` e `JwtTokenValidator` usam os bytes ASCII de `ROH_KEY_TOKEN`;
+  `ROH.Gateway`, `ROH.Api.VersionFiles` e `ROH.Site` usavam UTF-8 no
+  `JwtBearer`, o que divergia para chaves fora de ASCII. Os três validadores
+  agora usam ASCII, como o emissor documentado (chave de 32 caracteres ASCII).
+- `ROH.Gateway`, `ROH.Gateway.RealtimeIdentityService`,
+  `ROH.Api.VersionFiles` e `ROH.Site` passaram a restringir
+  `ValidAlgorithms` a `HS256`, igual ao `JwtTokenValidator`; tokens com outro
+  algoritmo, como `HS384`, são rejeitados.
+- `JwtTokenValidatorTests` ganhou
+  `RejectsUnsupportedAlgorithmAndMissingExpiration`, cobrindo algoritmo não
+  suportado e token sem `exp`.
+
+Validação executada:
+
+```bash
+export PATH="$HOME/.dotnet:$PATH"
+dotnet test src/Test/ROH.Test/ROH.Test.csproj --no-restore -c Debug --filter "FullyQualifiedName~JwtTokenValidatorTests|FullyQualifiedName~AuthServiceTest|FullyQualifiedName~AssetArchitectAdminPolicyTests" -v minimal
+dotnet test src/Test/ROH.Test/ROH.Test.csproj --no-restore -c Debug -v minimal
+bash scripts/roh-realtime-smoke.sh --restart --no-restore -c Debug
+dotnet build src/Gateway/ROH.Gateway/ROH.Gateway.csproj -c Release --no-restore
+dotnet build src/Api/ROH.Api.VersionFiles/ROH.Api.VersionFiles.csproj -c Release --no-restore
+dotnet build src/Site/ROH.Site/ROH.Site/ROH.Site.csproj -c Release --no-restore
+```
+
+Resultados observados:
+- Filtro autenticação/política: `9` aprovados, `0` falhas.
+- Backend Debug sem bancos: `248` aprovados, `12` ignorados, `0` falhas de
+  `260`.
+- `roh-realtime-smoke.sh --restart` em Debug com PostgreSQL/MongoDB
+  descartáveis: `260/260` aprovados antes e depois de reiniciar os bancos,
+  incluindo login/JWT, dois clientes, ações de mundo e persistência.
+- Builds Release de `ROH.Gateway`, `ROH.Api.VersionFiles` e `ROH.Site`: `0`
+  erros cada.
+
+Limitações: o smoke usa a chave de desenvolvimento padrão (ASCII); a
+consistência para chaves não-ASCII foi verificada por inspeção do código e
+pelos testes do emissor/validador, não por um token real emitido pelo Gateway
+com chave alternativa. Produção continua exigindo chave forte e allowlist
+configurada; nenhuma credencial real foi usada.
