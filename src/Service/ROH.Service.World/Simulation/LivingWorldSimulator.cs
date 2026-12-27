@@ -5,6 +5,8 @@ using ROH.StandardModels.World;
 
 namespace ROH.Service.World.Simulation;
 
+public sealed record SettlementControl(bool Paused, long Revision, string ChangedBy, DateTime ChangedUtc);
+
 public sealed record SettlementState(
     string SettlementId,
     string WorldId,
@@ -21,7 +23,10 @@ public sealed record SettlementState(
     long LastProcessedTick,
     long TotalWoodGathered,
     long TotalStoneGathered,
-    int TotalRepairsApplied);
+    int TotalRepairsApplied)
+{
+    public SettlementControl? Control { get; init; }
+}
 
 public sealed record SettlementTickReport(
     string SettlementId,
@@ -31,7 +36,8 @@ public sealed record SettlementTickReport(
     long StoneGathered,
     int RepairsApplied,
     int RepairsDeferred,
-    bool LeaseBusy = false);
+    bool LeaseBusy = false,
+    bool Paused = false);
 
 public interface ISettlementStore
 {
@@ -50,7 +56,10 @@ public sealed class MongoSettlementStore : ISettlementStore
         string Id, string WorldId, int BaseVersion, string ClaimId, string OwnerId, ArchitectCulture Culture,
         int ChunkX, int ChunkZ, int WorkerCount, long WoodPerWorkerPerTick, long StonePerWorkerPerTick,
         int MaxRepairsPerTick, long LastProcessedTick, long TotalWoodGathered, long TotalStoneGathered,
-        int TotalRepairsApplied, long ActiveTickNumber, string? ActiveLeaseOwner, DateTime? ActiveLeaseExpiresUtc);
+        int TotalRepairsApplied, long ActiveTickNumber, string? ActiveLeaseOwner, DateTime? ActiveLeaseExpiresUtc)
+    {
+        public SettlementControl? Control { get; init; }
+    }
 
     private readonly IMongoCollection<SettlementDoc> _collection;
 
@@ -61,20 +70,67 @@ public sealed class MongoSettlementStore : ISettlementStore
 
     public async Task SaveAsync(SettlementState s, CancellationToken token)
     {
-        var doc = new SettlementDoc(s.SettlementId, s.WorldId, s.BaseVersion, s.ClaimId, s.OwnerId.ToString("D"),
-            s.Culture, s.ChunkX, s.ChunkZ, s.WorkerCount, s.WoodPerWorkerPerTick, s.StonePerWorkerPerTick,
-            s.MaxRepairsPerTick, s.LastProcessedTick, s.TotalWoodGathered, s.TotalStoneGathered, s.TotalRepairsApplied,
-            0, null, null);
-        await _collection.ReplaceOneAsync(d => d.Id == doc.Id, doc, new ReplaceOptions { IsUpsert = true }, token).ConfigureAwait(false);
+        // Ordinary simulation saves must never overwrite an operator decision or clear a lease.
+        var update = Builders<SettlementDoc>.Update
+            .Set(d => d.ClaimId, s.ClaimId).Set(d => d.OwnerId, s.OwnerId.ToString("D"))
+            .Set(d => d.Culture, s.Culture).Set(d => d.ChunkX, s.ChunkX).Set(d => d.ChunkZ, s.ChunkZ)
+            .Set(d => d.WorkerCount, s.WorkerCount).Set(d => d.WoodPerWorkerPerTick, s.WoodPerWorkerPerTick)
+            .Set(d => d.StonePerWorkerPerTick, s.StonePerWorkerPerTick).Set(d => d.MaxRepairsPerTick, s.MaxRepairsPerTick)
+            .Set(d => d.LastProcessedTick, s.LastProcessedTick).Set(d => d.TotalWoodGathered, s.TotalWoodGathered)
+            .Set(d => d.TotalStoneGathered, s.TotalStoneGathered).Set(d => d.TotalRepairsApplied, s.TotalRepairsApplied)
+            .SetOnInsert(d => d.ActiveTickNumber, 0);
+        await _collection.UpdateOneAsync(d => d.Id == s.SettlementId && d.WorldId == s.WorldId && d.BaseVersion == s.BaseVersion,
+            update, new UpdateOptions { IsUpsert = true }, token).ConfigureAwait(false);
     }
+
+    private static SettlementState Map(SettlementDoc d) => new(
+        d.Id, d.WorldId, d.BaseVersion, d.ClaimId, Guid.Parse(d.OwnerId), d.Culture,
+        d.ChunkX, d.ChunkZ, d.WorkerCount, d.WoodPerWorkerPerTick, d.StonePerWorkerPerTick,
+        d.MaxRepairsPerTick, d.LastProcessedTick, d.TotalWoodGathered, d.TotalStoneGathered, d.TotalRepairsApplied)
+    {
+        Control = d.Control
+    };
 
     public async Task<SettlementState?> GetAsync(string settlementId, CancellationToken token)
     {
         var d = await _collection.Find(x => x.Id == settlementId).FirstOrDefaultAsync(token).ConfigureAwait(false);
-        return d is null ? null : new SettlementState(
-            d.Id, d.WorldId, d.BaseVersion, d.ClaimId, Guid.Parse(d.OwnerId), d.Culture,
-            d.ChunkX, d.ChunkZ, d.WorkerCount, d.WoodPerWorkerPerTick, d.StonePerWorkerPerTick,
-            d.MaxRepairsPerTick, d.LastProcessedTick, d.TotalWoodGathered, d.TotalStoneGathered, d.TotalRepairsApplied);
+        return d is null ? null : Map(d);
+    }
+
+    public async Task<IReadOnlyList<SettlementState>> ListAsync(string worldId, int baseVersion, string? afterId,
+        int limit, CancellationToken token)
+    {
+        var filter = Builders<SettlementDoc>.Filter.Where(d => d.WorldId == worldId && d.BaseVersion == baseVersion);
+        if (afterId is not null)
+            filter &= Builders<SettlementDoc>.Filter.Gt(d => d.Id, afterId);
+        var rows = await _collection.Find(filter).SortBy(d => d.Id).Limit(Math.Clamp(limit, 1, 100))
+            .ToListAsync(token).ConfigureAwait(false);
+        return rows.Select(Map).ToArray();
+    }
+
+    public async Task<bool> TrySetPausedAsync(string worldId, int baseVersion, string settlementId,
+        long expectedRevision, bool paused, Guid administrator, CancellationToken token)
+    {
+        if (administrator == Guid.Empty || expectedRevision < 0 || expectedRevision == long.MaxValue)
+            return false;
+
+        // Older settlements have no control field and start enabled at revision zero.
+        var filter = Builders<SettlementDoc>.Filter.Where(d =>
+            d.Id == settlementId && d.WorldId == worldId && d.BaseVersion == baseVersion);
+        if (expectedRevision == 0)
+        {
+            if (!paused) return false;
+            filter &= Builders<SettlementDoc>.Filter.Eq(d => d.Control, null);
+        }
+        else
+        {
+            filter &= Builders<SettlementDoc>.Filter.Where(d =>
+                d.Control!.Revision == expectedRevision && d.Control.Paused == !paused);
+        }
+        var control = new SettlementControl(paused, expectedRevision + 1, administrator.ToString("D"), DateTime.UtcNow);
+        var update = Builders<SettlementDoc>.Update.Set(d => d.Control, control);
+        var result = await _collection.UpdateOneAsync(filter, update, cancellationToken: token).ConfigureAwait(false);
+        return result.ModifiedCount == 1;
     }
 
     public async Task<bool> TryAcquireTickLeaseAsync(string settlementId, long tickNumber, string leaseOwner,
@@ -94,6 +150,8 @@ public sealed class MongoSettlementStore : ISettlementStore
             Builders<SettlementDoc>.Filter.Lte(d => d.ActiveLeaseExpiresUtc, now));
         var filter = Builders<SettlementDoc>.Filter.Eq(d => d.Id, settlementId)
             & Builders<SettlementDoc>.Filter.Lt(d => d.LastProcessedTick, tickNumber)
+            // An already leased tick may finish. No new lease can start during a pause.
+            & Builders<SettlementDoc>.Filter.Ne(d => d.Control!.Paused, true)
             & available;
         var update = Builders<SettlementDoc>.Update
             .Set(d => d.ActiveTickNumber, tickNumber)
@@ -177,6 +235,9 @@ public sealed class LivingWorldSimulator
         if (tickNumber <= state.LastProcessedTick)
             return new SettlementTickReport(settlementId, tickNumber, true, 0, 0, 0, 0);
 
+        if (state.Control?.Paused == true)
+            return new SettlementTickReport(settlementId, tickNumber, false, 0, 0, 0, 0, Paused: true);
+
         string leaseOwner = Guid.NewGuid().ToString("N");
         DateTime nowUtc = _clock.GetUtcNow().UtcDateTime;
         if (!await _settlements.TryAcquireTickLeaseAsync(settlementId, tickNumber, leaseOwner, nowUtc, _leaseDuration, token)
@@ -186,6 +247,8 @@ public sealed class LivingWorldSimulator
                 ?? throw new KeyNotFoundException($"Settlement '{settlementId}' not found.");
             if (tickNumber <= latest.LastProcessedTick)
                 return new SettlementTickReport(settlementId, tickNumber, true, 0, 0, 0, 0);
+            if (latest.Control?.Paused == true)
+                return new SettlementTickReport(settlementId, tickNumber, false, 0, 0, 0, 0, Paused: true);
             return new SettlementTickReport(settlementId, tickNumber, false, 0, 0, 0, 0, LeaseBusy: true);
         }
 

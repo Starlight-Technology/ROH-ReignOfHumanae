@@ -333,6 +333,53 @@ public sealed class CulturalArchitectsAndSimulationTests
         Assert.False(await store.TryAcquireTickLeaseAsync("settle-lease", 1, "worker-c", t0.AddSeconds(7), TimeSpan.FromSeconds(5), CancellationToken.None));
     }
 
+    [Mongo]
+    public async Task PauseSurvivesRestartAndRejectsNewLeasesAndStaleDecisions()
+    {
+        var client = new MongoClient($"mongodb://127.0.0.1:{Environment.GetEnvironmentVariable("ROH_SMOKE_MONGO_PORT")}/?directConnection=true");
+        var db = client.GetDatabase("roh_settlement_pause_test");
+        var store = new MongoSettlementStore(db);
+        var buildings = new MongoBuildingStore(db);
+        var simulator = new LivingWorldSimulator(store, buildings,
+            new BuildingPipeline(buildings, Manifest, BuildingCatalog.CreateDevelopmentDefault(1)));
+        var admin = Guid.Parse("6372c9b2-5aec-4652-9319-07a169529d74");
+        var state = new SettlementState("village", Manifest.WorldId, 1, "territory", Guid.NewGuid(),
+            ArchitectCulture.Human, -1, 2, 3, 4, 1, 0, 0, 0, 0, 0);
+        var token = CancellationToken.None;
+        Task<bool> Change(long revision, bool paused) =>
+            store.TrySetPausedAsync(state.WorldId, 1, state.SettlementId, revision, paused, admin, token);
+
+        if (Environment.GetEnvironmentVariable("ROH_VERIFY_RESTART") != "1")
+        {
+            await store.SaveAsync(state, token);
+            Assert.False(await store.TrySetPausedAsync("other", 1, "village", 0, true, admin, token));
+            Assert.False(await store.TrySetPausedAsync(state.WorldId, 2, "village", 0, true, admin, token));
+            Assert.False(await store.TrySetPausedAsync(state.WorldId, 1, "village", 0, true, Guid.Empty, token));
+            Assert.True(await store.TryAcquireTickLeaseAsync("village", 1, "worker", DateTime.UtcNow, TimeSpan.FromMinutes(1), token));
+            Assert.Single(await Task.WhenAll(Change(0, true), Change(0, true)), ok => ok);
+            Assert.True(await store.TryAdvanceTickAsync("village", 0, 1, "worker", 0, 0, 0, token));
+            await store.SaveAsync(state with { LastProcessedTick = 1 }, token);
+        }
+
+        var saved = Assert.Single(await store.ListAsync(state.WorldId, 1, null, 10, token));
+        Assert.True(saved.Control!.Paused);
+        Assert.Equal(admin.ToString("D"), saved.Control.ChangedBy);
+        Assert.Empty(await store.ListAsync(state.WorldId, 1, saved.SettlementId, 10, token));
+        Assert.False(await store.TryAcquireTickLeaseAsync("village", 2, "worker", DateTime.UtcNow, TimeSpan.FromMinutes(1), token));
+        Assert.True((await simulator.AdvanceTickAsync("village", 2, token)).Paused);
+        Assert.Equal(1, (await store.GetAsync("village", token))!.LastProcessedTick);
+        Assert.Equal(0, await buildings.GetBalanceAsync(saved.OwnerId, state.WorldId, "wood", token));
+
+        if (Environment.GetEnvironmentVariable("ROH_VERIFY_RESTART") == "1")
+        {
+            Assert.False(await Change(0, false));
+            Assert.True(await Change(1, false));
+            Assert.False(await Change(0, true));
+            Assert.Equal(12, (await simulator.AdvanceTickAsync("village", 2, token)).WoodGathered);
+            Assert.Equal(2, (await store.GetAsync("village", token))!.Control!.Revision);
+        }
+    }
+
     [Fact]
     public async Task MongoSettlementStore_PersistsOfflineTicksAcrossRestart()
     {
