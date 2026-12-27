@@ -11,6 +11,7 @@ namespace ROH.Service.World.Building;
 /// </summary>
 public sealed class BuildingPipeline
 {
+    internal const int CommandsPerSecond = 16;
     private readonly IBuildingStore _store;
     private readonly WorldManifest _world;
     private readonly BuildingCatalog _catalog;
@@ -48,9 +49,17 @@ public sealed class BuildingPipeline
             evaluation.Cost);
     }
 
-    public async Task<BuildingReceipt> ExecuteAsync(BuildingActor actor, BuildingCommand command, CancellationToken token)
+    public Task<BuildingReceipt> ExecuteAsync(BuildingActor actor, BuildingCommand command, CancellationToken token) =>
+        ExecuteAsync(actor, command, null, token);
+
+    // Only the server-side executor can attach plan provenance. The wire command has no plan fields.
+    internal async Task<BuildingReceipt> ExecuteAsync(BuildingActor actor, BuildingCommand command,
+        ArchitectPlacement? placement, CancellationToken token)
     {
         token.ThrowIfCancellationRequested();
+        if (placement is not null && (actor.Role is not (BuildingActorRole.NpcArchitect or BuildingActorRole.Admin) ||
+            command.Type != BuildingCommandType.Place || string.IsNullOrWhiteSpace(placement.PlanId) || placement.StepIndex < 0))
+            return new BuildingReceipt(BuildingStatus.Invalid, reason: "Invalid architect placement.");
         if (actor.ActorId == Guid.Empty || actor.WorldId != _world.WorldId)
             return new BuildingReceipt(BuildingStatus.Denied, reason: "Invalid actor or world.");
 
@@ -64,9 +73,9 @@ public sealed class BuildingPipeline
         if (_store is ITransactionalStore<IBuildingStore> { UseTransactions: true } transactions)
             return await transactions.RunAsync((store, ct) =>
                 new BuildingPipeline(store, _world, _catalog, _slopeSampler, _clock)
-                    .ExecuteCoreAsync(actor, command, ct), token).ConfigureAwait(false);
+                    .ExecuteCoreAsync(actor, command, placement, ct), token).ConfigureAwait(false);
 
-        return await ExecuteCoreAsync(actor, command, token).ConfigureAwait(false);
+        return await ExecuteCoreAsync(actor, command, placement, token).ConfigureAwait(false);
     }
 
     internal static BuildingReceipt ReplayReceipt(BuildingAuditEntry existing, BuildingActor actor, BuildingCommand command)
@@ -77,7 +86,8 @@ public sealed class BuildingPipeline
         return new BuildingReceipt(BuildingStatus.Replayed, existing.Revision, existing.StructureId, "Replayed previous receipt.");
     }
 
-    private async Task<BuildingReceipt> ExecuteCoreAsync(BuildingActor actor, BuildingCommand command, CancellationToken token)
+    private async Task<BuildingReceipt> ExecuteCoreAsync(BuildingActor actor, BuildingCommand command,
+        ArchitectPlacement? placement, CancellationToken token)
     {
         string mutationKey = command.MutationId.ToString("D");
 
@@ -99,6 +109,7 @@ public sealed class BuildingPipeline
 
         DateTime now = _clock.GetUtcNow().UtcDateTime;
         PlacedStructure next = BuildNextStructure(actor, command, eval, now);
+        if (placement is not null) next = next with { ArchitectPlacement = placement };
         bool saved = await _store.TryUpsertStructureAsync(next, eval.CurrentRevision, token).ConfigureAwait(false);
         if (!saved)
         {
@@ -358,7 +369,7 @@ public sealed class BuildingPipeline
                 _start = now;
                 _used = 0;
             }
-            if (_used >= 16) return false;
+            if (_used >= CommandsPerSecond) return false;
             _used++;
             return true;
         }

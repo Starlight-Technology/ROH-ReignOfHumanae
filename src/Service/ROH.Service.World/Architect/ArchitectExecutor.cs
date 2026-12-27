@@ -13,7 +13,7 @@ public sealed class ArchitectExecutor
     private readonly BuildingPipeline _pipeline;
     private readonly IBuildingStore _store;
     private readonly Lock _planGate = new();
-    private readonly Dictionary<(Guid ArchitectId, string PlanId), List<string>> _appliedStructuresByPlan = new();
+    private readonly Dictionary<(Guid ArchitectId, string PlanId), List<string>> _legacyStructuresByPlan = new();
 
     public bool IsEnabled { get; set; } = true;
 
@@ -131,7 +131,7 @@ public sealed class ArchitectExecutor
             var cmd = new BuildingCommand(step.MutationId, step.CommandType, expectedRev, step.PrefabId, null,
                 step.ChunkX, step.ChunkZ, step.LocalX, step.Y, step.LocalZ, step.RotationDegrees);
             var receipt = prior is null
-                ? await _pipeline.ExecuteAsync(actor, cmd, token).ConfigureAwait(false)
+                ? await _pipeline.ExecuteAsync(actor, cmd, new ArchitectPlacement(plan.PlanId, step.StepIndex), token).ConfigureAwait(false)
                 : BuildingPipeline.ReplayReceipt(prior, actor, cmd);
 
             outcomes.Add(new ArchitectStepOutcome(step.StepIndex, step.PrefabId, receipt.Status, receipt.StructureId, receipt.Reason));
@@ -143,14 +143,18 @@ public sealed class ArchitectExecutor
                 continue;
             }
 
-            // Keep successful steps available for rollback if a later step is cancelled.
             if (receipt.StructureId is not { } id) continue;
             created.Add(id);
+            // Older structures have no plan metadata. Only an exact receipt replay
+            // can associate them with a plan, without rewriting the stored structure.
+            if (receipt.Status != BuildingStatus.Replayed) continue;
+            var structure = await _store.GetStructureAsync(id, token).ConfigureAwait(false);
+            if (structure is not { IsRemoved: false, ArchitectPlacement: null }) continue;
             var key = (plan.ArchitectId, plan.PlanId);
             lock (_planGate)
             {
-                if (!_appliedStructuresByPlan.TryGetValue(key, out var list))
-                    _appliedStructuresByPlan[key] = list = [];
+                if (!_legacyStructuresByPlan.TryGetValue(key, out var list))
+                    _legacyStructuresByPlan[key] = list = [];
                 if (!list.Contains(id, StringComparer.Ordinal)) list.Add(id);
             }
         }
@@ -160,32 +164,38 @@ public sealed class ArchitectExecutor
 
     public async Task<int> RollbackPlanAsync(string planId, Guid architectId, CancellationToken token)
     {
+        token.ThrowIfCancellationRequested();
+        if (architectId == Guid.Empty || string.IsNullOrWhiteSpace(planId)) return 0;
+        var world = _pipeline.World;
+        var ids = await _store.ListPlanStructureIdsAsync(world.WorldId, world.BaseVersion, architectId, planId,
+            BuildingPipeline.CommandsPerSecond, token).ConfigureAwait(false);
         var key = (architectId, planId);
-        string[] ids;
         lock (_planGate)
         {
-            if (!_appliedStructuresByPlan.TryGetValue(key, out var registered)) return 0;
-            ids = registered.ToArray();
+            if (_legacyStructuresByPlan.TryGetValue(key, out var registered))
+                ids = ids.Concat(registered.AsEnumerable().Reverse()).Take(BuildingPipeline.CommandsPerSecond).ToArray();
         }
 
         var actor = new BuildingActor(architectId, _pipeline.World.WorldId, BuildingActorRole.NpcArchitect, 0, 0, 0);
         int removed = 0;
-        for (int i = ids.Length - 1; i >= 0; i--)
+        foreach (string id in ids)
         {
-            var structure = await _store.GetStructureAsync(ids[i], token).ConfigureAwait(false);
+            var structure = await _store.GetStructureAsync(id, token).ConfigureAwait(false);
             if (structure is null || structure.IsRemoved)
             {
-                Forget(ids[i]);
+                Forget(id);
                 continue;
             }
-            if (structure.OwnerId != architectId) continue;
+            if (structure.WorldId != world.WorldId || structure.BaseVersion != world.BaseVersion ||
+                structure.OwnerId != architectId || structure.OwnerRole == BuildingActorRole.Player ||
+                (structure.ArchitectPlacement is { } placement && placement.PlanId != planId)) continue;
             long rev = await _store.GetChunkRevisionAsync(structure.WorldId, structure.BaseVersion, structure.ChunkX, structure.ChunkZ, token).ConfigureAwait(false);
             var cmd = new BuildingCommand(Guid.NewGuid(), BuildingCommandType.Remove, rev, null, structure.StructureId,
                 structure.ChunkX, structure.ChunkZ, structure.LocalX, structure.Y, structure.LocalZ, structure.RotationDegrees);
             var receipt = await _pipeline.ExecuteAsync(actor, cmd, token).ConfigureAwait(false);
             if (receipt.Status == BuildingStatus.Applied)
             {
-                Forget(ids[i]);
+                Forget(id);
                 removed++;
             }
         }
@@ -195,9 +205,9 @@ public sealed class ArchitectExecutor
         {
             lock (_planGate)
             {
-                if (!_appliedStructuresByPlan.TryGetValue(key, out var registered)) return;
+                if (!_legacyStructuresByPlan.TryGetValue(key, out var registered)) return;
                 registered.Remove(id);
-                if (registered.Count == 0) _appliedStructuresByPlan.Remove(key);
+                if (registered.Count == 0) _legacyStructuresByPlan.Remove(key);
             }
         }
     }

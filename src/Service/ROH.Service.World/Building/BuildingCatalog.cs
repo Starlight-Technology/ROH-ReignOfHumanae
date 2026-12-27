@@ -42,6 +42,8 @@ public sealed record LandClaim(
     }
 }
 
+public sealed record ArchitectPlacement(string PlanId, int StepIndex);
+
 public sealed record PlacedStructure(
     string StructureId,
     string WorldId,
@@ -61,7 +63,10 @@ public sealed record PlacedStructure(
     int Tier,
     long Revision,
     bool IsRemoved,
-    DateTime UpdatedUtc);
+    DateTime UpdatedUtc)
+{
+    public ArchitectPlacement? ArchitectPlacement { get; init; }
+}
 
 public sealed class BuildingCatalog
 {

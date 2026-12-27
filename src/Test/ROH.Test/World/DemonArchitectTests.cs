@@ -87,16 +87,21 @@ public sealed class DemonArchitectTests
     }
 
     [Fact]
-    public async Task ReplayRequiresOriginalPlacementAndRoleEvenAfterExecutorRestart()
+    public async Task LegacyRollbackRequiresExactReplayOfOriginalPlacementAndRole()
     {
-        var (pipeline, store, executor, _, demonId, playerId) = await SetupAsync();
+        var (pipeline, store, _, _, demonId, playerId) = await SetupAsync();
         var token = CancellationToken.None;
         var profile = ArchitectProfile.DemonDefault();
         var objective = new ArchitectObjective("outpost", 10, Manifest.WorldId, 0, 0, 80, 80, 0, false, true);
         var plan = await new DeterministicArchitectPlanner().PlanAsync(demonId, profile, objective, token);
         var step = Assert.Single(plan.Steps);
-        var applied = await executor.ApplyAsync(profile, plan, ArchitectMode.LiveWorld, false, token);
-        string structureId = Assert.Single(applied.CreatedStructureIds);
+        // Older placements have a durable receipt but no plan metadata.
+        var actor = new BuildingActor(demonId, Manifest.WorldId, BuildingActorRole.NpcArchitect, 0, 0, 0);
+        var command = new BuildingCommand(step.MutationId, step.CommandType, 0, step.PrefabId, null,
+            step.ChunkX, step.ChunkZ, step.LocalX, step.Y, step.LocalZ, step.RotationDegrees);
+        var applied = await pipeline.ExecuteAsync(actor, command, token);
+        string structureId = Assert.IsType<string>(applied.StructureId);
+        Assert.Null((await store.GetStructureAsync(structureId, token))!.ArchitectPlacement);
         long balance = await store.GetBalanceAsync(demonId, Manifest.WorldId, "stone", token);
 
         var restarted = new ArchitectExecutor(pipeline, store);
@@ -133,9 +138,33 @@ public sealed class DemonArchitectTests
     }
 
     [Fact]
+    public async Task FreshExecutorRollsBackOnlyTheRequestedPlanAndOwner()
+    {
+        var (pipeline, store, executor, _, demonId, playerId) = await SetupAsync();
+        var token = CancellationToken.None;
+        var profile = ArchitectProfile.DemonDefault();
+        var planner = new DeterministicArchitectPlanner();
+        var objective = new ArchitectObjective("first", 10, Manifest.WorldId, 0, 0, 40, 40, 1, false, false);
+        var first = await planner.PlanAsync(demonId, profile, objective, token);
+        var second = await planner.PlanAsync(demonId, profile, objective with { PlanId = "second", CenterLocalZ = 80 }, token);
+        var firstId = Assert.Single((await executor.ApplyAsync(profile, first, ArchitectMode.LiveWorld, false, token)).CreatedStructureIds);
+        var secondId = Assert.Single((await executor.ApplyAsync(profile, second, ArchitectMode.LiveWorld, false, token)).CreatedStructureIds);
+        Assert.Equal(new ArchitectPlacement("first", 0), (await store.GetStructureAsync(firstId, token))!.ArchitectPlacement);
+        Assert.Empty(await store.ListPlanStructureIdsAsync("other", Manifest.BaseVersion, demonId, "first", 16, token));
+        Assert.Empty(await store.ListPlanStructureIdsAsync(Manifest.WorldId, Manifest.BaseVersion + 1, demonId, "first", 16, token));
+
+        var restarted = new ArchitectExecutor(pipeline, store);
+        Assert.Equal(0, await restarted.RollbackPlanAsync("first", playerId, token));
+        Assert.Equal(1, await restarted.RollbackPlanAsync("first", demonId, token));
+        Assert.Equal(0, await restarted.RollbackPlanAsync("first", demonId, token));
+        var survivor = Assert.Single(await store.ListChunkStructuresAsync(Manifest.WorldId, Manifest.BaseVersion, 0, 0, false, token));
+        Assert.Equal(secondId, survivor.StructureId);
+    }
+
+    [Fact]
     public async Task RollbackRetainsThrottledStepsForRetry()
     {
-        var (_, store, executor, clock, demonId, _) = await SetupAsync();
+        var (pipeline, store, executor, clock, demonId, _) = await SetupAsync();
         var token = CancellationToken.None;
         var profile = ArchitectProfile.DemonDefault();
         var objective = new ArchitectObjective("retry-rollback", 7, Manifest.WorldId, 0, 0, 80, 80, 8, false, true);
@@ -146,12 +175,12 @@ public sealed class DemonArchitectTests
         // Nine placements leave seven removals in the current sixteen-command window.
         Assert.Equal(7, await executor.RollbackPlanAsync(plan.PlanId, demonId, token));
         clock.Now = clock.Now.AddSeconds(2);
-        Assert.Equal(2, await executor.RollbackPlanAsync(plan.PlanId, demonId, token));
+        Assert.Equal(2, await new ArchitectExecutor(pipeline, store).RollbackPlanAsync(plan.PlanId, demonId, token));
         Assert.Empty(await store.ListChunkStructuresAsync(Manifest.WorldId, Manifest.BaseVersion, 0, 0, false, token));
     }
 
     [Mongo]
-    public async Task PersistentPlanReplaysOriginalRevisionsAndRebuildsRollbackAfterRestart()
+    public async Task PersistentPlanReplaysOriginalRevisionsAndSupportsDirectRollbackAfterRestart()
     {
         using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(30));
         var token = timeout.Token;
@@ -181,14 +210,20 @@ public sealed class DemonArchitectTests
         var moved = await planner.PlanAsync(architectId, profile, objective with { CenterLocalX = 85 }, token);
         var refused = await executor.ApplyAsync(profile, moved, ArchitectMode.LiveWorld, false, token);
         Assert.Equal(2, refused.RejectedCount);
-        Assert.Equal(0, await executor.RollbackPlanAsync(plan.PlanId, architectId, token));
+        Assert.Empty(refused.CreatedStructureIds);
+        Assert.Equal(0, await executor.RollbackPlanAsync(plan.PlanId, Guid.NewGuid(), token));
+        var ids = await store.ListPlanStructureIdsAsync(Manifest.WorldId, Manifest.BaseVersion, architectId, plan.PlanId, 16, token);
+        Assert.Equal(2, ids.Count);
+        Assert.Equal(new ArchitectPlacement(plan.PlanId, 1), (await store.GetStructureAsync(ids[0], token))!.ArchitectPlacement);
         var replay = await executor.ApplyAsync(profile, plan, ArchitectMode.LiveWorld, false, token);
         Assert.Equal(2, replay.ReplayedCount);
         Assert.Equal(2, await store.GetChunkRevisionAsync(Manifest.WorldId, Manifest.BaseVersion, 0, 0, token));
         Assert.Equal(60, await store.GetBalanceAsync(architectId, Manifest.WorldId, "wood", token));
         if (restart)
         {
-            Assert.Equal(2, await executor.RollbackPlanAsync(plan.PlanId, architectId, token));
+            var fresh = new ArchitectExecutor(pipeline, store);
+            Assert.Equal(2, await fresh.RollbackPlanAsync(plan.PlanId, architectId, token));
+            Assert.Equal(0, await fresh.RollbackPlanAsync(plan.PlanId, architectId, token));
             Assert.Empty(await store.ListChunkStructuresAsync(Manifest.WorldId, Manifest.BaseVersion, 0, 0, false, token));
         }
     }

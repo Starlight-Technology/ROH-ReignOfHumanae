@@ -1497,3 +1497,35 @@ bash scripts/roh-realtime-smoke.sh --restart --no-restore --no-build -c Release
 Com as dependências já compiladas em Release, o build terminou sem erros e
 com avisos NU1902/NU1903. A suíte passou em 274 de 274 testes nas duas fases
 (34 e 32 segundos para a suíte inteira), sem testes ignorados.
+
+### Reversão direta de planos persistidos em 27/12/2026
+
+O executor grava o identificador do plano e o índice da etapa com cada
+estrutura nova. Somente a chamada interna do servidor informa esses campos.
+A gravação usa a mesma sessão da construção quando há transações habilitadas.
+O contrato de rede de construção permanece igual.
+
+A reversão explícita consulta estruturas ativas no mesmo mundo e versão
+base, para o arquiteto e plano indicados. O servidor confere o proprietário
+e remove as estruturas pela `BuildingPipeline` em ordem inversa das etapas.
+Cada chamada seleciona até 16 estruturas e continua sujeita ao limite de
+comandos disponível. Se ainda houver pendências, outra chamada pode continuar
+após reinício. Estruturas antigas sem o vínculo exigem replay exato no
+executor que fará a reversão.
+
+A consulta é limitada por chamada e não adiciona um índice MongoDB. Antes
+de usar a operação em regiões grandes, medir a consulta na coleção de
+estruturas com volume representativo.
+
+```bash
+export DOTNET_PROCESSOR_COUNT=4
+dotnet test src/Test/ROH.Test --no-restore -c Release --filter 'FullyQualifiedName~DemonArchitectTests|FullyQualifiedName~BuildingPipelineTests|FullyQualifiedName~CulturalArchitectsAndSimulationTests|FullyQualifiedName~LlmArchitectPlannerTests'
+bash scripts/roh-realtime-smoke.sh --restart --no-restore --no-build -c Release
+```
+
+O filtro passou em 16 testes com um caso MongoDB ignorado sem banco. O smoke
+passou em 275 de 275 testes antes e depois do reinício. Um novo executor
+removeu as duas casas sem receber o plano original. A segunda tentativa
+não removeu nenhum objeto. Também houve cobertura para planos do mesmo
+arquiteto no mesmo chunk, pedidos de outro proprietário, versões base
+distintas, documentos antigos em memória e retomada após limite de comandos.

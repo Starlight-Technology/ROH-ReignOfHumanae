@@ -42,6 +42,8 @@ public interface IBuildingStore
     Task<long> GetChunkRevisionAsync(string worldId, int baseVersion, int chunkX, int chunkZ, CancellationToken token);
     Task<IReadOnlyList<PlacedStructure>> ListChunkStructuresAsync(string worldId, int baseVersion, int chunkX, int chunkZ, bool includeRemoved, CancellationToken token);
     Task<IReadOnlyList<PlacedStructure>> ListClaimStructuresAsync(string claimId, bool includeRemoved, CancellationToken token);
+    Task<IReadOnlyList<string>> ListPlanStructureIdsAsync(string worldId, int baseVersion,
+        Guid architectId, string planId, int limit, CancellationToken token);
     Task<PlacedStructure?> GetStructureAsync(string structureId, CancellationToken token);
     Task<bool> TryUpsertStructureAsync(PlacedStructure structure, long expectedRevision, CancellationToken token);
 
@@ -85,7 +87,10 @@ public sealed class MongoBuildingStore : IBuildingStore, ITransactionalStore<IBu
         int Tier,
         long Revision,
         bool IsRemoved,
-        DateTime UpdatedUtc);
+        DateTime UpdatedUtc)
+    {
+        public ArchitectPlacement? ArchitectPlacement { get; init; }
+    }
 
     private sealed record ChunkHeadDocument(string Id, string WorldId, int BaseVersion, int ChunkX, int ChunkZ, long Revision);
 
@@ -331,6 +336,19 @@ public sealed class MongoBuildingStore : IBuildingStore, ITransactionalStore<IBu
         return docs.Select(MapStructure).ToArray();
     }
 
+    public async Task<IReadOnlyList<string>> ListPlanStructureIdsAsync(string worldId, int baseVersion,
+        Guid architectId, string planId, int limit, CancellationToken token)
+    {
+        string ownerId = architectId.ToString("D");
+        var docs = await _structures.Find(d => d.WorldId == worldId && d.BaseVersion == baseVersion &&
+                d.OwnerId == ownerId && !d.IsRemoved && d.OwnerRole != BuildingActorRole.Player &&
+                d.ArchitectPlacement != null && d.ArchitectPlacement.PlanId == planId)
+            .SortByDescending(d => d.ArchitectPlacement!.StepIndex).ThenBy(d => d.Id)
+            .Limit(Math.Clamp(limit, 1, 500)).Project(d => d.Id)
+            .ToListAsync(token).ConfigureAwait(false);
+        return docs;
+    }
+
     public async Task<PlacedStructure?> GetStructureAsync(string structureId, CancellationToken token)
     {
         var doc = await _structures.Find(d => d.Id == structureId).FirstOrDefaultAsync(token).ConfigureAwait(false);
@@ -369,7 +387,10 @@ public sealed class MongoBuildingStore : IBuildingStore, ITransactionalStore<IBu
             structure.PrefabId, structure.OwnerId.ToString("D"), structure.OwnerRole,
             structure.ChunkX, structure.ChunkZ, structure.LocalX, structure.Y, structure.LocalZ,
             structure.RotationDegrees, structure.Health, structure.MaxHealth, structure.Tier,
-            nextRevision, structure.IsRemoved, structure.UpdatedUtc);
+            nextRevision, structure.IsRemoved, structure.UpdatedUtc)
+        {
+            ArchitectPlacement = structure.ArchitectPlacement
+        };
         await _structures.ReplaceOneAsync(d => d.Id == doc.Id, doc, new ReplaceOptions { IsUpsert = true }, token).ConfigureAwait(false);
         return true;
     }
@@ -415,7 +436,10 @@ public sealed class MongoBuildingStore : IBuildingStore, ITransactionalStore<IBu
     private static PlacedStructure MapStructure(StructureDocument d) => new(
         d.Id, d.WorldId, d.BaseVersion, d.ClaimId, d.PrefabId, Guid.Parse(d.OwnerId), d.OwnerRole,
         d.ChunkX, d.ChunkZ, d.LocalX, d.Y, d.LocalZ, d.RotationDegrees,
-        d.Health, d.MaxHealth, d.Tier, d.Revision, d.IsRemoved, d.UpdatedUtc);
+        d.Health, d.MaxHealth, d.Tier, d.Revision, d.IsRemoved, d.UpdatedUtc)
+    {
+        ArchitectPlacement = d.ArchitectPlacement
+    };
 
     private static BuildingAuditEntry MapReceipt(ReceiptDocument d) => new(
         d.Id, d.WorldId, d.BaseVersion, d.MutationId, d.CommandFingerprint, Guid.Parse(d.ActorId),

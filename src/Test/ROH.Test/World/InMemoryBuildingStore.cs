@@ -141,6 +141,18 @@ public sealed class InMemoryBuildingStore : IBuildingStore
                 .ToArray());
     }
 
+    public Task<IReadOnlyList<string>> ListPlanStructureIdsAsync(string worldId, int baseVersion,
+        Guid architectId, string planId, int limit, CancellationToken token)
+    {
+        token.ThrowIfCancellationRequested();
+        lock (_gate)
+            return Task.FromResult<IReadOnlyList<string>>(_structures.Values
+                .Where(s => s.WorldId == worldId && s.BaseVersion == baseVersion && s.OwnerId == architectId &&
+                    !s.IsRemoved && s.OwnerRole != BuildingActorRole.Player && s.ArchitectPlacement?.PlanId == planId)
+                .OrderByDescending(s => s.ArchitectPlacement!.StepIndex).ThenBy(s => s.StructureId, StringComparer.Ordinal)
+                .Take(Math.Clamp(limit, 1, 500)).Select(s => s.StructureId).ToArray());
+    }
+
     public Task<PlacedStructure?> GetStructureAsync(string structureId, CancellationToken token)
     {
         lock (_gate) return Task.FromResult(_structures.GetValueOrDefault(structureId));
