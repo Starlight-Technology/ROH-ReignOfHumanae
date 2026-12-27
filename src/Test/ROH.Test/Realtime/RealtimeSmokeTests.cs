@@ -69,7 +69,9 @@ public partial class RealtimeSmokeTests
     [RealtimeSmoke]
     public async Task TwoClients_ReceiveChat_AndReconnectWithSavedPositionAndHistory()
     {
-        using CancellationTokenSource timeout = new(TimeSpan.FromSeconds(20));
+        // Bound cold migrations, login, data seeding and host startup separately
+        // so they cannot consume the two-client WebSocket scenario's deadline.
+        using CancellationTokenSource timeout = new(TimeSpan.FromMinutes(1));
         CancellationToken token = timeout.Token;
         bool restart = Environment.GetEnvironmentVariable("ROH_VERIFY_RESTART") == "1";
         int port = int.Parse(Environment.GetEnvironmentVariable("ROH_SMOKE_MONGO_PORT")!);
@@ -179,6 +181,8 @@ public partial class RealtimeSmokeTests
             await manager.HandleClientAsync(http, socket);
         });
         await app.StartAsync(token);
+        token.ThrowIfCancellationRequested();
+        timeout.CancelAfter(TimeSpan.FromSeconds(20));
         Uri address = new UriBuilder(app.Urls.Single()) { Scheme = "ws" }.Uri;
         using ClientWebSocket first = new(), second = new(), returning = new();
         string character = one.Guid.ToString();

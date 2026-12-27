@@ -1480,3 +1480,20 @@ O filtro passou em 15 testes e ignorou o caso MongoDB sem banco. Em 27/12,
 a execução completa com bancos descartáveis passou em 274 testes antes e
 depois do reinício. O cenário MongoDB confirmou o replay das revisões
 originais e a reversão das duas casas.
+
+### Prazos do teste de dois clientes em 27/12/2026
+
+O teste esgotou o prazo compartilhado na migração do PostgreSQL e, em outra
+execução, na movimentação. Agora há até 60 segundos para preparar as bases,
+autenticar os jogadores e iniciar os servidores. A sessão WebSocket mantém
+20 segundos a partir da inicialização do host. A mudança afeta somente o teste.
+
+```bash
+export DOTNET_PROCESSOR_COUNT=4
+dotnet build src/Test/ROH.Test --no-restore --no-dependencies -c Release
+bash scripts/roh-realtime-smoke.sh --restart --no-restore --no-build -c Release
+```
+
+Com as dependências já compiladas em Release, o build terminou sem erros e
+com avisos NU1902/NU1903. A suíte passou em 274 de 274 testes nas duas fases
+(34 e 32 segundos para a suíte inteira), sem testes ignorados.
