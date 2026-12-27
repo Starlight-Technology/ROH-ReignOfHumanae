@@ -132,7 +132,7 @@ public sealed class MongoBuildingStore : IBuildingStore, ITransactionalStore<IBu
     public MongoBuildingStore(IMongoDatabase database, bool useTransactions)
         : this(database, null) => UseTransactions = useTransactions;
 
-    private MongoBuildingStore(IMongoDatabase database, IClientSessionHandle? session)
+    internal MongoBuildingStore(IMongoDatabase database, IClientSessionHandle? session)
     {
         _database = database;
         _inTransaction = session is not null;
@@ -171,6 +171,13 @@ public sealed class MongoBuildingStore : IBuildingStore, ITransactionalStore<IBu
             .FirstOrDefault();
         return chosen is null ? null : MapClaim(chosen);
     }
+
+    internal async Task<bool> OverlapsOtherClaimAsync(LandClaim claim, double x, double z,
+        double halfWidth, double halfDepth, CancellationToken token) =>
+        await _claims.Find(d => d.WorldId == claim.WorldId && d.BaseVersion == claim.BaseVersion &&
+            d.Id != claim.ClaimId && d.MinX < x + halfWidth && d.MaxX > x - halfWidth &&
+            d.MinZ < z + halfDepth && d.MaxZ > z - halfDepth)
+            .Limit(1).FirstOrDefaultAsync(token).ConfigureAwait(false) is not null;
 
     public async Task<LandClaim?> GetClaimByIdAsync(string claimId, CancellationToken token)
     {

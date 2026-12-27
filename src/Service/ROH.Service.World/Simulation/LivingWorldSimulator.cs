@@ -26,6 +26,7 @@ public sealed record SettlementState(
     int TotalRepairsApplied)
 {
     public SettlementControl? Control { get; init; }
+    public SettlementProposal? Proposal { get; init; }
 }
 
 public sealed record SettlementTickReport(
@@ -50,7 +51,7 @@ public interface ISettlementStore
         string leaseOwner, long woodGathered, long stoneGathered, int repairsApplied, CancellationToken token);
 }
 
-public sealed class MongoSettlementStore : ISettlementStore
+public sealed partial class MongoSettlementStore : ISettlementStore
 {
     private sealed record SettlementDoc(
         string Id, string WorldId, int BaseVersion, string ClaimId, string OwnerId, ArchitectCulture Culture,
@@ -59,6 +60,7 @@ public sealed class MongoSettlementStore : ISettlementStore
         int TotalRepairsApplied, long ActiveTickNumber, string? ActiveLeaseOwner, DateTime? ActiveLeaseExpiresUtc)
     {
         public SettlementControl? Control { get; init; }
+        public SettlementProposal? Proposal { get; init; }
     }
 
     private readonly IMongoCollection<SettlementDoc> _collection;
@@ -88,7 +90,8 @@ public sealed class MongoSettlementStore : ISettlementStore
         d.ChunkX, d.ChunkZ, d.WorkerCount, d.WoodPerWorkerPerTick, d.StonePerWorkerPerTick,
         d.MaxRepairsPerTick, d.LastProcessedTick, d.TotalWoodGathered, d.TotalStoneGathered, d.TotalRepairsApplied)
     {
-        Control = d.Control
+        Control = d.Control,
+        Proposal = d.Proposal
     };
 
     public async Task<SettlementState?> GetAsync(string settlementId, CancellationToken token)

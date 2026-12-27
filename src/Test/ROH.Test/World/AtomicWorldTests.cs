@@ -9,7 +9,7 @@ namespace ROH.Test.World;
 
 public sealed class AtomicWorldTests
 {
-    private sealed class ReplicaSetAttribute : FactAttribute
+    internal sealed class ReplicaSetAttribute : FactAttribute
     {
         public ReplicaSetAttribute()
         {
