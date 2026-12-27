@@ -8,7 +8,8 @@ namespace ROH.Service.World.State;
 public sealed record TerrainSnapshot(long Revision, TerrainTileState State);
 
 internal sealed record TerrainRevision(long Revision, TerrainTileState State, string MutationId,
-    string CharacterId, string Kind, long ExpectedRevision, long? TargetRevision, string InputHash);
+    string CharacterId, string Kind, long ExpectedRevision, long? TargetRevision, string InputHash,
+    int X, int Z, string? PlanId, int? PlanStepIndex);
 
 // Append-only terrain revisions. Each document holds the complete encoded tile for
 // one global revision; rollback appends a new revision instead of deleting history.
@@ -24,6 +25,10 @@ public sealed class TerrainRepository
         int ChunkSizeMeters, int CatalogVersion, string MutationId, string CharacterId, string Kind,
         long ExpectedRevision, long? TargetRevision, string InputHash, string StateHash, byte[] State)
     {
+        [BsonIgnoreIfNull]
+        public string? PlanId { get; init; }
+        [BsonIgnoreIfNull]
+        public int? PlanStepIndex { get; init; }
         [BsonIgnoreIfNull]
         public DateTime? CreatedUtc { get; init; }
     }
@@ -85,9 +90,28 @@ public sealed class TerrainRepository
         return document is null ? null : Restore(document);
     }
 
+    internal async Task<IReadOnlyList<TerrainRevision>> ListPlanMutationsAsync(int x, int z,
+        Guid architectId, string planId, CancellationToken token)
+    {
+        token.ThrowIfCancellationRequested();
+        if (architectId == Guid.Empty)
+            throw new ArgumentException("Architect ID is required.", nameof(architectId));
+        if (string.IsNullOrWhiteSpace(planId) || planId.Length > 64)
+            throw new ArgumentException("Plan ID is required.", nameof(planId));
+
+        var filter = Builders<Document>.Filter.And(ChunkFilter(x, z),
+            Builders<Document>.Filter.Eq(d => d.CharacterId, architectId.ToString("D")),
+            Builders<Document>.Filter.Eq(d => d.Kind, PatchKind),
+            Builders<Document>.Filter.Eq(d => d.PlanId, planId));
+        var documents = await _terrain.Find(filter)
+            .SortBy(d => d.Id.Revision)
+            .ToListAsync(token).ConfigureAwait(false);
+        return documents.Select(Restore).ToArray();
+    }
+
     internal async Task<bool> TryAppendAsync(int x, int z, long expectedRevision, Guid mutationId,
         Guid characterId, bool rollback, long? targetRevision, string inputHash, TerrainTileState state,
-        DateTime createdUtc, CancellationToken token)
+        DateTime createdUtc, CancellationToken token, string? planId = null, int? planStepIndex = null)
     {
         token.ThrowIfCancellationRequested();
         if (expectedRevision < 0 || expectedRevision == long.MaxValue)
@@ -110,6 +134,19 @@ public sealed class TerrainRepository
             if (!IsHash(inputHash))
                 throw new ArgumentException("Invalid command hash.", nameof(inputHash));
         }
+        if (planId is not null)
+        {
+            if (rollback)
+                throw new ArgumentException("Rollback commands cannot carry plan metadata.", nameof(planId));
+            if (string.IsNullOrWhiteSpace(planId) || planId.Length > 64)
+                throw new ArgumentException("Invalid plan ID.", nameof(planId));
+            if (planStepIndex is not >= 0)
+                throw new ArgumentOutOfRangeException(nameof(planStepIndex));
+        }
+        else if (planStepIndex is not null)
+        {
+            throw new ArgumentException("Plan step index requires a plan ID.", nameof(planStepIndex));
+        }
 
         await EnsureIndexesAsync(token).ConfigureAwait(false);
         byte[] payload = TerrainStateCodec.Encode(state);
@@ -119,6 +156,8 @@ public sealed class TerrainRepository
             rollback ? RollbackKind : PatchKind, expectedRevision, targetRevision,
             rollback ? string.Empty : inputHash, TerrainStateCodec.Hash(payload), payload)
         {
+            PlanId = planId,
+            PlanStepIndex = planStepIndex,
             CreatedUtc = createdUtc
         };
         try
@@ -187,12 +226,20 @@ public sealed class TerrainRepository
         {
             if (document.TargetRevision.HasValue || !IsHash(document.InputHash))
                 throw new InvalidDataException("Invalid terrain patch receipt.");
+            if ((document.PlanId is null) != (document.PlanStepIndex is null))
+                throw new InvalidDataException("Incomplete terrain plan metadata.");
+            if (document.PlanId is not null &&
+                (string.IsNullOrWhiteSpace(document.PlanId) || document.PlanId.Length > 64 ||
+                 document.PlanStepIndex is not >= 0))
+                throw new InvalidDataException("Invalid terrain plan metadata.");
         }
         else if (document.Kind == RollbackKind)
         {
             if (document.TargetRevision is not long target || target < 0 ||
                 target >= document.ExpectedRevision || document.InputHash.Length != 0)
                 throw new InvalidDataException("Invalid terrain rollback receipt.");
+            if (document.PlanId is not null || document.PlanStepIndex is not null)
+                throw new InvalidDataException("Rollback receipt cannot carry plan metadata.");
         }
         else
         {
@@ -206,7 +253,8 @@ public sealed class TerrainRepository
 
         TerrainTileState state = TerrainStateCodec.Decode(document.State);
         return new TerrainRevision(document.Id.Revision, state, document.MutationId, document.CharacterId,
-            document.Kind, document.ExpectedRevision, document.TargetRevision, document.InputHash);
+            document.Kind, document.ExpectedRevision, document.TargetRevision, document.InputHash,
+            document.Id.X, document.Id.Z, document.PlanId, document.PlanStepIndex);
     }
 
     private static bool IsGuid(string? value) =>

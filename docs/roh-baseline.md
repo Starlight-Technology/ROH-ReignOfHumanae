@@ -1712,3 +1712,71 @@ tamanho e URL remota foi coberta pelo teste de integração Mongo
 `AdminReviewerAndPublicationPersistInMongoAcrossRestart` e pelos testes de
 `AssetArchitectTests`. A distribuição continua sendo somente metadados; upload
 dos bundles e instalação no cliente Unity não fazem parte desta etapa.
+
+### Operações de terreno nos planos dos arquitetos em 27/12/2026
+
+`ArchitectObjective` ganhou `IncludeTerrainWorks` (padrão `false`), mantendo
+planos existentes somente com construções. Quando habilitado, o
+`DeterministicArchitectPlanner` emite passos de terreno determinísticos antes
+das construções, com `MutationId` derivado de `(planId, seed, stepIndex)` e
+`ArchitectPlanStep.Terrain` contendo uma edição semântica em metros locais:
+`GradePad` (nivelamento), `PaintSurface` (superfície), `CarveOpening`
+(abertura/caverna para Demon e Dwarven) e `Road` (para Human). O elenco de
+passos continua limitado por `MaxOperationsPerPlan`; `PrefabId` desses passos é
+um rótulo `terrain_*`.
+
+`src/Service/ROH.Service.World/Architect/ArchitectTerrain.cs` converte a edição
+para o grid do `TerrainPatchSpec` conectado ao `TerrainSandbox`, rejeitando
+coordenadas não finitas, fora do chunk, altura inválida, camada inexistente ou
+patch inválido antes de qualquer escrita. O `ArchitectExecutor` aceita um
+`TerrainSandbox?` opcional no construtor. Sem sandbox conectado, os passos de
+terreno são rejeitados como `Invalid`; com sandbox de outro dono, são negados
+como `Denied`, preservando a proteção de lote de jogador.
+
+O `TerrainSandbox` agora expõe preview sem mutação e sem consumir orçamento,
+além de `PreviewPlannedAsync`/`ApplyPlannedAsync` internos que registram
+`PlanId` e `PlanStepIndex` no documento append-only de `world_terrain`. O
+`TerrainRepository` valida esses metadados na leitura, mantendo compatibilidade
+com documentos antigos sem os campos, e lista mutações de um plano por
+mundo/versão/chunk/arquiteto. O replay de terreno de plano exige o mesmo plano,
+etapa, ator, revisão esperada e hash do comando; um comando bruto ou cópia
+adulterada recebe `MutationIdReused`.
+
+A reversão usa `ArchitectRollbackReport` e
+`ArchitectExecutor.RollbackPlanDetailedAsync`: remove primeiro as estruturas do
+plano e depois, se as mutações de terreno do plano forem contíguas e ainda
+ocuparem o topo da história do chunk, acrescenta uma única reversão até a
+revisão anterior ao primeiro patch. Edições externas no terreno fazem a
+reversão retornar `Conflict`/`BlockedTerrainSteps` sem sobrescrever o estado
+mais novo; repetir a reversão já concluída é no-op. `RollbackPlanAsync`
+continua retornando a contagem de estruturas removidas para compatibilidade.
+
+Validação executada:
+
+```bash
+export PATH="$HOME/.dotnet:$PATH"
+dotnet build src/Service/ROH.Service.World/ROH.Service.World.csproj --no-restore -c Release
+bash scripts/roh-realtime-smoke.sh --restart --no-restore -c Release \
+  --filter 'FullyQualifiedName~ArchitectTerrainTests|FullyQualifiedName~DemonArchitectTests|FullyQualifiedName~TerrainRepositoryTests|FullyQualifiedName~LlmArchitectPlannerTests|FullyQualifiedName~CulturalArchitectsAndSimulationTests'
+bash scripts/roh-realtime-smoke.sh --restart --no-restore -c Release
+```
+
+Resultados observados:
+- Filtro focado em Release: `26/26` aprovados, `0` ignorados, antes e depois de
+  reiniciar PostgreSQL e MongoDB descartáveis.
+- Suíte completa em Release: `292/292` aprovados, `0` ignorados, antes e depois
+  do reinício.
+- `ArchitectTerrainTests` cobre determinismo por cultura, preview sem escrita,
+  execução sem sandbox e com lote de outro dono, aplicação persistente de
+  altura/pintura/buraco, replay após reinício sem duplicar custos, rejeição de
+  replay adulterado, rejeição de edições inválidas (fora do chunk, camada
+  inexistente e dimensão não finita) sem writes, reversão normal com
+  restauração exata da base, repetição idempotente, bloqueio diante de edição
+  externa e persistência Mongo dos metadados de plano após reinício.
+
+Limitações: o `SettlementArchitectScheduler`, o sandbox do Site e o protocolo
+isolado `WorldActionService` ainda planejam/expõem somente construções; a
+revisão antes/depois com terreno no painel e a integração transacional com
+aprovações de assentamento são a próxima etapa. O `LlmArchitectPlanner`
+continua sem gerar passos de terreno e não está conectado a nenhum host. Não
+há agendamento econômico ou execução automática de planos.

@@ -87,7 +87,28 @@ public sealed record ArchitectObjective(
     double CenterLocalZ,
     int TargetBuildingCount,
     bool IncludePerimeterWalls,
-    bool IncludeLandmark);
+    bool IncludeLandmark,
+    bool IncludeTerrainWorks = false);
+
+public enum ArchitectTerrainEditKind
+{
+    GradePad = 0,
+    PaintSurface = 1,
+    CarveOpening = 2,
+    Road = 3
+}
+
+// Semantic terrain edit expressed in local chunk meters. The executor maps it
+// onto the configured terrain tile grid before validation and persistence.
+public sealed record ArchitectTerrainEdit(
+    ArchitectTerrainEditKind Kind,
+    double LocalX,
+    double LocalZ,
+    double SizeX,
+    double SizeZ,
+    float Height = 0f,
+    int Layer = 0,
+    byte Value = 0);
 
 public sealed record ArchitectPlanStep(
     int StepIndex,
@@ -100,7 +121,11 @@ public sealed record ArchitectPlanStep(
     double Y,
     double LocalZ,
     float RotationDegrees,
-    string Rationale);
+    string Rationale)
+{
+    public ArchitectTerrainEdit? Terrain { get; init; }
+    public bool IsTerrain => Terrain is not null;
+}
 
 public sealed record ArchitectPlan(
     string PlanId,
@@ -137,6 +162,11 @@ public sealed record ArchitectApplyReport(
     int RejectedCount,
     IReadOnlyList<ArchitectStepOutcome> Steps,
     IReadOnlyList<string> CreatedStructureIds);
+
+public sealed record ArchitectRollbackReport(
+    int RemovedStructures,
+    int RolledBackTerrainSteps,
+    int BlockedTerrainSteps);
 
 public interface IArchitectPlanner
 {

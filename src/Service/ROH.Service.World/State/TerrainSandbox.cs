@@ -13,6 +13,7 @@ public sealed class TerrainSandbox
     private readonly TimeProvider _clock;
 
     public ChunkAddress Address { get; }
+    public TerrainPatchSpec BaseSpec => _baseState.Spec;
 
     public TerrainSandbox(TerrainRepository repository, int x, int z, Guid owner,
         TerrainTileState baseState, TimeProvider? clock = null)
@@ -29,8 +30,22 @@ public sealed class TerrainSandbox
         _clock = clock ?? TimeProvider.System;
     }
 
-    public async Task<TerrainPatchReceipt> ApplyAsync(ChunkActor actor, ChunkAddress address,
-        TerrainPatchCommand command, CancellationToken token)
+    public Task<TerrainPatchReceipt> ApplyAsync(ChunkActor actor, ChunkAddress address,
+        TerrainPatchCommand command, CancellationToken token) =>
+        ApplyCoreAsync(actor, address, command, null, null, token);
+
+    internal Task<TerrainPatchReceipt> ApplyPlannedAsync(ChunkActor actor, ChunkAddress address,
+        TerrainPatchCommand command, string planId, int stepIndex, CancellationToken token)
+    {
+        if (command == null)
+            throw new ArgumentNullException(nameof(command));
+        if (string.IsNullOrWhiteSpace(planId) || planId.Length > 64 || stepIndex < 0)
+            return Task.FromResult(new TerrainPatchReceipt(command.MutationId, TerrainPatchStatus.Invalid, 0));
+        return ApplyCoreAsync(actor, address, command, planId, stepIndex, token);
+    }
+
+    private async Task<TerrainPatchReceipt> ApplyCoreAsync(ChunkActor actor, ChunkAddress address,
+        TerrainPatchCommand command, string? planId, int? planStepIndex, CancellationToken token)
     {
         token.ThrowIfCancellationRequested();
         if (command == null)
@@ -47,7 +62,7 @@ public sealed class TerrainSandbox
         TerrainRevision? previous = await _repository.FindMutationAsync(Address.X, Address.Z,
             command.MutationId, token).ConfigureAwait(false);
         if (previous != null)
-            return Replay(previous, actor, command, inputHash);
+            return Replay(previous, actor, command, inputHash, planId, planStepIndex);
 
         long currentRevision = stored?.Revision ?? 0;
         if (currentRevision != command.ExpectedRevision)
@@ -58,17 +73,70 @@ public sealed class TerrainSandbox
 
         if (await _repository.TryAppendAsync(Address.X, Address.Z, currentRevision, command.MutationId,
             actor.CharacterId, rollback: false, targetRevision: null, inputHash, next!,
-            _clock.GetUtcNow().UtcDateTime, token).ConfigureAwait(false))
+            _clock.GetUtcNow().UtcDateTime, token, planId, planStepIndex).ConfigureAwait(false))
             return new(command.MutationId, TerrainPatchStatus.Applied, currentRevision + 1);
 
         TerrainRevision? winner = await _repository.FindMutationAsync(Address.X, Address.Z,
             command.MutationId, token).ConfigureAwait(false);
         if (winner != null)
-            return Replay(winner, actor, command, inputHash);
+            return Replay(winner, actor, command, inputHash, planId, planStepIndex);
         TerrainRevision? latest = await _repository.LoadLatestAsync(Address.X, Address.Z, token)
             .ConfigureAwait(false);
         return new(command.MutationId, TerrainPatchStatus.Conflict, latest?.Revision ?? 0);
     }
+
+    public Task<TerrainPatchReceipt> PreviewAsync(ChunkActor actor, ChunkAddress address,
+        TerrainPatchCommand command, CancellationToken token) =>
+        PreviewCoreAsync(actor, address, command, null, null, token);
+
+    internal Task<TerrainPatchReceipt> PreviewPlannedAsync(ChunkActor actor, ChunkAddress address,
+        TerrainPatchCommand command, string planId, int stepIndex, CancellationToken token)
+    {
+        if (command == null)
+            throw new ArgumentNullException(nameof(command));
+        if (string.IsNullOrWhiteSpace(planId) || planId.Length > 64 || stepIndex < 0)
+            return Task.FromResult(new TerrainPatchReceipt(command.MutationId, TerrainPatchStatus.Invalid, 0));
+        return PreviewCoreAsync(actor, address, command, planId, stepIndex, token);
+    }
+
+    private async Task<TerrainPatchReceipt> PreviewCoreAsync(ChunkActor actor, ChunkAddress address,
+        TerrainPatchCommand command, string? planId, int? planStepIndex, CancellationToken token)
+    {
+        token.ThrowIfCancellationRequested();
+        if (command == null)
+            throw new ArgumentNullException(nameof(command));
+        if (AuthorizeIdentity(actor) is { } identityError)
+            return new(command.MutationId, identityError, 0);
+        if (AuthorizeAddress(address) is { } addressError)
+            return new(command.MutationId, addressError, 0);
+        if (!TerrainPatchEngine.Validate(_baseState.Spec, command))
+            return new(command.MutationId, TerrainPatchStatus.Invalid, 0);
+
+        string inputHash = TerrainPatchEngine.HashCommand(command);
+        TerrainRevision? stored = await _repository.LoadLatestAsync(Address.X, Address.Z, token)
+            .ConfigureAwait(false);
+        EnsureCompatibleSpec(stored);
+        long currentRevision = stored?.Revision ?? 0;
+        TerrainRevision? previous = await _repository.FindMutationAsync(Address.X, Address.Z,
+            command.MutationId, token).ConfigureAwait(false);
+        if (previous != null)
+            return Replay(previous, actor, command, inputHash, planId, planStepIndex);
+        if (currentRevision != command.ExpectedRevision)
+            return new(command.MutationId, TerrainPatchStatus.Conflict, currentRevision);
+        if (!TerrainPatchEngine.TryApply(stored?.State ?? _baseState, command, out _))
+            return new(command.MutationId, TerrainPatchStatus.Invalid, currentRevision);
+        return new(command.MutationId, TerrainPatchStatus.PreviewApproved, currentRevision);
+    }
+
+    internal Task<TerrainRevision?> FindMutationAsync(Guid mutationId, CancellationToken token) =>
+        _repository.FindMutationAsync(Address.X, Address.Z, mutationId, token);
+
+    internal async Task<long> GetLatestRevisionAsync(CancellationToken token) =>
+        (await _repository.LoadLatestAsync(Address.X, Address.Z, token).ConfigureAwait(false))?.Revision ?? 0;
+
+    internal Task<IReadOnlyList<TerrainRevision>> ListPlanMutationsAsync(Guid architectId, string planId,
+        CancellationToken token) =>
+        _repository.ListPlanMutationsAsync(Address.X, Address.Z, architectId, planId, token);
 
     public async Task<TerrainPatchReceipt> RollbackAsync(ChunkActor actor, ChunkAddress address,
         TerrainRollbackCommand command, CancellationToken token)
@@ -127,12 +195,24 @@ public sealed class TerrainSandbox
 
     private TerrainPatchStatus? Authorize(ChunkActor actor, ChunkAddress address)
     {
+        if (AuthorizeIdentity(actor) is { } identityError)
+            return identityError;
+        if (!_budget.TryAcquire(_clock))
+            return TerrainPatchStatus.Throttled;
+        return AuthorizeAddress(address);
+    }
+
+    private TerrainPatchStatus? AuthorizeIdentity(ChunkActor actor)
+    {
         if (actor.CharacterId == Guid.Empty || actor.WorldId != Address.World.WorldId ||
             actor.CharacterId != _owner)
             return TerrainPatchStatus.Denied;
-        if (!_budget.TryAcquire(_clock))
-            return TerrainPatchStatus.Throttled;
-        if (address.X != Address.X || address.Z != Address.Z || address.World == null ||
+        return null;
+    }
+
+    private TerrainPatchStatus? AuthorizeAddress(ChunkAddress? address)
+    {
+        if (address is null || address.X != Address.X || address.Z != Address.Z || address.World == null ||
             !Address.World.IsCompatibleWith(address.World))
             return TerrainPatchStatus.Incompatible;
         return null;
@@ -145,10 +225,11 @@ public sealed class TerrainSandbox
     }
 
     private TerrainPatchReceipt Replay(TerrainRevision previous, ChunkActor actor,
-        TerrainPatchCommand command, string inputHash)
+        TerrainPatchCommand command, string inputHash, string? planId, int? planStepIndex)
     {
         if (previous.Kind != "patch" || previous.CharacterId != actor.CharacterId.ToString("D") ||
-            previous.ExpectedRevision != command.ExpectedRevision || previous.InputHash != inputHash)
+            previous.ExpectedRevision != command.ExpectedRevision || previous.InputHash != inputHash ||
+            previous.PlanId != planId || previous.PlanStepIndex != planStepIndex)
             return new(command.MutationId, TerrainPatchStatus.MutationIdReused, previous.Revision);
         return new(command.MutationId, TerrainPatchStatus.Replayed, previous.Revision);
     }

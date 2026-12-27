@@ -218,7 +218,8 @@ namespace ROH.StandardModels.World
 
     public enum TerrainPatchStatus
     {
-        Denied, Invalid, Throttled, Incompatible, Conflict, MutationIdReused, TargetNotFound, Replayed, Applied
+        Denied, Invalid, Throttled, Incompatible, Conflict, MutationIdReused, TargetNotFound, Replayed, Applied,
+        PreviewApproved
     }
 
     public sealed class TerrainPatchReceipt

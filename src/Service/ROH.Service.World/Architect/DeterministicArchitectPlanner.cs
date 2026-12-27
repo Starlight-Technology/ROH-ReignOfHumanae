@@ -29,6 +29,51 @@ public sealed class DeterministicArchitectPlanner : IArchitectPlanner
         int buildingCount = Math.Clamp(objective.TargetBuildingCount, 0, Math.Max(0, profile.MaxOperationsPerPlan));
         var steps = new List<ArchitectPlanStep>();
         int idx = 0;
+        double ringRadius = Math.Max(12.0, profile.SpacingMeters);
+
+        void AddTerrain(ArchitectTerrainEditKind kind, double x, double z, double sx, double sz,
+            float height, int layer, byte value, string rationale)
+        {
+            if (steps.Count >= profile.MaxOperationsPerPlan) return;
+            var edit = new ArchitectTerrainEdit(kind, x, z, sx, sz, height, layer, value);
+            steps.Add(new ArchitectPlanStep(
+                idx, DeterministicId(objective.PlanId, objective.Seed, idx),
+                BuildingCommandType.Place, $"terrain_{kind.ToString().ToLowerInvariant()}",
+                objective.ChunkX, objective.ChunkZ,
+                x, 0, z, 0f,
+                $"{profile.Culture} {rationale}.") { Terrain = edit });
+            idx++;
+        }
+
+        if (objective.IncludeTerrainWorks)
+        {
+            AddTerrain(ArchitectTerrainEditKind.GradePad,
+                objective.CenterLocalX, objective.CenterLocalZ,
+                ringRadius * 2.0 + 8.0, ringRadius * 2.0 + 8.0,
+                0.25f, 0, 0, "settlement pad graded for construction");
+            AddTerrain(ArchitectTerrainEditKind.PaintSurface,
+                objective.CenterLocalX, objective.CenterLocalZ,
+                ringRadius * 2.0, ringRadius * 2.0,
+                0f, 0, CultureSurfaceValue(profile.Culture), "settlement surface accent applied");
+            if (profile.Culture is ArchitectCulture.Demon or ArchitectCulture.Dwarven)
+            {
+                double angle = Hash01(objective.Seed, 97) * Math.PI * 2.0;
+                double radius = ringRadius + 12.0;
+                AddTerrain(ArchitectTerrainEditKind.CarveOpening,
+                    Math.Round(objective.CenterLocalX + Math.Cos(angle) * radius, 2),
+                    Math.Round(objective.CenterLocalZ + Math.Sin(angle) * radius, 2),
+                    6.0, 6.0, 0f, 0, 1, "subterranean opening carved");
+            }
+            if (profile.Culture == ArchitectCulture.Human)
+            {
+                double roadLength = ringRadius * 2.0;
+                AddTerrain(ArchitectTerrainEditKind.Road,
+                    Math.Round(objective.CenterLocalX + roadLength / 4.0, 2),
+                    objective.CenterLocalZ,
+                    roadLength / 2.0, 6.0, 0.25f, 0, CultureSurfaceValue(profile.Culture),
+                    "settlement road graded and surfaced");
+            }
+        }
 
         if (objective.IncludeLandmark && steps.Count < profile.MaxOperationsPerPlan)
         {
@@ -41,7 +86,6 @@ public sealed class DeterministicArchitectPlanner : IArchitectPlanner
             idx++;
         }
 
-        double ringRadius = Math.Max(12.0, profile.SpacingMeters);
         for (int b = 0; b < buildingCount && steps.Count < profile.MaxOperationsPerPlan; b++)
         {
             double phase = (Hash01(objective.Seed, b) - 0.5) * 0.15;
@@ -92,6 +136,15 @@ public sealed class DeterministicArchitectPlanner : IArchitectPlanner
         hash.AsSpan(0, 16).CopyTo(guidBytes);
         return new Guid(guidBytes);
     }
+
+    private static byte CultureSurfaceValue(ArchitectCulture culture) => culture switch
+    {
+        ArchitectCulture.Elven => 1,
+        ArchitectCulture.Human => 2,
+        ArchitectCulture.Dwarven => 3,
+        ArchitectCulture.Demon => 4,
+        _ => 1
+    };
 
     private static double Hash01(int seed, int index)
     {

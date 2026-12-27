@@ -1,26 +1,30 @@
 using ROH.Service.World.Building;
+using ROH.Service.World.State;
 using ROH.StandardModels.World;
 
 namespace ROH.Service.World.Architect;
 
 /// <summary>
-/// Validates and applies architect plans through the shared BuildingPipeline.
-/// Enforces kill switch, op caps, human approval threshold, player-property
-/// protection, idempotent replay and targeted plan rollback.
+/// Validates and applies architect plans through the shared BuildingPipeline
+/// and attached TerrainSandbox. Enforces kill switch, op caps, human approval
+/// threshold, player-property protection, idempotent replay and targeted plan
+/// rollback for both structures and plan-owned terrain revisions.
 /// </summary>
 public sealed class ArchitectExecutor
 {
     private readonly BuildingPipeline _pipeline;
     private readonly IBuildingStore _store;
+    private readonly TerrainSandbox? _terrain;
     private readonly Lock _planGate = new();
     private readonly Dictionary<(Guid ArchitectId, string PlanId), List<string>> _legacyStructuresByPlan = new();
 
     public bool IsEnabled { get; set; } = true;
 
-    public ArchitectExecutor(BuildingPipeline pipeline, IBuildingStore store)
+    public ArchitectExecutor(BuildingPipeline pipeline, IBuildingStore store, TerrainSandbox? terrain = null)
     {
         _pipeline = pipeline ?? throw new ArgumentNullException(nameof(pipeline));
         _store = store ?? throw new ArgumentNullException(nameof(store));
+        _terrain = terrain;
     }
 
     private static ArchitectStepOutcome? CheckStepIdentity(ArchitectPlan plan, ArchitectPlanStep step)
@@ -66,6 +70,37 @@ public sealed class ArchitectExecutor
                 rejected++;
                 continue;
             }
+            if (step.IsTerrain)
+            {
+                if (_terrain is null)
+                {
+                    rejected++;
+                    outcomes.Add(new ArchitectStepOutcome(step.StepIndex, step.PrefabId, BuildingStatus.Invalid, null,
+                        "Terrain sandbox is not attached to this executor."));
+                    continue;
+                }
+                var (terrainCommand, terrainReason) = await BuildTerrainCommandAsync(plan, step, _terrain, token)
+                    .ConfigureAwait(false);
+                if (terrainCommand is null)
+                {
+                    rejected++;
+                    outcomes.Add(new ArchitectStepOutcome(step.StepIndex, step.PrefabId, BuildingStatus.Invalid, null,
+                        terrainReason));
+                    continue;
+                }
+                TerrainPatchReceipt terrainPreview = await _terrain.PreviewPlannedAsync(
+                    new ChunkActor(plan.ArchitectId, _pipeline.World.WorldId),
+                    new ChunkAddress(_pipeline.World, step.ChunkX, step.ChunkZ),
+                    terrainCommand, plan.PlanId, step.StepIndex, token).ConfigureAwait(false);
+                bool terrainApproved = terrainPreview.Status is TerrainPatchStatus.PreviewApproved or TerrainPatchStatus.Replayed;
+                if (terrainApproved) accepted++;
+                else rejected++;
+                outcomes.Add(new ArchitectStepOutcome(step.StepIndex, step.PrefabId,
+                    terrainApproved ? BuildingStatus.PreviewApproved : MapTerrainStatus(terrainPreview.Status),
+                    null, TerrainReason(terrainPreview.Status)));
+                continue;
+            }
+
             var cmd = new BuildingCommand(step.MutationId, step.CommandType, 0, step.PrefabId, null,
                 step.ChunkX, step.ChunkZ, step.LocalX, step.Y, step.LocalZ, step.RotationDegrees);
             var preview = await _pipeline.PreviewAsync(actor, cmd, token).ConfigureAwait(false);
@@ -122,6 +157,35 @@ public sealed class ArchitectExecutor
                 rejected++;
                 continue;
             }
+            if (step.IsTerrain)
+            {
+                if (_terrain is null)
+                {
+                    rejected++;
+                    outcomes.Add(new ArchitectStepOutcome(step.StepIndex, step.PrefabId, BuildingStatus.Invalid, null,
+                        "Terrain sandbox is not attached to this executor."));
+                    continue;
+                }
+                var (terrainCommand, terrainReason) = await BuildTerrainCommandAsync(plan, step, _terrain, token)
+                    .ConfigureAwait(false);
+                if (terrainCommand is null)
+                {
+                    rejected++;
+                    outcomes.Add(new ArchitectStepOutcome(step.StepIndex, step.PrefabId, BuildingStatus.Invalid, null,
+                        terrainReason));
+                    continue;
+                }
+                TerrainPatchReceipt terrainReceipt = await _terrain.ApplyPlannedAsync(
+                    new ChunkActor(plan.ArchitectId, _pipeline.World.WorldId),
+                    new ChunkAddress(_pipeline.World, step.ChunkX, step.ChunkZ),
+                    terrainCommand, plan.PlanId, step.StepIndex, token).ConfigureAwait(false);
+                outcomes.Add(new ArchitectStepOutcome(step.StepIndex, step.PrefabId,
+                    MapTerrainStatus(terrainReceipt.Status), null, TerrainReason(terrainReceipt.Status)));
+                if (terrainReceipt.Status == TerrainPatchStatus.Applied) applied++;
+                else if (terrainReceipt.Status == TerrainPatchStatus.Replayed) replayed++;
+                else rejected++;
+                continue;
+            }
             var prior = await _store.FindReceiptAsync(_pipeline.World.WorldId, _pipeline.World.BaseVersion, step.MutationId.ToString("D"), token).ConfigureAwait(false);
             // Each accepted step increments its chunk revision once. Later steps may have
             // advanced it again, so reconstruct the original command from its receipt.
@@ -162,10 +226,14 @@ public sealed class ArchitectExecutor
         return new ArchitectApplyReport(plan.PlanId, false, false, applied, replayed, rejected, outcomes, created);
     }
 
-    public async Task<int> RollbackPlanAsync(string planId, Guid architectId, CancellationToken token)
+    public async Task<int> RollbackPlanAsync(string planId, Guid architectId, CancellationToken token) =>
+        (await RollbackPlanDetailedAsync(planId, architectId, token).ConfigureAwait(false)).RemovedStructures;
+
+    public async Task<ArchitectRollbackReport> RollbackPlanDetailedAsync(string planId, Guid architectId,
+        CancellationToken token)
     {
         token.ThrowIfCancellationRequested();
-        if (architectId == Guid.Empty || string.IsNullOrWhiteSpace(planId)) return 0;
+        if (architectId == Guid.Empty || string.IsNullOrWhiteSpace(planId)) return new(0, 0, 0);
         var world = _pipeline.World;
         var ids = await _store.ListPlanStructureIdsAsync(world.WorldId, world.BaseVersion, architectId, planId,
             BuildingPipeline.CommandsPerSecond, token).ConfigureAwait(false);
@@ -199,7 +267,46 @@ public sealed class ArchitectExecutor
                 removed++;
             }
         }
-        return removed;
+
+        int terrainRolledBack = 0, terrainBlocked = 0;
+        if (_terrain is not null)
+        {
+            var mutations = await _terrain.ListPlanMutationsAsync(architectId, planId, token).ConfigureAwait(false);
+            if (mutations.Count > 0)
+            {
+                bool contiguous = true;
+                for (int i = 1; i < mutations.Count; i++)
+                {
+                    if (mutations[i].X != mutations[0].X || mutations[i].Z != mutations[0].Z ||
+                        mutations[i].ExpectedRevision != mutations[i - 1].Revision)
+                    {
+                        contiguous = false;
+                        break;
+                    }
+                }
+                if (!contiguous)
+                {
+                    terrainBlocked = mutations.Count;
+                }
+                else
+                {
+                    // One append-only rollback restores the state before the plan's
+                    // first terrain patch, but only while the plan owns the head of
+                    // the terrain history for this chunk. External edits block it.
+                    Guid rollbackId = DeterministicArchitectPlanner.DeterministicId(
+                        $"{planId}:terrain-rollback", 0, 0);
+                    var terrainActor = new ChunkActor(architectId, world.WorldId);
+                    var address = new ChunkAddress(world, mutations[0].X, mutations[0].Z);
+                    TerrainPatchReceipt receipt = await _terrain.RollbackAsync(terrainActor, address,
+                        new TerrainRollbackCommand(rollbackId, mutations[^1].Revision,
+                            mutations[0].ExpectedRevision), token).ConfigureAwait(false);
+                    if (receipt.Status == TerrainPatchStatus.Applied) terrainRolledBack = mutations.Count;
+                    else if (receipt.Status != TerrainPatchStatus.Replayed) terrainBlocked = mutations.Count;
+                }
+            }
+        }
+
+        return new ArchitectRollbackReport(removed, terrainRolledBack, terrainBlocked);
 
         void Forget(string id)
         {
@@ -211,4 +318,48 @@ public sealed class ArchitectExecutor
             }
         }
     }
+
+    private async Task<(TerrainPatchCommand? Command, string Reason)> BuildTerrainCommandAsync(
+        ArchitectPlan plan, ArchitectPlanStep step, TerrainSandbox terrain, CancellationToken token)
+    {
+        if (step.Terrain is null)
+            return (null, "Terrain edit is missing.");
+        TerrainRevision? prior = await terrain.FindMutationAsync(step.MutationId, token).ConfigureAwait(false);
+        long expectedRevision = prior?.ExpectedRevision
+            ?? await terrain.GetLatestRevisionAsync(token).ConfigureAwait(false);
+        if (!ArchitectTerrainPatchBuilder.TryBuild(terrain.BaseSpec, _pipeline.World.ChunkSizeMeters,
+                step.Terrain, step.MutationId, expectedRevision, out TerrainPatchCommand? command, out string reason))
+            return (null, reason);
+        return (command, string.Empty);
+    }
+
+    private static BuildingStatus MapTerrainStatus(TerrainPatchStatus status) => status switch
+    {
+        TerrainPatchStatus.Applied => BuildingStatus.Applied,
+        TerrainPatchStatus.Replayed => BuildingStatus.Replayed,
+        TerrainPatchStatus.PreviewApproved => BuildingStatus.PreviewApproved,
+        TerrainPatchStatus.Denied => BuildingStatus.Denied,
+        TerrainPatchStatus.Invalid => BuildingStatus.Invalid,
+        TerrainPatchStatus.Throttled => BuildingStatus.Throttled,
+        TerrainPatchStatus.Incompatible => BuildingStatus.Incompatible,
+        TerrainPatchStatus.Conflict => BuildingStatus.Conflict,
+        TerrainPatchStatus.MutationIdReused => BuildingStatus.MutationIdReused,
+        TerrainPatchStatus.TargetNotFound => BuildingStatus.NotFound,
+        _ => BuildingStatus.Invalid
+    };
+
+    private static string TerrainReason(TerrainPatchStatus status) => status switch
+    {
+        TerrainPatchStatus.PreviewApproved => "Terrain preview approved.",
+        TerrainPatchStatus.Replayed => "Replayed previous terrain receipt.",
+        TerrainPatchStatus.Applied => "Terrain patch applied.",
+        TerrainPatchStatus.Denied => "Terrain plot owner denied this actor.",
+        TerrainPatchStatus.Incompatible => "Terrain address does not match the attached sandbox.",
+        TerrainPatchStatus.Invalid => "Terrain patch is invalid for the configured spec.",
+        TerrainPatchStatus.Conflict => "Terrain revision conflict.",
+        TerrainPatchStatus.Throttled => "Terrain rate limit exceeded.",
+        TerrainPatchStatus.MutationIdReused => "MutationId belongs to another terrain command or plan.",
+        TerrainPatchStatus.TargetNotFound => "Terrain rollback target was not found.",
+        _ => status.ToString()
+    };
 }
