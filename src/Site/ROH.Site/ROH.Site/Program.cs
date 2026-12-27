@@ -68,6 +68,10 @@ builder.Services.AddSingleton(new ROH.Site.Api.WorldAdminAccess(
     Environment.GetEnvironmentVariable("ROH_WORLD_ADMIN_IDS"), Environment.GetEnvironmentVariable("ROH_KEY_TOKEN")));
 builder.Services.AddSingleton(new Lazy<MongoDB.Driver.IMongoDatabase?>(ROH.Site.Api.WorldAdminService.Connect));
 builder.Services.AddScoped<ROH.Site.Api.WorldAdminService>();
+bool development = builder.Environment.IsDevelopment();
+builder.Services.AddSingleton(sp => new ROH.Site.Api.ArchitectSandbox(development,
+    Environment.GetEnvironmentVariable("ROH_ARCHITECT_SANDBOX_WORLD"), sp.GetRequiredService<ROH.Site.Api.WorldAdminAccess>()));
+builder.Services.AddHostedService<ROH.Site.Api.ArchitectWorker>();
 builder.Services.AddCoronaTheming(
     CoronaThemes.Dark(
         new CoronaThemeOverrides(

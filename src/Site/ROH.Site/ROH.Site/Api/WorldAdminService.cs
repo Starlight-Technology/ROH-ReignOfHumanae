@@ -13,10 +13,12 @@ public sealed class WorldAdminAccess(string? accountIds, string? signingKey)
     // Reuse the account ID parser, never the Asset Architect permissions.
     private readonly AssetArchitectAdminPolicy _admins = AssetArchitectAdminPolicy.FromConfiguration(accountIds);
 
+    public bool IsConfigured => _admins.AdminCount > 0 && !string.IsNullOrWhiteSpace(signingKey) &&
+        signingKey.Length >= 32 && signingKey != AssetArchitectAdminAccess.DevelopmentTokenKey && signingKey.All(c => c <= 127);
+
     public Guid? Authenticate(string? jwt)
     {
-        if (_admins.AdminCount == 0 || string.IsNullOrWhiteSpace(signingKey) || signingKey.Length < 32 ||
-            signingKey == AssetArchitectAdminAccess.DevelopmentTokenKey || signingKey.Any(c => c > 127))
+        if (!IsConfigured)
             return null;
         return JwtTokenValidator.TryValidate(jwt, signingKey, out var identity) && identity is not null &&
             _admins.IsAdmin(identity.AccountId) ? identity.AccountId : null;
@@ -24,10 +26,10 @@ public sealed class WorldAdminAccess(string? accountIds, string? signingKey)
 }
 
 public sealed record WorldDetails(IReadOnlyList<SettlementState> Settlements, bool HasMore,
-    IReadOnlyList<BuildingAuditEntry> RecentChanges);
+    IReadOnlyList<BuildingAuditEntry> RecentChanges, bool PlanningEnabled, bool CanApply);
 
 public sealed class WorldAdminService(ICustomAuthenticationStateProvider authentication,
-    WorldAdminAccess access, Lazy<IMongoDatabase?> database)
+    WorldAdminAccess access, Lazy<IMongoDatabase?> database, ArchitectSandbox? sandbox = null)
 {
     public static IMongoDatabase? Connect()
     {
@@ -57,7 +59,18 @@ public sealed class WorldAdminService(ICustomAuthenticationStateProvider authent
         const int pageSize = 10;
         var rows = await new MongoSettlementStore(db).ListAsync(scope.WorldId, scope.BaseVersion, afterId, pageSize + 1, token);
         var audit = await new MongoBuildingStore(db).ListAuditAsync(scope.WorldId, scope.BaseVersion, 10, token);
-        return new WorldDetails(rows.Take(pageSize).ToArray(), rows.Count > pageSize, audit);
+        bool enabled = sandbox?.Allows(scope) == true;
+        bool canApply = enabled && await ArchitectSandbox.SupportsApprovalAsync(db, token);
+        return new WorldDetails(rows.Take(pageSize).ToArray(), rows.Count > pageSize, audit, enabled, canApply);
+    }
+
+    public async Task<bool> ReviewProposalAsync(WorldScope scope, string settlementId, string planId,
+        bool approve, CancellationToken token)
+    {
+        Guid actor = await RequireAdminAsync(token);
+        if (sandbox is null || !sandbox.Allows(scope) || database.Value is not { } db) return false;
+        if (approve && !await ArchitectSandbox.SupportsApprovalAsync(db, token)) return false;
+        return await sandbox.Scheduler(db).ReviewAsync(settlementId, planId, actor, approve, token);
     }
 
     public async Task<bool> SetPausedAsync(SettlementState settlement, bool paused, CancellationToken token)

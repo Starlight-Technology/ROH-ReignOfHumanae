@@ -1610,3 +1610,49 @@ sem assentamentos. Após interrupção de processos do MSBuild, a recompilação
 com um único nó terminou sem erros. A execução final do script de integração
 em separado aprovou 280/280 testes antes e depois de reiniciar PostgreSQL e
 MongoDB em replica set, sem testes ignorados.
+
+### Sandbox de arquitetura no Site em 27/12/2026
+
+O Site registra `ArchitectWorker` como serviço hospedado, mas o sandbox só
+fica ativo quando o ambiente é `Development`, a lista `ROH_WORLD_ADMIN_IDS`
+e a chave de produção do JWT estão configuradas e `ROH_ARCHITECT_SANDBOX_WORLD`
+contém um mundo. O Compose repassa a variável ao Blazor sem mudar o ambiente
+para Development. O manifesto fixa as versões 1 de base, gerador e catálogo,
+seed 42 e chunks de 256 m. O trabalhador executa a primeira verificação ao
+iniciar e depois a cada minuto, com prazo de 20 segundos e lote de até oito
+assentamentos. Ele apenas grava prévias em `world_settlements`; não executa
+obras, não concede recursos e não agenda ciclos econômicos.
+
+O painel `/Manager/World/WorldManager` mostra o estado do planejamento e
+bloqueia o botão de aprovação quando o MongoDB não é um replica set. As ações
+de revisão revalidam o JWT e a conta administrativa em `WorldAdminService`,
+restritas ao mundo e versão do sandbox. Rejeitar um plano funciona em banco
+independente; aprovar reconsulta território, revisão do chunk, recursos e
+posições e só então aplica as duas estruturas em transação. Pausa bloqueia a
+aprovação e novas propostas. A tela pede confirmação para aprovar, rejeitar,
+pausar e retomar, e recarrega contadores e auditoria após uma aprovação.
+
+```bash
+dotnet build src/Site/ROH.Site/ROH.Site/ROH.Site.csproj --no-restore -c Debug
+dotnet publish src/Site/ROH.Site/ROH.Site/ROH.Site.csproj --no-restore -c Release -o /tmp/opencode/roh-site-publish
+bash scripts/roh-realtime-smoke.sh --restart --no-restore -c Release --filter 'FullyQualifiedName~WorldAdminServiceTests|FullyQualifiedName~SettlementArchitectSchedulerTests'
+bash scripts/roh-realtime-smoke.sh --restart --no-restore --no-build -c Release
+```
+
+A compilação Debug e a publicação Release do Site terminaram sem erros, com
+avisos de dependências NuGet. O filtro focado passou em 9/9 testes nas duas
+fases. A suíte completa passou em 286/286 antes e depois de reiniciar
+PostgreSQL e MongoDB em replica set, sem testes ignorados. Os testes novos
+cobrem sandbox desligado sem Development/mundo/administradores, rejeição a
+escopos diferentes e revisão que exige administrador atual e replica set.
+
+Na verificação com a publicação Release e MongoDB 7 em replica set
+descartável, o Firefox headless via Marionette confirmou pré-renderização sem
+dados, negação para visitante e jogador, alternância entre `qa · v2` e
+`qa · v1`, proposta gerada pelo trabalhador com `forge_anvil` e `house_basic`,
+cancelamento da rejeição, botão de aprovar desabilitado enquanto pausado e
+reabilitado ao retomar, e bloqueio ao trocar o JWT administrativo por um de
+jogador antes de confirmar. Após confirmar a aprovação como administrador, o
+painel mostrou `Plano aplicado`, duas estruturas no contador e dois recibos,
+e o MongoDB confirmou o débito exato de 26 de madeira e 28 de pedra. O
+trabalhador registrou `Evaluated 1 settlement plans` no log do Site.

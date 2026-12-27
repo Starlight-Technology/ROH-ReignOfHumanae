@@ -540,4 +540,19 @@
   <data name="World.NoAudit" xml:space="preserve"><value>No construction records found.</value></data>
   <data name="World.Saved" xml:space="preserve"><value>Simulation setting saved.</value></data>
   <data name="World.Conflict" xml:space="preserve"><value>The settlement changed. Check the updated state before trying again.</value></data>
+  <data name="World.PlanningOn" xml:space="preserve"><value>Development sandbox · The architect checks staffed settlements every minute. Refresh to see proposals.</value></data>
+  <data name="World.PlanningOff" xml:space="preserve"><value>Automatic planning is off for this world version.</value></data>
+  <data name="World.NeedsReplica" xml:space="preserve"><value>Applying a plan requires a MongoDB replica set. Preview and rejection are available.</value></data>
+  <data name="World.Founding" xml:space="preserve"><value>Founding plan</value></data>
+  <data name="World.PlanBlocked" xml:space="preserve"><value>Blocked</value></data>
+  <data name="World.PlanPending" xml:space="preserve"><value>Awaiting review</value></data>
+  <data name="World.PlanRejected" xml:space="preserve"><value>Plan rejected</value></data>
+  <data name="World.PlanApplied" xml:space="preserve"><value>Plan applied</value></data>
+  <data name="World.BlockedReason" xml:space="preserve"><value>Reason {0}. The scheduler can retry after five minutes.</value></data>
+  <data name="World.PlanTarget" xml:space="preserve"><value>Territory {0} · Chunk ({1}, {2}) · Revision {3}</value></data>
+  <data name="World.Cost" xml:space="preserve"><value>Total cost</value></data>
+  <data name="World.ApplyPlan" xml:space="preserve"><value>Approve and build</value></data>
+  <data name="World.RejectPlan" xml:space="preserve"><value>Reject plan</value></data>
+  <data name="World.ConfirmApply" xml:space="preserve"><value>Build both structures and charge the listed resources to the architect of {0}?</value></data>
+  <data name="World.ConfirmReject" xml:space="preserve"><value>Reject the founding plan for {0} and stop further proposals?</value></data>
 </root>

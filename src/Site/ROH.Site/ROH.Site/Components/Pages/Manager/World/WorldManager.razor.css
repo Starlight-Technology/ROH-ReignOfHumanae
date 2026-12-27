@@ -53,3 +53,11 @@ button:disabled { opacity: .55; }
 }
 .paused, .world .notice { color: #f2c476; }
 .enabled { color: #98dbbf; }
+
+.proposal {
+    flex-basis: 100%;
+    padding: .8rem 1rem;
+    border-left: 3px solid var(--roh-gold);
+    background: var(--roh-surface);
+}
+.proposal .confirm { margin-top: .75rem; }

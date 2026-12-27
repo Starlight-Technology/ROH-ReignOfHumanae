@@ -41,7 +41,7 @@ public sealed class WorldAdminServiceTests
     {
         var access = new WorldAdminAccess(_admin.ToString(), _key);
         var db = new Lazy<IMongoDatabase?>(() => null);
-        var service = new WorldAdminService(_auth.Object, access, db);
+        var service = new WorldAdminService(_auth.Object, access, db, new ArchitectSandbox(true, "test", access));
         string valid = Issue(_admin);
         Assert.Equal(_admin, access.Authenticate(valid));
         Assert.Null(new WorldAdminAccess("invalid", _key).Authenticate(valid));
@@ -54,10 +54,65 @@ public sealed class WorldAdminServiceTests
             await Assert.ThrowsAsync<UnauthorizedAccessException>(() => service.ListAsync(Token));
             await Assert.ThrowsAsync<UnauthorizedAccessException>(() => service.ReadAsync(new("test", 1), null, Token));
             await Assert.ThrowsAsync<UnauthorizedAccessException>(() => service.SetPausedAsync(Village("one"), true, Token));
+            foreach (bool approve in new[] { true, false })
+                await Assert.ThrowsAsync<UnauthorizedAccessException>(() =>
+                    service.ReviewProposalAsync(new("test", 1), "one", Guid.NewGuid().ToString("N"), approve, Token));
         }
         Assert.False(db.IsValueCreated);
         _auth.Setup(a => a.GetToken()).ReturnsAsync(valid);
         Assert.Null(await service.ListAsync(Token));
+    }
+
+    [Fact]
+    public async Task SandboxRequiresDevelopmentExplicitWorldAndConfiguredAdmins()
+    {
+        var access = new WorldAdminAccess(_admin.ToString(), _key);
+        Assert.False(new ArchitectSandbox(false, "test", access).Enabled);
+        Assert.False(new ArchitectSandbox(true, " ", access).Enabled);
+        Assert.False(new ArchitectSandbox(true, "test", new WorldAdminAccess(null, _key)).Enabled);
+        var sandbox = new ArchitectSandbox(true, "test", access);
+        Assert.True(sandbox.Allows(new("test", 1)));
+        var db = new Lazy<IMongoDatabase?>(() => throw new InvalidOperationException());
+        _auth.Setup(a => a.GetToken()).ReturnsAsync(Issue(_admin));
+        var service = new WorldAdminService(_auth.Object, access, db, sandbox);
+        foreach (var scope in new[] { new WorldScope("test", 2), new WorldScope("other", 1) })
+            Assert.False(await service.ReviewProposalAsync(scope, "one", Guid.NewGuid().ToString("N"), true, Token));
+        Assert.False(db.IsValueCreated);
+    }
+
+    [Mongo]
+    public async Task ArchitectReviewUsesCurrentAdminAndDeniesApprovalWithoutReplicaSet()
+    {
+        using var client = new MongoClient($"mongodb://127.0.0.1:{Environment.GetEnvironmentVariable("ROH_SMOKE_MONGO_PORT")}/?directConnection=true");
+        var db = client.GetDatabase("roh_plan_admin_" + Guid.NewGuid().ToString("N"));
+        var store = new MongoSettlementStore(db);
+        var buildings = new MongoBuildingStore(db);
+        Guid owner = Guid.NewGuid();
+        await store.SaveAsync(Village("mine") with { OwnerId = owner, Culture = ArchitectCulture.Dwarven }, Token);
+        await buildings.SaveClaimAsync(new LandClaim("plot", "test", 1, owner, BuildingActorRole.NpcArchitect,
+            -512, 768, -256, 1024, false, 10, []), Token);
+        await buildings.SetBalanceAsync(owner, "test", "wood", 100, Token);
+        await buildings.SetBalanceAsync(owner, "test", "stone", 100, Token);
+        var access = new WorldAdminAccess(_admin.ToString(), _key);
+        var sandbox = new ArchitectSandbox(true, "test", access);
+        Assert.Equal(1, await sandbox.Scheduler(db).ScheduleAsync(Token));
+        var service = new WorldAdminService(_auth.Object, access, new(() => db), sandbox);
+        _auth.Setup(a => a.GetToken()).ReturnsAsync(Issue(_admin));
+        var scope = new WorldScope("test", 1);
+        var details = await service.ReadAsync(scope, null, Token);
+        Assert.True(details.PlanningEnabled);
+        Assert.Equal(Environment.GetEnvironmentVariable("ROH_SMOKE_REPLICA_SET") == "rohSmoke", details.CanApply);
+        var proposal = Assert.Single(details.Settlements).Proposal!;
+        Assert.Equal("forge_anvil", proposal.Buildings[0].PrefabId);
+        Task<bool> Review(bool approve) => service.ReviewProposalAsync(scope, "mine", proposal.PlanId, approve, Token);
+        _auth.Setup(a => a.GetToken()).ReturnsAsync(Issue(owner));
+        await Assert.ThrowsAsync<UnauthorizedAccessException>(() => Review(true));
+        _auth.Setup(a => a.GetToken()).ReturnsAsync(Issue(_admin));
+        if (!details.CanApply) Assert.False(await Review(true));
+        Assert.True(await Review(details.CanApply));
+        var reviewed = (await store.GetAsync("mine", Token))!.Proposal!;
+        Assert.Equal(details.CanApply ? ProposalStatus.Applied : ProposalStatus.Rejected, reviewed.Status);
+        Assert.Equal(_admin.ToString("D"), reviewed.ReviewerId);
     }
 
     [Mongo]

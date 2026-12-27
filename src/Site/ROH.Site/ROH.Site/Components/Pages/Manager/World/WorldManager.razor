@@ -65,6 +65,11 @@ else
                 </dl>
                 <h2>@L["World.Simulation"]</h2>
                 <p>@L["World.Hint"]</p>
+                <p>@L[details.PlanningEnabled ? "World.PlanningOn" : "World.PlanningOff"]</p>
+                @if (details.PlanningEnabled && !details.CanApply)
+                {
+                    <p class="notice">@L["World.NeedsReplica"]</p>
+                }
                 @if (message is not null)
                 {
                     <p class="notice" role="status">@L[message]</p>
@@ -83,7 +88,7 @@ else
                                 <small>@L["World.Modified", control.ChangedUtc.ToString("u"), control.ChangedBy]</small>
                             }
                         </div>
-                        @if (pending == row)
+                        @if (pending == row && review is null)
                         {
                             <div class="confirm">
                                 <strong>@L[paused ? "World.ConfirmResume" : "World.ConfirmPause", row.SettlementId]</strong>
@@ -94,6 +99,46 @@ else
                         else
                         {
                             <button disabled="@busy" @onclick="() => RequestConfirmation(row)">@L[paused ? "World.Resume" : "World.Pause"]</button>
+                        }
+                        @if (row.Proposal is { } proposal)
+                        {
+                            <section class="proposal">
+                                <strong>@L["World.Founding"] · @L[$"World.Plan{proposal.Status}"]</strong>
+                                @if (proposal.Status == ProposalStatus.Blocked)
+                                {
+                                    <p>@L["World.BlockedReason", proposal.Blocker?.ToString() ?? "Conflict"]</p>
+                                }
+                                else
+                                {
+                                    <p>@L["World.PlanTarget", proposal.ClaimId, proposal.ChunkX, proposal.ChunkZ, proposal.ChunkRevision]</p>
+                                    @foreach (var step in proposal.Buildings)
+                                    {
+                                        <p>@step.PrefabId · X @step.LocalX · Z @step.LocalZ · @step.RotationDegrees.ToString("0.##")°</p>
+                                    }
+                                    <p>@L["World.Cost"] @string.Join(" · ", proposal.Costs.Select(c => $"{c.Amount} {c.ResourceId}"))</p>
+                                }
+                                <small>@proposal.PlanId · @proposal.CreatedUtc.ToString("u")</small>
+                                @if (proposal.ReviewedUtc is { } date)
+                                {
+                                    <p>@L["World.Modified", date.ToString("u"), proposal.ReviewerId!]</p>
+                                }
+                                @if (details.PlanningEnabled && proposal.Status == ProposalStatus.Pending)
+                                {
+                                    <div class="confirm">
+                                        @if (pending == row && review is { } approve)
+                                        {
+                                            <strong>@L[approve ? "World.ConfirmApply" : "World.ConfirmReject", row.SettlementId]</strong>
+                                            <button disabled="@busy" @onclick="ConfirmAsync">@L["Shared.Confirm"]</button>
+                                            <button disabled="@busy" @onclick="() => pending = null">@L["Shared.Cancel"]</button>
+                                        }
+                                        else
+                                        {
+                                            <button disabled="@(busy || paused || !details.CanApply)" @onclick="() => RequestConfirmation(row, true)">@L["World.ApplyPlan"]</button>
+                                            <button disabled="@busy" @onclick="() => RequestConfirmation(row, false)">@L["World.RejectPlan"]</button>
+                                        }
+                                    </div>
+                                }
+                            </section>
                         }
                     </article>
                 }
@@ -135,6 +180,7 @@ else
     private WorldSummary? selected;
     private WorldDetails? details;
     private SettlementState? pending;
+    private bool? review;
     private string? message, after;
     private bool busy, denied, error, loaded, truncated;
 
@@ -185,19 +231,35 @@ else
         details = await Service.ReadAsync(selected!.Scope, after, token);
     });
 
-    private void RequestConfirmation(SettlementState row)
+    private void RequestConfirmation(SettlementState row, bool? approve = null)
     {
         if (busy) return;
         pending = row;
+        review = approve;
         message = null;
     }
 
     private Task ConfirmAsync()
     {
         var row = pending;
+        var decision = review;
         if (row is null) return Task.CompletedTask;
         return RunAsync(async token =>
         {
+            if (decision is { } approve && row.Proposal is { } proposal)
+            {
+                bool saved = await Service.ReviewProposalAsync(selected!.Scope, row.SettlementId, proposal.PlanId, approve, token);
+                if (saved && approve)
+                {
+                    // Refresh inventory totals while retaining this settlement page.
+                    var inventory = await Service.ListAsync(token);
+                    worlds = inventory!.Take(MongoWorldOverview.Limit).ToArray();
+                    selected = worlds.First(w => w.Scope == selected.Scope);
+                }
+                details = await Service.ReadAsync(selected.Scope, after, token);
+                message = !saved ? "World.Conflict" : approve ? "World.PlanApplied" : "World.PlanRejected";
+                return;
+            }
             bool changed = await Service.SetPausedAsync(row, row.Control?.Paused != true, token);
             details = await Service.ReadAsync(selected!.Scope, after, token);
             message = changed ? "World.Saved" : "World.Conflict";

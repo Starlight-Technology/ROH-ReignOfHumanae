@@ -1308,4 +1308,19 @@
   <data name="World.NoAudit" xml:space="preserve"><value>Nenhum registro de construção.</value></data>
   <data name="World.Saved" xml:space="preserve"><value>Configuração da simulação salva.</value></data>
   <data name="World.Conflict" xml:space="preserve"><value>O assentamento mudou. Confira o estado atualizado antes de tentar de novo.</value></data>
+  <data name="World.PlanningOn" xml:space="preserve"><value>Mundo de desenvolvimento · O arquiteto verifica assentamentos com trabalhadores a cada minuto. Atualize para ver as propostas.</value></data>
+  <data name="World.PlanningOff" xml:space="preserve"><value>Planejamento automático desativado para esta versão do mundo.</value></data>
+  <data name="World.NeedsReplica" xml:space="preserve"><value>Aplicar um plano exige um conjunto de réplicas do MongoDB. A prévia e a rejeição estão disponíveis.</value></data>
+  <data name="World.Founding" xml:space="preserve"><value>Plano de fundação</value></data>
+  <data name="World.PlanBlocked" xml:space="preserve"><value>Bloqueado</value></data>
+  <data name="World.PlanPending" xml:space="preserve"><value>Aguardando revisão</value></data>
+  <data name="World.PlanRejected" xml:space="preserve"><value>Plano rejeitado</value></data>
+  <data name="World.PlanApplied" xml:space="preserve"><value>Plano aplicado</value></data>
+  <data name="World.BlockedReason" xml:space="preserve"><value>Motivo {0}. O agendador pode tentar novamente após cinco minutos.</value></data>
+  <data name="World.PlanTarget" xml:space="preserve"><value>Território {0} · Chunk ({1}, {2}) · Revisão {3}</value></data>
+  <data name="World.Cost" xml:space="preserve"><value>Custo total</value></data>
+  <data name="World.ApplyPlan" xml:space="preserve"><value>Aprovar e construir</value></data>
+  <data name="World.RejectPlan" xml:space="preserve"><value>Rejeitar plano</value></data>
+  <data name="World.ConfirmApply" xml:space="preserve"><value>Construir as duas estruturas e cobrar os recursos indicados do arquiteto de {0}?</value></data>
+  <data name="World.ConfirmReject" xml:space="preserve"><value>Rejeitar o plano de fundação de {0} e encerrar novas propostas?</value></data>
 </root>

@@ -44,7 +44,17 @@ Confirm **Pause** to block new simulation cycles for a settlement. A cycle alrea
 
 ### Architect administration
 
-Starting the backend does not schedule territorial architects. A host must explicitly invoke the simulation. The Asset Architect panel manages assets only.
+#### Territorial architect sandbox
+
+Planning is off by default. To enable it, configure the world administration settings above, run the Site in `Development` and set `ROH_ARCHITECT_SANDBOX_WORLD` to one existing flat test world ID. The sandbox uses base, generator and catalog version 1, seed 42 and 256 m chunks. Use a dedicated test database matching these settings. Compose passes the world ID to the Site and leaves the environment unchanged.
+
+The Site checks up to eight staffed, unpaused settlements at startup and every minute. It can propose a cultural landmark and a house inside each NPC's own unprotected territory. The settlement, territory and funded NPC wallet must already exist. The worker never grants resources, triggers economic ticks, calls an LLM or places structures. Blocked plans become eligible for another preview after five minutes.
+
+In **World management**, select the sandbox and refresh to see the proposed locations and total resource cost. **Approve and build** requires a MongoDB replica set. Confirmation rechecks the plan and atomically records the review, both structures, costs and receipts. A standalone database supports previews and rejection. Approval and rejection end planning for that settlement. Pause blocks new proposals and approvals. To disable the worker and its review actions, clear the world ID and restart the Site.
+
+#### Asset Architect
+
+The Asset Architect panel manages assets separately.
 
 1. Set `ROH_ASSET_ARCHITECT_ADMIN_IDS` to a comma-separated list of authorized account GUIDs before starting the Site. An empty list denies access.
 2. Sign in with a listed account and open `/Manager/AssetArchitect/AssetArchitectManager`.
