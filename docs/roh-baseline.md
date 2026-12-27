@@ -1452,3 +1452,31 @@ timeouts das execuções anteriores não se repetiram com o Compose parado.
 ```bash
 DOTNET_PROCESSOR_COUNT=4 bash scripts/roh-realtime-smoke.sh --restart --no-restore --no-build -c Release
 ```
+
+### Repetição e reversão de planos territoriais em 26/12/2026
+
+O executor verifica o identificador derivado do plano, da semente e do índice
+da etapa, seguindo os dois planejadores existentes. Para repetir um comando,
+ele recupera a revisão esperada original a partir da revisão gravada no recibo.
+A mesma verificação da `BuildingPipeline` confere o ator, o papel e o conteúdo
+do comando. Mudanças de posição, chunk, rotação, prefab ou modo de execução
+são recusadas sem atribuir aquela estrutura ao plano.
+
+A lista de reversão é local ao executor e separada por arquiteto e plano.
+Cada etapa concluída entra na lista. Uma remoção que atingiu o limite de
+comandos pode ser tentada de novo. Reiniciar o executor exige repetir o plano
+original para recuperar os IDs pelos recibos duráveis. O teste MongoDB usa
+duas casas no mesmo chunk, confere que o custo foi cobrado uma vez, recusa
+um plano deslocado e verifica a reversão após o reinício.
+
+O Gateway comum permanece sem agendamento de arquitetos ou novos eventos.
+
+```bash
+export DOTNET_PROCESSOR_COUNT=4
+dotnet test src/Test/ROH.Test --no-restore -c Release --filter 'FullyQualifiedName~DemonArchitectTests|FullyQualifiedName~BuildingPipelineTests|FullyQualifiedName~CulturalArchitectsAndSimulationTests|FullyQualifiedName~LlmArchitectPlannerTests'
+```
+
+O filtro passou em 15 testes e ignorou o caso MongoDB sem banco. Em 27/12,
+a execução completa com bancos descartáveis passou em 274 testes antes e
+depois do reinício. O cenário MongoDB confirmou o replay das revisões
+originais e a reversão das duas casas.

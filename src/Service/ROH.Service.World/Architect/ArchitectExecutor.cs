@@ -12,7 +12,8 @@ public sealed class ArchitectExecutor
 {
     private readonly BuildingPipeline _pipeline;
     private readonly IBuildingStore _store;
-    private readonly Dictionary<string, List<string>> _appliedStructuresByPlan = new(StringComparer.Ordinal);
+    private readonly Lock _planGate = new();
+    private readonly Dictionary<(Guid ArchitectId, string PlanId), List<string>> _appliedStructuresByPlan = new();
 
     public bool IsEnabled { get; set; } = true;
 
@@ -20,6 +21,16 @@ public sealed class ArchitectExecutor
     {
         _pipeline = pipeline ?? throw new ArgumentNullException(nameof(pipeline));
         _store = store ?? throw new ArgumentNullException(nameof(store));
+    }
+
+    private static ArchitectStepOutcome? CheckStepIdentity(ArchitectPlan plan, ArchitectPlanStep step)
+    {
+        // Both planners derive this ID on the server. A copied step must not
+        // register another plan's structure as a rollback target.
+        if (step.MutationId == DeterministicArchitectPlanner.DeterministicId(plan.PlanId, plan.Seed, step.StepIndex))
+            return null;
+        return new ArchitectStepOutcome(step.StepIndex, step.PrefabId, BuildingStatus.MutationIdReused, null,
+            "MutationId does not belong to this plan, seed and step.");
     }
 
     public async Task<ArchitectPreviewReport> PreviewAsync(
@@ -49,6 +60,12 @@ public sealed class ArchitectExecutor
 
         foreach (var step in plan.Steps)
         {
+            if (CheckStepIdentity(plan, step) is { } invalid)
+            {
+                outcomes.Add(invalid);
+                rejected++;
+                continue;
+            }
             var cmd = new BuildingCommand(step.MutationId, step.CommandType, 0, step.PrefabId, null,
                 step.ChunkX, step.ChunkZ, step.LocalX, step.Y, step.LocalZ, step.RotationDegrees);
             var preview = await _pipeline.PreviewAsync(actor, cmd, token).ConfigureAwait(false);
@@ -99,52 +116,43 @@ public sealed class ArchitectExecutor
 
         foreach (var step in plan.Steps)
         {
-            var prior = await _store.FindReceiptAsync(_pipeline.World.WorldId, _pipeline.World.BaseVersion, step.MutationId.ToString("D"), token).ConfigureAwait(false);
-            if (prior is not null)
+            if (CheckStepIdentity(plan, step) is { } invalid)
             {
-                if (prior.ActorId == plan.ArchitectId && prior.CommandType == step.CommandType)
-                {
-                    replayed++;
-                    if (!string.IsNullOrEmpty(prior.StructureId)) created.Add(prior.StructureId);
-                    outcomes.Add(new ArchitectStepOutcome(step.StepIndex, step.PrefabId, BuildingStatus.Replayed, prior.StructureId, "Replayed durable receipt."));
-                }
-                else
-                {
-                    rejected++;
-                    outcomes.Add(new ArchitectStepOutcome(step.StepIndex, step.PrefabId, BuildingStatus.MutationIdReused, null, "MutationId belongs to a different command."));
-                }
+                outcomes.Add(invalid);
+                rejected++;
                 continue;
             }
-
-            long expectedRev = await _store.GetChunkRevisionAsync(_pipeline.World.WorldId, _pipeline.World.BaseVersion, step.ChunkX, step.ChunkZ, token).ConfigureAwait(false);
+            var prior = await _store.FindReceiptAsync(_pipeline.World.WorldId, _pipeline.World.BaseVersion, step.MutationId.ToString("D"), token).ConfigureAwait(false);
+            // Each accepted step increments its chunk revision once. Later steps may have
+            // advanced it again, so reconstruct the original command from its receipt.
+            long expectedRev = prior is null
+                ? await _store.GetChunkRevisionAsync(_pipeline.World.WorldId, _pipeline.World.BaseVersion, step.ChunkX, step.ChunkZ, token).ConfigureAwait(false)
+                : prior.Revision - 1;
             var cmd = new BuildingCommand(step.MutationId, step.CommandType, expectedRev, step.PrefabId, null,
                 step.ChunkX, step.ChunkZ, step.LocalX, step.Y, step.LocalZ, step.RotationDegrees);
-            var receipt = await _pipeline.ExecuteAsync(actor, cmd, token).ConfigureAwait(false);
+            var receipt = prior is null
+                ? await _pipeline.ExecuteAsync(actor, cmd, token).ConfigureAwait(false)
+                : BuildingPipeline.ReplayReceipt(prior, actor, cmd);
 
-            if (receipt.Status == BuildingStatus.Applied)
-            {
-                applied++;
-                if (receipt.StructureId is not null) created.Add(receipt.StructureId);
-            }
-            else if (receipt.Status == BuildingStatus.Replayed)
-            {
-                replayed++;
-                if (receipt.StructureId is not null) created.Add(receipt.StructureId);
-            }
+            outcomes.Add(new ArchitectStepOutcome(step.StepIndex, step.PrefabId, receipt.Status, receipt.StructureId, receipt.Reason));
+            if (receipt.Status == BuildingStatus.Applied) applied++;
+            else if (receipt.Status == BuildingStatus.Replayed) replayed++;
             else
             {
                 rejected++;
+                continue;
             }
 
-            outcomes.Add(new ArchitectStepOutcome(step.StepIndex, step.PrefabId, receipt.Status, receipt.StructureId, receipt.Reason));
-        }
-
-        if (created.Count > 0)
-        {
-            if (!_appliedStructuresByPlan.TryGetValue(plan.PlanId, out var list))
-                _appliedStructuresByPlan[plan.PlanId] = list = [];
-            foreach (string id in created)
+            // Keep successful steps available for rollback if a later step is cancelled.
+            if (receipt.StructureId is not { } id) continue;
+            created.Add(id);
+            var key = (plan.ArchitectId, plan.PlanId);
+            lock (_planGate)
+            {
+                if (!_appliedStructuresByPlan.TryGetValue(key, out var list))
+                    _appliedStructuresByPlan[key] = list = [];
                 if (!list.Contains(id, StringComparer.Ordinal)) list.Add(id);
+            }
         }
 
         return new ArchitectApplyReport(plan.PlanId, false, false, applied, replayed, rejected, outcomes, created);
@@ -152,22 +160,45 @@ public sealed class ArchitectExecutor
 
     public async Task<int> RollbackPlanAsync(string planId, Guid architectId, CancellationToken token)
     {
-        if (!_appliedStructuresByPlan.TryGetValue(planId, out var ids) || ids.Count == 0)
-            return 0;
+        var key = (architectId, planId);
+        string[] ids;
+        lock (_planGate)
+        {
+            if (!_appliedStructuresByPlan.TryGetValue(key, out var registered)) return 0;
+            ids = registered.ToArray();
+        }
 
         var actor = new BuildingActor(architectId, _pipeline.World.WorldId, BuildingActorRole.NpcArchitect, 0, 0, 0);
         int removed = 0;
-        for (int i = ids.Count - 1; i >= 0; i--)
+        for (int i = ids.Length - 1; i >= 0; i--)
         {
             var structure = await _store.GetStructureAsync(ids[i], token).ConfigureAwait(false);
-            if (structure is null || structure.IsRemoved) continue;
+            if (structure is null || structure.IsRemoved)
+            {
+                Forget(ids[i]);
+                continue;
+            }
+            if (structure.OwnerId != architectId) continue;
             long rev = await _store.GetChunkRevisionAsync(structure.WorldId, structure.BaseVersion, structure.ChunkX, structure.ChunkZ, token).ConfigureAwait(false);
             var cmd = new BuildingCommand(Guid.NewGuid(), BuildingCommandType.Remove, rev, null, structure.StructureId,
                 structure.ChunkX, structure.ChunkZ, structure.LocalX, structure.Y, structure.LocalZ, structure.RotationDegrees);
             var receipt = await _pipeline.ExecuteAsync(actor, cmd, token).ConfigureAwait(false);
-            if (receipt.Status == BuildingStatus.Applied) removed++;
+            if (receipt.Status == BuildingStatus.Applied)
+            {
+                Forget(ids[i]);
+                removed++;
+            }
         }
-        ids.Clear();
         return removed;
+
+        void Forget(string id)
+        {
+            lock (_planGate)
+            {
+                if (!_appliedStructuresByPlan.TryGetValue(key, out var registered)) return;
+                registered.Remove(id);
+                if (registered.Count == 0) _appliedStructuresByPlan.Remove(key);
+            }
+        }
     }
 }

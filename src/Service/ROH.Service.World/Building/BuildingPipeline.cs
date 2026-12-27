@@ -69,18 +69,21 @@ public sealed class BuildingPipeline
         return await ExecuteCoreAsync(actor, command, token).ConfigureAwait(false);
     }
 
+    internal static BuildingReceipt ReplayReceipt(BuildingAuditEntry existing, BuildingActor actor, BuildingCommand command)
+    {
+        if (existing.ActorId != actor.ActorId || existing.ActorRole != actor.Role ||
+            existing.CommandType != command.Type || existing.CommandFingerprint != Fingerprint(actor, command))
+            return new BuildingReceipt(BuildingStatus.MutationIdReused, reason: "MutationId was already used for a different command.");
+        return new BuildingReceipt(BuildingStatus.Replayed, existing.Revision, existing.StructureId, "Replayed previous receipt.");
+    }
+
     private async Task<BuildingReceipt> ExecuteCoreAsync(BuildingActor actor, BuildingCommand command, CancellationToken token)
     {
         string mutationKey = command.MutationId.ToString("D");
-        string fingerprint = Fingerprint(actor, command);
 
         var existing = await _store.FindReceiptAsync(_world.WorldId, _world.BaseVersion, mutationKey, token).ConfigureAwait(false);
         if (existing is not null)
-        {
-            if (existing.ActorId != actor.ActorId || existing.CommandFingerprint != fingerprint)
-                return new BuildingReceipt(BuildingStatus.MutationIdReused, reason: "MutationId was already used for a different command.");
-            return new BuildingReceipt(BuildingStatus.Replayed, existing.Revision, existing.StructureId, "Replayed previous receipt.");
-        }
+            return ReplayReceipt(existing, actor, command);
 
         var eval = await EvaluateAsync(actor, command, isPreview: false, token).ConfigureAwait(false);
         if (eval.Status != BuildingStatus.PreviewApproved)
@@ -111,7 +114,7 @@ public sealed class BuildingPipeline
         long appliedRevision = checked(eval.CurrentRevision + 1);
         var audit = new BuildingAuditEntry(
             Guid.NewGuid().ToString("D"), _world.WorldId, _world.BaseVersion,
-            mutationKey, fingerprint, actor.ActorId, actor.Role, command.Type,
+            mutationKey, Fingerprint(actor, command), actor.ActorId, actor.Role, command.Type,
             next.StructureId, appliedRevision, BuildingStatus.Applied, eval.Reason, now);
         await _store.TryRecordReceiptAsync(audit, token).ConfigureAwait(false);
 
