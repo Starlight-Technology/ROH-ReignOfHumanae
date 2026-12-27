@@ -22,6 +22,17 @@ public interface IAssetArchitectAdminService
 
     Task<AssetDescriptor> AuthorizePublicationAsync(string assetId, string version, CancellationToken token = default);
 
+    Task<AssetDistributionCatalog?> GetLatestDistributionCatalogAsync(string platform, CancellationToken token = default);
+
+    Task<AssetDistributionCatalog> PublishDistributionCatalogAsync(
+        string platform,
+        string catalogId,
+        int catalogVersion,
+        int minimumClientVersion,
+        int maximumClientVersion,
+        string? remoteBaseUrl,
+        CancellationToken token = default);
+
     Task<AssetRequest> ProcessRequestAsync(string requestId, CancellationToken token = default);
 
     Task<int> ProcessPendingRequestsAsync(int maxRequests = 10, CancellationToken token = default);

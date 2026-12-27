@@ -88,6 +88,39 @@ public sealed class AssetArchitectAdminService : IAssetArchitectAdminService
         return await System.AuthorizePublicationAsync(assetId, version, reviewerId, token).ConfigureAwait(false);
     }
 
+    public async Task<AssetDistributionCatalog?> GetLatestDistributionCatalogAsync(string platform, CancellationToken token = default)
+    {
+        await AuthorizeAsync(token).ConfigureAwait(false);
+        if (string.IsNullOrWhiteSpace(platform))
+            throw new ArgumentException("A platform is required.", nameof(platform));
+        return await _runtime.Distribution.GetLatestCatalogAsync(platform.Trim(), token).ConfigureAwait(false);
+    }
+
+    public async Task<AssetDistributionCatalog> PublishDistributionCatalogAsync(
+        string platform,
+        string catalogId,
+        int catalogVersion,
+        int minimumClientVersion,
+        int maximumClientVersion,
+        string? remoteBaseUrl,
+        CancellationToken token = default)
+    {
+        Guid developerId = await AuthorizeAsync(token).ConfigureAwait(false);
+        if (string.IsNullOrWhiteSpace(platform))
+            throw new ArgumentException("A platform is required.", nameof(platform));
+        if (string.IsNullOrWhiteSpace(catalogId))
+            throw new ArgumentException("A catalog id is required.", nameof(catalogId));
+        return await _runtime.Distribution.PublishCatalogAsync(
+            platform.Trim(),
+            catalogId.Trim(),
+            catalogVersion,
+            minimumClientVersion,
+            maximumClientVersion,
+            string.IsNullOrWhiteSpace(remoteBaseUrl) ? null : remoteBaseUrl.Trim(),
+            developerId,
+            token).ConfigureAwait(false);
+    }
+
     public async Task<AssetRequest> ProcessRequestAsync(string requestId, CancellationToken token = default)
     {
         await AuthorizeAsync(token).ConfigureAwait(false);

@@ -511,6 +511,17 @@
   <data name="AssetArchitect.ApproveNotes" xml:space="preserve"><value>Approval notes</value></data>
   <data name="AssetArchitect.RejectReason" xml:space="preserve"><value>Rejection / regeneration reason</value></data>
   <data name="AssetArchitect.Inspect" xml:space="preserve"><value>Inspect</value></data>
+  <data name="AssetArchitect.Distribution" xml:space="preserve"><value>Asset Distribution</value></data>
+  <data name="AssetArchitect.Platform" xml:space="preserve"><value>Platform</value></data>
+  <data name="AssetArchitect.LoadLatestCatalog" xml:space="preserve"><value>Load latest catalog</value></data>
+  <data name="AssetArchitect.CatalogId" xml:space="preserve"><value>Catalog ID</value></data>
+  <data name="AssetArchitect.CatalogVersion" xml:space="preserve"><value>Catalog version</value></data>
+  <data name="AssetArchitect.MinClient" xml:space="preserve"><value>Minimum client version</value></data>
+  <data name="AssetArchitect.MaxClient" xml:space="preserve"><value>Maximum client version</value></data>
+  <data name="AssetArchitect.RemoteBase" xml:space="preserve"><value>Remote base URL (optional)</value></data>
+  <data name="AssetArchitect.ConfirmPublishCatalog" xml:space="preserve"><value>Publish catalog {0} v{1} for {2}? Only explicitly published assets are included.</value></data>
+  <data name="AssetArchitect.PublishCatalog" xml:space="preserve"><value>Publish distribution catalog</value></data>
+  <data name="AssetArchitect.NoCatalog" xml:space="preserve"><value>No distribution catalog has been published for this platform.</value></data>
   <data name="Nav.WorldManager" xml:space="preserve"><value>World management</value></data>
   <data name="World.Failure" xml:space="preserve"><value>Could not verify the current state. Refresh before trying again.</value></data>
   <data name="World.Refresh" xml:space="preserve"><value>Refresh</value></data>

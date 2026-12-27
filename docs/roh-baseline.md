@@ -1656,3 +1656,59 @@ jogador antes de confirmar. Após confirmar a aprovação como administrador, o
 painel mostrou `Plano aplicado`, duas estruturas no contador e dois recibos,
 e o MongoDB confirmou o débito exato de 26 de madeira e 28 de pedra. O
 trabalhador registrou `Evaluated 1 settlement plans` no log do Site.
+
+### Distribuição de assets no painel em 27/12/2026
+
+O painel `/Manager/AssetArchitect/AssetArchitectManager` passou a expor o
+catálogo de distribuição já existente no serviço de mundo, sem upload de
+arquivos nem acesso à URL remota. `AssetArchitectAdminService` valida o JWT e
+a conta em `ROH_ASSET_ARCHITECT_ADMIN_IDS` em toda leitura e publicação;
+`AssetArchitectAdminRuntime` compartilha o mesmo banco Mongo (ou memória no
+desenvolvimento) entre a fila de assets e os catálogos de distribuição.
+
+Publicar um catálogo exige confirmação na tela e uma chamada explícita ao
+serviço. `AssetDistributionCatalogBuilder` inclui apenas descritores
+`Published`, normaliza a plataforma no ID do bundle e rejeita redistribuição
+proibida, endereço ausente ou dependências ausentes/cíclicas. O armazenamento
+`SaveCatalogAsync` agora recebe a plataforma explícita, de modo que catálogos
+vazios também ficam persistidos sob o ID normalizado correto
+(`standalone:roh-content:1`, por exemplo), em vez de cair em `standalone` por
+não haver bundle. A tela exibe ID, versão, faixa de cliente, data, bundles,
+SHA-256, tamanho e URL remota opcional.
+
+Validação executada:
+
+```bash
+export PATH="$HOME/.dotnet:$PATH"
+dotnet build src/Site/ROH.Site/ROH.Site/ROH.Site.csproj --no-restore -c Release
+dotnet publish src/Site/ROH.Site/ROH.Site/ROH.Site.csproj --no-restore --no-build -c Release -p:PublishTrimmed=false -o /tmp/roh-asset-dist/site
+bash scripts/roh-realtime-smoke.sh --restart --no-restore -c Release --filter 'FullyQualifiedName~AssetArchitectAdminServiceTests|FullyQualifiedName~AssetArchitectTests'
+bash scripts/roh-realtime-smoke.sh --restart --no-restore -c Release
+```
+
+Resultados observados:
+- Filtro `AssetArchitectAdminServiceTests|AssetArchitectTests` em Release:
+  `35/35` aprovados, `0` ignorados, nas duas fases após reiniciar PostgreSQL e
+  MongoDB de nó único com replica set.
+- Suíte completa em Release: `287/287` aprovados, `0` ignorados, antes e depois
+  do reinício dos bancos.
+- Build Release do Site concluiu com `0` erros e apenas os avisos NU1903 já
+  existentes.
+- Verificação no Firefox 162 headless via Marionette contra a publicação
+  Release, Site em `Development` e MongoDB descartável confirmou:
+  pré-renderização sem o bloco de distribuição; negação para visitante e para
+  JWT de jogador comum; carregamento administrativo com a mensagem de catálogo
+  ausente; confirmação seguida de cancelamento; publicação confirmada de um
+  catálogo rascunho vazio (`Published roh-content v1 with 0 bundle(s).`),
+  exibindo `roh-content v1`; recarga do catálogo mais recente; e limpeza da
+  tela/negação ao trocar o JWT administrativo por um de jogador antes de
+  recarregar. O MongoDB confirmou o documento
+  `standalone:roh-content:1` com `Platform: "standalone"` e
+  `CatalogVersion: 1`.
+
+Limitações: a verificação de browser publicou um catálogo vazio (sem assets
+publicados no banco descartável); a inclusão de um asset `Published` com hash,
+tamanho e URL remota foi coberta pelo teste de integração Mongo
+`AdminReviewerAndPublicationPersistInMongoAcrossRestart` e pelos testes de
+`AssetArchitectTests`. A distribuição continua sendo somente metadados; upload
+dos bundles e instalação no cliente Unity não fazem parte desta etapa.

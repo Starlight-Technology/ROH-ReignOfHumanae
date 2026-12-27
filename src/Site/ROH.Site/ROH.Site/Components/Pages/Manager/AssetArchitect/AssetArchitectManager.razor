@@ -1,5 +1,6 @@
 @page "/Manager/AssetArchitect/AssetArchitectManager"
 
+@using System.Globalization
 @using System.Text
 @using ROH.Service.World.AssetArchitect
 @using ROH.Site.Components.Custom
@@ -290,6 +291,108 @@
             </CardComponent>
         }
     }
+
+        <CardComponent Header="@_loc["AssetArchitect.Distribution"]">
+            <CoronaStack Spacing="1rem" FullWidth="true">
+                <div style="display:flex;gap:.75rem;flex-wrap:wrap;align-items:flex-end;">
+                    <MudTextField T="string"
+                                  Label="@_loc["AssetArchitect.Platform"]"
+                                  Variant="Variant.Outlined"
+                                  @bind-Value="distributionPlatform"
+                                  Style="min-width:200px;" />
+                    <MudButton Variant="Variant.Outlined"
+                               Color="Color.Primary"
+                               Disabled="@(loading || busy)"
+                               OnClick="LoadDistributionCatalogAsync">
+                        @_loc["AssetArchitect.LoadLatestCatalog"]
+                    </MudButton>
+                </div>
+
+                <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:.75rem;">
+                    <MudTextField T="string"
+                                  Label="@_loc["AssetArchitect.CatalogId"]"
+                                  Variant="Variant.Outlined"
+                                  @bind-Value="distributionCatalogId" />
+                    <MudTextField T="string"
+                                  Label="@_loc["AssetArchitect.CatalogVersion"]"
+                                  Variant="Variant.Outlined"
+                                  @bind-Value="distributionCatalogVersion" />
+                    <MudTextField T="string"
+                                  Label="@_loc["AssetArchitect.MinClient"]"
+                                  Variant="Variant.Outlined"
+                                  @bind-Value="distributionMinClient" />
+                    <MudTextField T="string"
+                                  Label="@_loc["AssetArchitect.MaxClient"]"
+                                  Variant="Variant.Outlined"
+                                  @bind-Value="distributionMaxClient" />
+                    <MudTextField T="string"
+                                  Label="@_loc["AssetArchitect.RemoteBase"]"
+                                  Variant="Variant.Outlined"
+                                  @bind-Value="distributionRemoteBaseUrl" />
+                </div>
+
+                @if (!string.IsNullOrEmpty(distributionMessage))
+                {
+                    <MudAlert Severity="Severity.Info" Dense="true">@distributionMessage</MudAlert>
+                }
+
+                @if (confirmingCatalog)
+                {
+                    <div style="display:flex;gap:.75rem;flex-wrap:wrap;align-items:center;">
+                        <strong>@_loc["AssetArchitect.ConfirmPublishCatalog", distributionCatalogId, distributionCatalogVersion, distributionPlatform]</strong>
+                        <MudButton Variant="Variant.Filled"
+                                   Color="Color.Warning"
+                                   Disabled="@busy"
+                                   OnClick="PublishDistributionCatalogAsync">
+                            @_loc["Shared.Confirm"]
+                        </MudButton>
+                        <MudButton Variant="Variant.Outlined"
+                                   Disabled="@busy"
+                                   OnClick="CancelCatalogPublication">
+                            @_loc["Shared.Cancel"]
+                        </MudButton>
+                    </div>
+                }
+                else
+                {
+                    <MudButton Variant="Variant.Filled"
+                               Color="Color.Primary"
+                               Disabled="@busy"
+                               OnClick="RequestCatalogPublication">
+                        @_loc["AssetArchitect.PublishCatalog"]
+                    </MudButton>
+                }
+
+                @if (distributionCatalog is null)
+                {
+                    <p>@_loc["AssetArchitect.NoCatalog"]</p>
+                }
+                else
+                {
+                    <p>
+                        <strong>@distributionCatalog.CatalogId</strong> v@(distributionCatalog.CatalogVersion)
+                        · client @(distributionCatalog.MinimumClientVersion)..@(distributionCatalog.MaximumClientVersion)
+                        · @distributionCatalog.PublishedUtc.ToString("u")
+                    </p>
+                    <MudTable T="AssetDistributionBundle" Items="@distributionCatalog.Bundles" Dense="true">
+                        <HeaderContent>
+                            <MudTh>Bundle</MudTh>
+                            <MudTh>Asset</MudTh>
+                            <MudTh>SHA-256</MudTh>
+                            <MudTh>Bytes</MudTh>
+                            <MudTh>Remote URL</MudTh>
+                        </HeaderContent>
+                        <RowTemplate Context="bundle">
+                            <MudTd>@bundle.BundleId</MudTd>
+                            <MudTd>@bundle.AssetId v@(bundle.AssetVersion)</MudTd>
+                            <MudTd><code>@bundle.BundleHash</code></MudTd>
+                            <MudTd>@bundle.ByteSize</MudTd>
+                            <MudTd>@(bundle.RemoteUrl ?? "-")</MudTd>
+                        </RowTemplate>
+                    </MudTable>
+                }
+            </CoronaStack>
+        </CardComponent>
     }
 </AuthorizeComponent>
 
@@ -306,6 +409,15 @@
     private string notes = "Reviewed in Asset Architect admin panel.";
     private string reason = string.Empty;
     private string statusMessage = string.Empty;
+    private string distributionPlatform = "Standalone";
+    private string distributionCatalogId = "roh-content";
+    private string distributionCatalogVersion = "1";
+    private string distributionMinClient = "1";
+    private string distributionMaxClient = "1";
+    private string distributionRemoteBaseUrl = string.Empty;
+    private string distributionMessage = string.Empty;
+    private AssetDistributionCatalog? distributionCatalog;
+    private bool confirmingCatalog;
     private bool loading = true;
     private bool busy;
     private bool accessDenied;
@@ -318,6 +430,7 @@
         {
             await _service.AuthorizeAsync();
             await LoadRequestsAsync();
+            distributionCatalog = await _service.GetLatestDistributionCatalogAsync(distributionPlatform);
         }
         catch (UnauthorizedAccessException)
         {
@@ -326,6 +439,7 @@
             selectedRequest = null;
             selectedAsset = null;
             selectedReport = null;
+            distributionCatalog = null;
             audit.Clear();
         }
         catch (Exception ex)
@@ -534,5 +648,99 @@
             await LoadRequestDetailAsync(selectedRequestId!);
             statusMessage = "Publication authorized.";
         });
+    }
+
+    private async Task LoadDistributionCatalogAsync()
+    {
+        if (loading || busy) return;
+        busy = true;
+        confirmingCatalog = false;
+        distributionMessage = string.Empty;
+        try
+        {
+            distributionCatalog = await _service.GetLatestDistributionCatalogAsync(distributionPlatform);
+            distributionMessage = distributionCatalog is null
+                ? "No distribution catalog published for this platform."
+                : $"Loaded {distributionCatalog.CatalogId} v{distributionCatalog.CatalogVersion}.";
+        }
+        catch (UnauthorizedAccessException)
+        {
+            ClearAuthorizedState();
+        }
+        catch (Exception ex)
+        {
+            distributionMessage = "Error: " + ex.Message;
+        }
+        finally
+        {
+            busy = false;
+        }
+    }
+
+    private void RequestCatalogPublication()
+    {
+        if (busy) return;
+        distributionMessage = string.Empty;
+        confirmingCatalog = true;
+    }
+
+    private void CancelCatalogPublication()
+    {
+        confirmingCatalog = false;
+    }
+
+    private async Task PublishDistributionCatalogAsync()
+    {
+        if (busy) return;
+        if (!TryParseInt(distributionCatalogVersion, out int version) ||
+            !TryParseInt(distributionMinClient, out int minimumClient) ||
+            !TryParseInt(distributionMaxClient, out int maximumClient))
+        {
+            distributionMessage = "Catalog version and client versions must be whole numbers.";
+            confirmingCatalog = false;
+            return;
+        }
+        busy = true;
+        distributionMessage = string.Empty;
+        try
+        {
+            AssetDistributionCatalog catalog = await _service.PublishDistributionCatalogAsync(
+                distributionPlatform,
+                distributionCatalogId,
+                version,
+                minimumClient,
+                maximumClient,
+                distributionRemoteBaseUrl);
+            distributionCatalog = catalog;
+            distributionMessage =
+                $"Published {catalog.CatalogId} v{catalog.CatalogVersion} with {catalog.Bundles.Count} bundle(s).";
+        }
+        catch (UnauthorizedAccessException)
+        {
+            ClearAuthorizedState();
+        }
+        catch (Exception ex)
+        {
+            distributionMessage = "Error: " + ex.Message;
+        }
+        finally
+        {
+            confirmingCatalog = false;
+            busy = false;
+        }
+    }
+
+    private static bool TryParseInt(string value, out int parsed) =>
+        int.TryParse(value, NumberStyles.Integer, CultureInfo.InvariantCulture, out parsed);
+
+    private void ClearAuthorizedState()
+    {
+        accessDenied = true;
+        requests.Clear();
+        selectedRequest = null;
+        selectedAsset = null;
+        selectedReport = null;
+        distributionCatalog = null;
+        audit.Clear();
     }
 }

@@ -1280,6 +1280,17 @@
     <value>&lt;strong&gt;O ambiente de Desenvolvimento não deve ser habilitado em aplicações implantadas.&lt;/strong&gt; Isso pode resultar na exibição de informações confidenciais de exceções para usuários finais. Para depuração local, habilite o ambiente de &lt;strong&gt;Desenvolvimento&lt;/strong&gt; definindo a variável de ambiente &lt;strong&gt;ASPNETCORE_ENVIRONMENT&lt;/strong&gt; como &lt;strong&gt;Development&lt;/strong&gt; e reiniciando o aplicativo.</value>
   </data>
   <data name="Nav.WorldManager" xml:space="preserve"><value>Gerenciamento de mundo</value></data>
+  <data name="AssetArchitect.Distribution" xml:space="preserve"><value>Distribuição de assets</value></data>
+  <data name="AssetArchitect.Platform" xml:space="preserve"><value>Plataforma</value></data>
+  <data name="AssetArchitect.LoadLatestCatalog" xml:space="preserve"><value>Carregar catálogo mais recente</value></data>
+  <data name="AssetArchitect.CatalogId" xml:space="preserve"><value>ID do catálogo</value></data>
+  <data name="AssetArchitect.CatalogVersion" xml:space="preserve"><value>Versão do catálogo</value></data>
+  <data name="AssetArchitect.MinClient" xml:space="preserve"><value>Versão mínima do cliente</value></data>
+  <data name="AssetArchitect.MaxClient" xml:space="preserve"><value>Versão máxima do cliente</value></data>
+  <data name="AssetArchitect.RemoteBase" xml:space="preserve"><value>URL base remota (opcional)</value></data>
+  <data name="AssetArchitect.ConfirmPublishCatalog" xml:space="preserve"><value>Publicar o catálogo {0} v{1} para {2}? Apenas assets publicados explicitamente são incluídos.</value></data>
+  <data name="AssetArchitect.PublishCatalog" xml:space="preserve"><value>Publicar catálogo de distribuição</value></data>
+  <data name="AssetArchitect.NoCatalog" xml:space="preserve"><value>Nenhum catálogo de distribuição foi publicado para esta plataforma.</value></data>
   <data name="World.Failure" xml:space="preserve"><value>Não foi possível verificar o estado atual. Atualize antes de tentar de novo.</value></data>
   <data name="World.Refresh" xml:space="preserve"><value>Atualizar</value></data>
   <data name="World.Scope" xml:space="preserve"><value>Mundo e versão base</value></data>

@@ -1043,7 +1043,7 @@ public sealed class AssetArchitectTests
         Assert.Contains(catalog.Bundles, b => b.AssetId == placeholder.AssetId && b.IsPlaceholder);
 
         var distribution = new AssetDistributionService(system, distributionStore, clock);
-        await distributionStore.SaveCatalogAsync(catalog, Token);
+        await distributionStore.SaveCatalogAsync("Windows64", catalog, Token);
 
         // Compatible client with empty cache plans download with dependencies first.
         AssetDistributionPlan download = AssetDistributionPlanner.PlanInstall(catalog,
@@ -1098,7 +1098,7 @@ public sealed class AssetArchitectTests
         Assert.False(offline.CanInstall);
 
         // Distribution store persistence.
-        await distributionStore.SaveCatalogAsync(placeholderCatalog, Token);
+        await distributionStore.SaveCatalogAsync("Windows64", placeholderCatalog, Token);
         AssetDistributionCatalog? latest = await distributionStore.GetLatestCatalogAsync("windows64", Token);
         Assert.Equal("roh-content-placeholder", latest!.CatalogId);
         await distributionStore.SaveCacheEntryAsync("Windows64",
@@ -1418,7 +1418,7 @@ public sealed class AssetArchitectTests
         AssetDistributionCatalog catalog = AssetDistributionCatalogBuilder.Build(
             [asset with { PublicationStatus = AssetPublicationStatus.Published }],
             "Windows64", "mongo-content", 1, 1, 5, clock.GetUtcNow().UtcDateTime);
-        await distributionStore.SaveCatalogAsync(catalog, token);
+        await distributionStore.SaveCatalogAsync("Windows64", catalog, token);
         AssetDistributionCatalog? storedCatalog = await distributionStore.GetLatestCatalogAsync("Windows64", token);
         Assert.NotNull(storedCatalog);
         Assert.Single(storedCatalog!.Bundles);

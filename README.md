@@ -59,8 +59,9 @@ The Asset Architect panel manages assets separately.
 1. Set `ROH_ASSET_ARCHITECT_ADMIN_IDS` to a comma-separated list of authorized account GUIDs before starting the Site. An empty list denies access.
 2. Sign in with a listed account and open `/Manager/AssetArchitect/AssetArchitectManager`.
 3. Choose **Process pending** to process up to ten requests. Review generated assets and authorize publication separately.
+4. In **Asset Distribution**, enter a platform and load the latest catalog. Publishing requires confirmation. A catalog includes only assets whose publication status is `Published`, normalizes the platform name, records each bundle's SHA-256 hash, byte size and optional remote URL, and rejects published assets that disallow redistribution or have missing/cyclic dependencies. The server records the catalog metadata only; it does not upload bundle files or contact the remote URL.
 
-Compose stores the queue in MongoDB (`ROHWorld`). When running the Site separately, configure `ROH_MONGO_WORLD_CONNECTION_STRING` for persistence. The Site falls back to `ROH_MONGO_PLAYER_CONNECTION_STRING` when the world setting is absent and to in-memory storage when neither is configured.
+Compose stores the queue and distribution catalogs in MongoDB (`ROHWorld`). When running the Site separately, configure `ROH_MONGO_WORLD_CONNECTION_STRING` for persistence. The Site falls back to `ROH_MONGO_PLAYER_CONNECTION_STRING` when the world setting is absent and to in-memory storage when neither is configured.
 
 ### Unity (IL2CPP, .NET Standard 2.1)
 

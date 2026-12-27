@@ -16,26 +16,40 @@ public sealed class AssetArchitectAdminRuntime
     private bool _initialized;
 
     public AssetArchitectSystem System { get; }
+    public AssetDistributionService Distribution { get; }
 
     public AssetArchitectAdminRuntime()
-        : this(new AssetArchitectSystem(CreateStore()))
+        : this(CreateStores())
+    {
+    }
+
+    private AssetArchitectAdminRuntime((IAssetArchitectStore Architect, IAssetDistributionStore Distribution) stores)
+        : this(new AssetArchitectSystem(stores.Architect), stores.Distribution)
     {
     }
 
     public AssetArchitectAdminRuntime(AssetArchitectSystem system)
+        : this(system, new InMemoryAssetDistributionStore())
     {
-        System = system ?? throw new ArgumentNullException(nameof(system));
     }
 
-    private static IAssetArchitectStore CreateStore()
+    public AssetArchitectAdminRuntime(AssetArchitectSystem system, IAssetDistributionStore distributionStore)
+    {
+        System = system ?? throw new ArgumentNullException(nameof(system));
+        if (distributionStore is null) throw new ArgumentNullException(nameof(distributionStore));
+        Distribution = new AssetDistributionService(system, distributionStore);
+    }
+
+    private static (IAssetArchitectStore Architect, IAssetDistributionStore Distribution) CreateStores()
     {
         string? connectionString = Environment.GetEnvironmentVariable("ROH_MONGO_WORLD_CONNECTION_STRING")
             ?? Environment.GetEnvironmentVariable("ROH_MONGO_PLAYER_CONNECTION_STRING");
         if (string.IsNullOrWhiteSpace(connectionString))
-            return new InMemoryAssetArchitectStore();
+            return (new InMemoryAssetArchitectStore(), new InMemoryAssetDistributionStore());
         string database = Environment.GetEnvironmentVariable("ROH_MONGO_WORLD_DATABASE") ?? "ROHWorld";
         MongoClient client = new(connectionString);
-        return new MongoAssetArchitectStore(client.GetDatabase(database));
+        MongoDB.Driver.IMongoDatabase db = client.GetDatabase(database);
+        return (new MongoAssetArchitectStore(db), new MongoAssetDistributionStore(db));
     }
 
     public async Task EnsureInitializedAsync(CancellationToken token)

@@ -250,7 +250,7 @@ public static class AssetDistributionPlanner
 
 public interface IAssetDistributionStore
 {
-    Task SaveCatalogAsync(AssetDistributionCatalog catalog, CancellationToken token);
+    Task SaveCatalogAsync(string platform, AssetDistributionCatalog catalog, CancellationToken token);
     Task<AssetDistributionCatalog?> GetLatestCatalogAsync(string platform, CancellationToken token);
     Task SaveCacheEntryAsync(string platform, AssetDistributionCacheEntry entry, CancellationToken token);
     Task<IReadOnlyList<AssetDistributionCacheEntry>> ListCacheEntriesAsync(string platform, CancellationToken token);
@@ -266,14 +266,17 @@ public sealed class InMemoryAssetDistributionStore : IAssetDistributionStore
         DateTime PublishedUtc, string PayloadJson);
     private sealed record DistributionCacheDoc(string BundleId, string Platform, string PayloadJson);
 
-    public Task SaveCatalogAsync(AssetDistributionCatalog catalog, CancellationToken token)
+    public Task SaveCatalogAsync(string platform, AssetDistributionCatalog catalog, CancellationToken token)
     {
         token.ThrowIfCancellationRequested();
+        if (string.IsNullOrWhiteSpace(platform))
+            throw new ArgumentException("A platform is required.", nameof(platform));
+        string normalized = AssetSemanticNormalizer.Token(platform, "standalone");
         lock (_gate)
         {
-            _catalogs.RemoveAll(c => c.CatalogId == catalog.CatalogId && c.CatalogVersion == catalog.CatalogVersion);
-            string platform = catalog.Bundles.FirstOrDefault()?.Platform ?? "standalone";
-            _catalogs.Add(new DistributionCatalogDoc(AssetSemanticNormalizer.Token(platform),
+            _catalogs.RemoveAll(c => c.Platform == normalized &&
+                c.CatalogId == catalog.CatalogId && c.CatalogVersion == catalog.CatalogVersion);
+            _catalogs.Add(new DistributionCatalogDoc(normalized,
                 catalog.CatalogId, catalog.CatalogVersion, catalog.PublishedUtc,
                 AssetArchitectJson.Serialize(catalog)));
         }
@@ -342,12 +345,14 @@ public sealed class MongoAssetDistributionStore : IAssetDistributionStore
             .WithWriteConcern(WriteConcern.WMajority);
     }
 
-    public async Task SaveCatalogAsync(AssetDistributionCatalog catalog, CancellationToken token)
+    public async Task SaveCatalogAsync(string platform, AssetDistributionCatalog catalog, CancellationToken token)
     {
         token.ThrowIfCancellationRequested();
-        string platform = AssetSemanticNormalizer.Token(catalog.Bundles.FirstOrDefault()?.Platform, "standalone");
-        string id = platform + ":" + catalog.CatalogId + ":" + catalog.CatalogVersion;
-        CatalogDoc doc = new(id, platform, catalog.CatalogId, catalog.CatalogVersion, catalog.PublishedUtc,
+        if (string.IsNullOrWhiteSpace(platform))
+            throw new ArgumentException("A platform is required.", nameof(platform));
+        string normalizedPlatform = AssetSemanticNormalizer.Token(platform, "standalone");
+        string id = normalizedPlatform + ":" + catalog.CatalogId + ":" + catalog.CatalogVersion;
+        CatalogDoc doc = new(id, normalizedPlatform, catalog.CatalogId, catalog.CatalogVersion, catalog.PublishedUtc,
             AssetArchitectJson.Serialize(catalog));
         await _catalogs.ReplaceOneAsync(c => c.Id == id, doc, new ReplaceOptions { IsUpsert = true }, token)
             .ConfigureAwait(false);
@@ -416,7 +421,7 @@ public sealed class AssetDistributionService
         AssetDistributionCatalog catalog = AssetDistributionCatalogBuilder.Build(
             _system.Catalog.All, platform, catalogId, catalogVersion, minimumClientVersion, maximumClientVersion,
             _clock.GetUtcNow().UtcDateTime, remoteBaseUrl);
-        await _store.SaveCatalogAsync(catalog, token).ConfigureAwait(false);
+        await _store.SaveCatalogAsync(platform, catalog, token).ConfigureAwait(false);
         return catalog;
     }
 

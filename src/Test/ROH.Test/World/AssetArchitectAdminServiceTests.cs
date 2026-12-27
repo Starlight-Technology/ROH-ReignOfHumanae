@@ -210,6 +210,9 @@ public sealed class AssetArchitectAdminServiceTests
             await Assert.ThrowsAsync<UnauthorizedAccessException>(() => service.ApproveRequestAsync(pending.RequestId, "x"));
             await Assert.ThrowsAsync<UnauthorizedAccessException>(() => service.RejectRequestAsync(pending.RequestId, "x"));
             await Assert.ThrowsAsync<UnauthorizedAccessException>(() => service.AuthorizePublicationAsync("asset", "v1"));
+            await Assert.ThrowsAsync<UnauthorizedAccessException>(() => service.GetLatestDistributionCatalogAsync("Windows64"));
+            await Assert.ThrowsAsync<UnauthorizedAccessException>(() => service.PublishDistributionCatalogAsync(
+                "Windows64", "catalog", 1, 1, 5, null));
         }
 
         AssetRequest? reloaded = await system.GetRequestAsync(pending.RequestId, Token);
@@ -273,6 +276,52 @@ public sealed class AssetArchitectAdminServiceTests
     }
 
     [Fact]
+    public async Task DistributionCatalogRequiresAdminAndIncludesOnlyExplicitlyPublishedAssets()
+    {
+        (AssetArchitectSystem system, AssetArchitectAdminRuntime runtime, AssetArchitectAdminService service,
+            FakeAuthenticationStateProvider auth, Guid adminId, Guid demonId) = CreateService();
+        await Assert.ThrowsAsync<UnauthorizedAccessException>(() => service.GetLatestDistributionCatalogAsync("Windows64"));
+        await Assert.ThrowsAsync<UnauthorizedAccessException>(() => service.PublishDistributionCatalogAsync(
+            "Windows64", "roh-content", 1, 1, 5, null));
+
+        auth.Token = CreateToken(adminId);
+        Assert.Null(await service.GetLatestDistributionCatalogAsync("Windows64"));
+        AssetRequest pending = await QueueRequestAsync(system, demonId, "catalog-flow");
+        Assert.Equal(1, await service.ProcessPendingRequestsAsync(10));
+        await service.ApproveRequestAsync(pending.RequestId, "Approved but not published");
+        AssetRequest awaiting = (await service.GetRequestAsync(pending.RequestId))!;
+
+        AssetDistributionCatalog draft = await service.PublishDistributionCatalogAsync(
+            "Windows64", "roh-content", 1, 1, 5, "https://cdn.example/assets/");
+        Assert.Empty(draft.Bundles);
+        AssetDistributionCatalog? reloadedDraft = await service.GetLatestDistributionCatalogAsync("Windows64");
+        Assert.NotNull(reloadedDraft);
+        Assert.Equal(1, reloadedDraft!.CatalogVersion);
+        Assert.Empty(reloadedDraft.Bundles);
+        Assert.Null(await service.GetLatestDistributionCatalogAsync("LinuxServer"));
+
+        AssetDescriptor published = await service.AuthorizePublicationAsync(
+            awaiting.ResultAssetId!, awaiting.ResultAssetVersion!);
+        AssetDistributionCatalog catalog = await service.PublishDistributionCatalogAsync(
+            "Windows64", "roh-content", 2, 1, 5, "https://cdn.example/assets/");
+        AssetDistributionBundle bundle = Assert.Single(catalog.Bundles);
+        Assert.Equal(published.AssetId, bundle.AssetId);
+        Assert.Equal(published.Version, bundle.AssetVersion);
+        Assert.Equal("https://cdn.example/assets/" + bundle.BundleId + ".bundle", bundle.RemoteUrl);
+        Assert.True(bundle.ByteSize > 0);
+        Assert.NotEmpty(bundle.BundleHash);
+
+        AssetDistributionCatalog? latest = await service.GetLatestDistributionCatalogAsync("windows64");
+        Assert.Equal(2, latest!.CatalogVersion);
+
+        auth.Token = CreateToken(Guid.NewGuid());
+        await Assert.ThrowsAsync<UnauthorizedAccessException>(() => service.PublishDistributionCatalogAsync(
+            "Windows64", "roh-content", 3, 1, 5, null));
+        auth.Token = CreateToken(adminId);
+        Assert.Equal(2, (await service.GetLatestDistributionCatalogAsync("Windows64"))!.CatalogVersion);
+    }
+
+    [Fact]
     public async Task RuntimeInitializesOnceRecoversInterruptedRequestsAndRetriesAfterTransientFailure()
     {
         var inner = new InMemoryAssetArchitectStore();
@@ -322,7 +371,8 @@ public sealed class AssetArchitectAdminServiceTests
             AssetRequest approved = await service.ApproveRequestAsync(pending.RequestId, "Mongo review", token);
             Assert.Equal(AssetRequestStatus.Approved, approved.Status);
 
-            var restartedRuntime = new AssetArchitectAdminRuntime(new AssetArchitectSystem(store, clock: clock));
+            var restartedRuntime = new AssetArchitectAdminRuntime(
+                new AssetArchitectSystem(store, clock: clock), new MongoAssetDistributionStore(db));
             var restartedService = new AssetArchitectAdminService(restartedRuntime, auth,
                 new AssetArchitectAdminAccess(new AssetArchitectAdminPolicy([adminId]), Key));
             AssetRequest reloaded = (await restartedService.GetRequestAsync(pending.RequestId, token))!;
@@ -338,6 +388,19 @@ public sealed class AssetArchitectAdminServiceTests
             Assert.Equal(AssetPublicationStatus.Published, published.PublicationStatus);
             AssetRequest publishedRequest = (await restartedService.GetRequestAsync(pending.RequestId, token))!;
             Assert.Equal(AssetRequestStatus.Published, publishedRequest.Status);
+
+            AssetDistributionCatalog catalog = await restartedService.PublishDistributionCatalogAsync(
+                "Windows64", "mongo-content", 1, 1, 5, "https://cdn.example/assets/", token);
+            AssetDistributionBundle bundle = Assert.Single(catalog.Bundles);
+            Assert.Equal(asset.AssetId, bundle.AssetId);
+            var catalogRuntime = new AssetArchitectAdminRuntime(
+                new AssetArchitectSystem(store, clock: clock), new MongoAssetDistributionStore(db));
+            var catalogService = new AssetArchitectAdminService(catalogRuntime, auth,
+                new AssetArchitectAdminAccess(new AssetArchitectAdminPolicy([adminId]), Key));
+            AssetDistributionCatalog? reloadedCatalog = await catalogService.GetLatestDistributionCatalogAsync("Windows64", token);
+            Assert.NotNull(reloadedCatalog);
+            Assert.Equal(1, reloadedCatalog!.CatalogVersion);
+            Assert.Equal(bundle.BundleId, Assert.Single(reloadedCatalog.Bundles).BundleId);
         }
         finally
         {
