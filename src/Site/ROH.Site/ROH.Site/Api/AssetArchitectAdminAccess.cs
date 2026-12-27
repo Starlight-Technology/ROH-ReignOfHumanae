@@ -11,6 +11,7 @@ namespace ROH.Site.Api;
 /// </summary>
 public sealed class AssetArchitectAdminAccess
 {
+    internal const string DevelopmentTokenKey = "thisisaverysecurekeywith32charslong!";
     private readonly AssetArchitectAdminPolicy _policy;
     private readonly string _tokenKey;
 
@@ -18,7 +19,7 @@ public sealed class AssetArchitectAdminAccess
         : this(
             AssetArchitectAdminPolicy.FromConfiguration(
                 Environment.GetEnvironmentVariable("ROH_ASSET_ARCHITECT_ADMIN_IDS")),
-            Environment.GetEnvironmentVariable("ROH_KEY_TOKEN") ?? "thisisaverysecurekeywith32charslong!")
+            Environment.GetEnvironmentVariable("ROH_KEY_TOKEN") ?? DevelopmentTokenKey)
     {
     }
 

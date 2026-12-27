@@ -511,4 +511,33 @@
   <data name="AssetArchitect.ApproveNotes" xml:space="preserve"><value>Approval notes</value></data>
   <data name="AssetArchitect.RejectReason" xml:space="preserve"><value>Rejection / regeneration reason</value></data>
   <data name="AssetArchitect.Inspect" xml:space="preserve"><value>Inspect</value></data>
+  <data name="Nav.WorldManager" xml:space="preserve"><value>World management</value></data>
+  <data name="World.Failure" xml:space="preserve"><value>Could not verify the current state. Refresh before trying again.</value></data>
+  <data name="World.Refresh" xml:space="preserve"><value>Refresh</value></data>
+  <data name="World.Scope" xml:space="preserve"><value>World and base version</value></data>
+  <data name="World.Unconfigured" xml:space="preserve"><value>Configure ROH_MONGO_WORLD_CONNECTION_STRING on the Site to load persisted worlds.</value></data>
+  <data name="World.Empty" xml:space="preserve"><value>No persisted worlds found in this database.</value></data>
+  <data name="World.Truncated" xml:space="preserve"><value>Showing the first {0} world versions.</value></data>
+  <data name="World.Chunks" xml:space="preserve"><value>Saved chunks</value></data>
+  <data name="World.Terrain" xml:space="preserve"><value>Terrain revisions</value></data>
+  <data name="World.Claims" xml:space="preserve"><value>Territories</value></data>
+  <data name="World.Structures" xml:space="preserve"><value>Active structures</value></data>
+  <data name="World.Settlements" xml:space="preserve"><value>Settlements</value></data>
+  <data name="World.Simulation" xml:space="preserve"><value>Settlement simulation</value></data>
+  <data name="World.Hint" xml:space="preserve"><value>Pausing blocks new cycles. A cycle in progress can finish. Resuming allows future cycles without starting one.</value></data>
+  <data name="World.Paused" xml:space="preserve"><value>Paused</value></data>
+  <data name="World.Enabled" xml:space="preserve"><value>Enabled</value></data>
+  <data name="World.Totals" xml:space="preserve"><value>Last cycle {0} · Workers {1} · Wood {2} · Stone {3} · Repairs {4}</value></data>
+  <data name="World.Modified" xml:space="preserve"><value>Last change on {0} by {1}</value></data>
+  <data name="World.ConfirmResume" xml:space="preserve"><value>Resume simulation for {0}?</value></data>
+  <data name="World.ConfirmPause" xml:space="preserve"><value>Pause simulation for {0}?</value></data>
+  <data name="World.Resume" xml:space="preserve"><value>Resume</value></data>
+  <data name="World.Pause" xml:space="preserve"><value>Pause</value></data>
+  <data name="World.NoSettlements" xml:space="preserve"><value>No settlements on this page.</value></data>
+  <data name="World.Previous" xml:space="preserve"><value>Previous</value></data>
+  <data name="World.Next" xml:space="preserve"><value>Next</value></data>
+  <data name="World.Audit" xml:space="preserve"><value>Last 10 construction records</value></data>
+  <data name="World.NoAudit" xml:space="preserve"><value>No construction records found.</value></data>
+  <data name="World.Saved" xml:space="preserve"><value>Simulation setting saved.</value></data>
+  <data name="World.Conflict" xml:space="preserve"><value>The settlement changed. Check the updated state before trying again.</value></data>
 </root>

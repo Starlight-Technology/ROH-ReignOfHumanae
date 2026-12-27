@@ -1,0 +1,248 @@
+@page "/Manager/World/WorldManager"
+@using ROH.Service.World.Simulation
+@using ROH.Service.World.State
+@using ROH.Site.Api
+@using ROH.Site.Components.Custom
+@using ROH.Site.Interfaces.Helpers
+@implements IDisposable
+@inject ICustomAuthenticationStateProvider Authentication
+@inject WorldAdminService Service
+@inject IStringLocalizer<SharedResource> L
+@inject ILogger<WorldManager> Logger
+
+@if (denied)
+{
+    <CardComponent Header="@L["Shared.AccessDenied"]">
+        <p>@L["Shared.NotAuthorized"]</p>
+    </CardComponent>
+}
+else if (error)
+{
+    <div role="alert">@L["World.Failure"] <button @onclick="RefreshAsync">@L["World.Refresh"]</button></div>
+}
+else if (!loaded)
+{
+    <MudProgressLinear Indeterminate="true" Color="Color.Primary" />
+}
+else
+{
+    <CardComponent Header="@L["Nav.WorldManager"]">
+        <section class="world" aria-busy="@busy">
+            <div class="toolbar">
+                @if (selected is not null)
+                {
+                    <label for="scope">@L["World.Scope"]</label>
+                    <select id="scope" disabled="@busy" value="@Array.IndexOf(worlds!, selected)" @onchange="SelectAsync">
+                        @for (int i = 0; i < worlds!.Length; i++)
+                        {
+                            var scope = worlds[i].Scope;
+                            <option value="@i">@($"{scope.WorldId} · v{scope.BaseVersion}")</option>
+                        }
+                    </select>
+                }
+                <button @onclick="RefreshAsync" disabled="@busy">@L["World.Refresh"]</button>
+            </div>
+            @if (worlds is null)
+            {
+                <p>@L["World.Unconfigured"]</p>
+            }
+            else if (selected is null)
+            {
+                <p>@L["World.Empty"]</p>
+            }
+            else if (details is not null)
+            {
+                @if (truncated)
+                {
+                    <p>@L["World.Truncated", MongoWorldOverview.Limit]</p>
+                }
+                <dl>
+                    <div><dt>@L["World.Chunks"]</dt><dd>@selected.Chunks</dd></div>
+                    <div><dt>@L["World.Terrain"]</dt><dd>@selected.TerrainRevisions</dd></div>
+                    <div><dt>@L["World.Claims"]</dt><dd>@selected.Claims</dd></div>
+                    <div><dt>@L["World.Structures"]</dt><dd>@selected.Structures</dd></div>
+                    <div><dt>@L["World.Settlements"]</dt><dd>@selected.Settlements</dd></div>
+                </dl>
+                <h2>@L["World.Simulation"]</h2>
+                <p>@L["World.Hint"]</p>
+                @if (message is not null)
+                {
+                    <p class="notice" role="status">@L[message]</p>
+                }
+                @foreach (var row in details.Settlements)
+                {
+                    bool paused = row.Control?.Paused == true;
+                    <article @key="row.SettlementId">
+                        <div>
+                            <strong>@row.SettlementId</strong>
+                            <span class="@(paused ? "paused" : "enabled")">@L[paused ? "World.Paused" : "World.Enabled"]</span>
+                            <p>@row.Culture · @row.ClaimId · Chunk (@row.ChunkX, @row.ChunkZ)</p>
+                            <p>@L["World.Totals", row.LastProcessedTick, row.WorkerCount, row.TotalWoodGathered, row.TotalStoneGathered, row.TotalRepairsApplied]</p>
+                            @if (row.Control is { } control)
+                            {
+                                <small>@L["World.Modified", control.ChangedUtc.ToString("u"), control.ChangedBy]</small>
+                            }
+                        </div>
+                        @if (pending == row)
+                        {
+                            <div class="confirm">
+                                <strong>@L[paused ? "World.ConfirmResume" : "World.ConfirmPause", row.SettlementId]</strong>
+                                <button disabled="@busy" @onclick="ConfirmAsync">@L["Shared.Confirm"]</button>
+                                <button disabled="@busy" @onclick="() => pending = null">@L["Shared.Cancel"]</button>
+                            </div>
+                        }
+                        else
+                        {
+                            <button disabled="@busy" @onclick="() => RequestConfirmation(row)">@L[paused ? "World.Resume" : "World.Pause"]</button>
+                        }
+                    </article>
+                }
+                @if (details.Settlements.Count == 0)
+                {
+                    <p>@L["World.NoSettlements"]</p>
+                }
+                @if (cursors.Count > 0 || details.HasMore)
+                {
+                    <div class="toolbar">
+                        <button disabled="@(busy || cursors.Count == 0)" @onclick="() => PageAsync(false)">@L["World.Previous"]</button>
+                        <button disabled="@(busy || !details.HasMore)" @onclick="() => PageAsync(true)">@L["World.Next"]</button>
+                    </div>
+                }
+                <h2>@L["World.Audit"]</h2>
+                @if (details.RecentChanges.Count == 0)
+                {
+                    <p>@L["World.NoAudit"]</p>
+                }
+                @foreach (var receipt in details.RecentChanges)
+                {
+                    <article>
+                        <div>
+                            <strong>@receipt.CommandType · @receipt.StructureId</strong>
+                            <p>@receipt.ActorRole · @receipt.ActorId</p>
+                        </div>
+                        <div>@receipt.Status · @receipt.CreatedUtc.ToString("u")</div>
+                    </article>
+                }
+            }
+        </section>
+    </CardComponent>
+}
+
+@code {
+    private readonly CancellationTokenSource lifetime = new();
+    private readonly Stack<string?> cursors = new();
+    private WorldSummary[]? worlds;
+    private WorldSummary? selected;
+    private WorldDetails? details;
+    private SettlementState? pending;
+    private string? message, after;
+    private bool busy, denied, error, loaded, truncated;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender) return;
+        Authentication.Initialize();
+        await RefreshAsync();
+        StateHasChanged();
+    }
+
+    private Task RefreshAsync() => RunAsync(async token =>
+    {
+        var inventory = await Service.ListAsync(token);
+        truncated = inventory?.Count > MongoWorldOverview.Limit;
+        worlds = inventory?.Take(MongoWorldOverview.Limit).ToArray();
+        selected = worlds?.FirstOrDefault(w => w.Scope == selected?.Scope) ?? worlds?.FirstOrDefault();
+        await FirstPageAsync(token);
+        loaded = true;
+    });
+
+    private Task SelectAsync(ChangeEventArgs args) => RunAsync(async token =>
+    {
+        if (int.TryParse(args.Value?.ToString(), out int i) && i >= 0 && i < worlds!.Length)
+        {
+            selected = worlds[i];
+            await FirstPageAsync(token);
+        }
+    });
+
+    private async Task FirstPageAsync(CancellationToken token)
+    {
+        cursors.Clear();
+        after = null;
+        details = null;
+        details = selected is null ? null : await Service.ReadAsync(selected.Scope, after, token);
+    }
+
+    private Task PageAsync(bool forward) => RunAsync(async token =>
+    {
+        if (forward && details!.HasMore)
+        {
+            cursors.Push(after);
+            after = details.Settlements.Last().SettlementId;
+        }
+        else if (!forward && cursors.Count > 0)
+            after = cursors.Pop();
+        details = await Service.ReadAsync(selected!.Scope, after, token);
+    });
+
+    private void RequestConfirmation(SettlementState row)
+    {
+        if (busy) return;
+        pending = row;
+        message = null;
+    }
+
+    private Task ConfirmAsync()
+    {
+        var row = pending;
+        if (row is null) return Task.CompletedTask;
+        return RunAsync(async token =>
+        {
+            bool changed = await Service.SetPausedAsync(row, row.Control?.Paused != true, token);
+            details = await Service.ReadAsync(selected!.Scope, after, token);
+            message = changed ? "World.Saved" : "World.Conflict";
+        });
+    }
+
+    private async Task RunAsync(Func<CancellationToken, Task> action)
+    {
+        if (busy || denied) return;
+        busy = true;
+        pending = null;
+        message = null;
+        using var deadline = CancellationTokenSource.CreateLinkedTokenSource(lifetime.Token);
+        deadline.CancelAfter(TimeSpan.FromSeconds(15));
+        try
+        {
+            await action(deadline.Token);
+            error = false;
+        }
+        catch (UnauthorizedAccessException)
+        {
+            denied = true;
+        }
+        catch (OperationCanceledException) when (lifetime.IsCancellationRequested) { }
+        catch (Exception ex)
+        {
+            Logger.LogWarning("World administration failed ({ErrorType})", ex.GetType().Name);
+            error = true;
+        }
+        finally
+        {
+            if (denied || error)
+            {
+                worlds = null;
+                selected = null;
+                details = null;
+                cursors.Clear();
+            }
+            busy = false;
+        }
+    }
+
+    public void Dispose()
+    {
+        lifetime.Cancel();
+        lifetime.Dispose();
+    }
+}

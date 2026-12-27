@@ -3,6 +3,7 @@
 @using ROH.Site.Resources
 @implements IDisposable
 @inherits LayoutComponentBase
+@inject ROH.Site.Api.WorldAdminAccess WorldAccess
 @inject DrawerState DrawerState
 @inject ICustomAuthenticationStateProvider CustomAuthStateProvider
 @inject NavigationManager Nav
@@ -43,6 +44,8 @@
 </div>
 
 @code {
+    private string? checkedUri;
+    private bool IsWorldAdmin { get; set; }
     private bool IsAuthorized { get; set; }
 
     private IReadOnlyList<CoronaNavItem> NavigationItems =>
@@ -51,6 +54,9 @@
         IsAuthorized
             ? new CoronaNavItem { Text = _loc["Nav.Manager"], Url = "/Manager/Version/VersionManager" }
             : new CoronaNavItem { Text = _loc["Nav.Login"], Url = "/login" },
+        .. (IsWorldAdmin
+            ? new[] { new CoronaNavItem { Text = _loc["Nav.WorldManager"], Url = "/Manager/World/WorldManager" } }
+            : Array.Empty<CoronaNavItem>()),
         new CoronaNavItem { Text = _loc["Nav.Crafting"], Url = "/crafting" },
         new CoronaNavItem { Text = _loc["Nav.Lore"], Url = "/lore" },
         new CoronaNavItem { Text = _loc["Nav.MagicSkills"], Url = "/magic-skills" },
@@ -87,11 +93,13 @@
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
         if (firstRender)
-        {
             CustomAuthStateProvider.Initialize();
-            IsAuthorized = !string.IsNullOrWhiteSpace(await CustomAuthStateProvider.GetToken());
-            StateHasChanged();
-        }
+        if (checkedUri == Nav.Uri) return;
+        checkedUri = Nav.Uri;
+        string jwt = await CustomAuthStateProvider.GetToken();
+        IsAuthorized = !string.IsNullOrWhiteSpace(jwt);
+        IsWorldAdmin = WorldAccess.Authenticate(jwt).HasValue;
+        StateHasChanged();
     }
 
     private void HandleDrawerChanged()

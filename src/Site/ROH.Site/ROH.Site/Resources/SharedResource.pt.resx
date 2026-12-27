@@ -1279,4 +1279,33 @@
   <data name="Error.DevelopmentWarning" xml:space="preserve">
     <value>&lt;strong&gt;O ambiente de Desenvolvimento não deve ser habilitado em aplicações implantadas.&lt;/strong&gt; Isso pode resultar na exibição de informações confidenciais de exceções para usuários finais. Para depuração local, habilite o ambiente de &lt;strong&gt;Desenvolvimento&lt;/strong&gt; definindo a variável de ambiente &lt;strong&gt;ASPNETCORE_ENVIRONMENT&lt;/strong&gt; como &lt;strong&gt;Development&lt;/strong&gt; e reiniciando o aplicativo.</value>
   </data>
+  <data name="Nav.WorldManager" xml:space="preserve"><value>Gerenciamento de mundo</value></data>
+  <data name="World.Failure" xml:space="preserve"><value>Não foi possível verificar o estado atual. Atualize antes de tentar de novo.</value></data>
+  <data name="World.Refresh" xml:space="preserve"><value>Atualizar</value></data>
+  <data name="World.Scope" xml:space="preserve"><value>Mundo e versão base</value></data>
+  <data name="World.Unconfigured" xml:space="preserve"><value>Configure ROH_MONGO_WORLD_CONNECTION_STRING no Site para carregar os mundos persistidos.</value></data>
+  <data name="World.Empty" xml:space="preserve"><value>Nenhum mundo persistido neste banco de dados.</value></data>
+  <data name="World.Truncated" xml:space="preserve"><value>Exibindo as primeiras {0} versões de mundo.</value></data>
+  <data name="World.Chunks" xml:space="preserve"><value>Chunks salvos</value></data>
+  <data name="World.Terrain" xml:space="preserve"><value>Revisões de terreno</value></data>
+  <data name="World.Claims" xml:space="preserve"><value>Territórios</value></data>
+  <data name="World.Structures" xml:space="preserve"><value>Construções ativas</value></data>
+  <data name="World.Settlements" xml:space="preserve"><value>Assentamentos</value></data>
+  <data name="World.Simulation" xml:space="preserve"><value>Simulação dos assentamentos</value></data>
+  <data name="World.Hint" xml:space="preserve"><value>A pausa bloqueia novos ciclos. O ciclo em andamento pode terminar. Retomar libera ciclos futuros sem iniciar um ciclo.</value></data>
+  <data name="World.Paused" xml:space="preserve"><value>Em pausa</value></data>
+  <data name="World.Enabled" xml:space="preserve"><value>Habilitado</value></data>
+  <data name="World.Totals" xml:space="preserve"><value>Último ciclo {0} · Trabalhadores {1} · Madeira {2} · Pedra {3} · Reparos {4}</value></data>
+  <data name="World.Modified" xml:space="preserve"><value>Última alteração em {0} por {1}</value></data>
+  <data name="World.ConfirmResume" xml:space="preserve"><value>Retomar a simulação de {0}?</value></data>
+  <data name="World.ConfirmPause" xml:space="preserve"><value>Pausar a simulação de {0}?</value></data>
+  <data name="World.Resume" xml:space="preserve"><value>Retomar</value></data>
+  <data name="World.Pause" xml:space="preserve"><value>Pausar</value></data>
+  <data name="World.NoSettlements" xml:space="preserve"><value>Nenhum assentamento nesta página.</value></data>
+  <data name="World.Previous" xml:space="preserve"><value>Anterior</value></data>
+  <data name="World.Next" xml:space="preserve"><value>Próxima</value></data>
+  <data name="World.Audit" xml:space="preserve"><value>Últimos 10 registros de construção</value></data>
+  <data name="World.NoAudit" xml:space="preserve"><value>Nenhum registro de construção.</value></data>
+  <data name="World.Saved" xml:space="preserve"><value>Configuração da simulação salva.</value></data>
+  <data name="World.Conflict" xml:space="preserve"><value>O assentamento mudou. Confira o estado atualizado antes de tentar de novo.</value></data>
 </root>

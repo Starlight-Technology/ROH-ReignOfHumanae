@@ -1557,3 +1557,56 @@ avisos NU1902/NU1903. O filtro passou em 9 testes e ignorou 1 sem MongoDB.
 O smoke executou os 276 testes em Release nas duas fases com zero falhas
 e zero ignorados, incluindo o cenário de dois clientes e a repetição após
 reinício do PostgreSQL e do MongoDB.
+
+## ROH-014 / ROH-016 — Painel de gerenciamento de mundo (2026-12-27)
+
+O Site oferece `/Manager/World/WorldManager` em português e inglês. O menu e
+o serviço verificam o JWT e a lista independente de contas em
+`ROH_WORLD_ADMIN_IDS`. A lista vazia e a chave pública de desenvolvimento
+impedem o acesso. A configuração está em [README.md](../README.md#world-administration).
+
+A visão cobre até 100 pares de mundo e versão base com dados em
+`world_chunks`, `world_terrain`, `world_claims`, `world_structures` ou
+`world_settlements`. As contagens são consultas independentes. O botão
+Atualizar recarrega o inventário. A listagem traz dez assentamentos por
+página e os dez últimos registros de construção do mundo selecionado.
+
+A pausa em `92d0c31a` impede novas reservas de ciclo. Um ciclo já reservado
+pode terminar. Uma confirmação concorrente com revisão antiga falha e
+recarrega o estado. O documento guarda apenas a última alteração de controle
+com conta, horário UTC e revisão. Retomar permite que o próximo ciclo seja
+executado quando um host o solicitar. O painel não cria assentamentos,
+agenda arquitetos nem interrompe sessões de jogadores.
+
+### Verificação local
+
+```bash
+bash scripts/roh-world-restart.sh --no-restore -c Release
+dotnet test src/Test/ROH.Test --no-restore -c Release --filter 'FullyQualifiedName~WorldAdmin|FullyQualifiedName~AssetArchitectAdmin'
+dotnet publish src/Site/ROH.Site/ROH.Site/ROH.Site.csproj --no-restore -c Release -o /tmp/roh-world-panel.PLKkFe/site
+dotnet build src/Test/ROH.Test -m:1 -nodeReuse:false --no-dependencies --no-restore -c Release
+bash scripts/roh-realtime-smoke.sh --restart --no-restore --no-build -c Release
+```
+
+O teste da pausa com MongoDB independente passou em 136 casos por fase.
+Dois casos exigem replica set. O primeiro filtro de autorização passou em
+sete casos e ignorou dois sem MongoDB. A publicação local concluiu com
+avisos de dependências NuGet. O Compose repassou um GUID fictício ao Site
+em `podman compose -f compose.yml config`.
+
+No Firefox headless com Marionette, a publicação Release e o MongoDB 7
+rodaram em contêineres descartáveis com acesso em loopback. A verificação
+usou JWTs de teste assinados localmente, sem passar pelo formulário de login.
+A pré-renderização não expôs dados. Visitante e conta comum não viram o link
+e receberam acesso negado ao abrir a rota. A conta autorizada selecionou
+duas versões do mesmo mundo e viu os contadores correspondentes. Foram
+verificados cancelamento, pausa, recarregamento e retomada. A troca do JWT
+por um de conta comum antes de confirmar bloqueou a ação e ocultou os dados.
+
+Após a correção do rótulo de versão no seletor, a verificação no Firefox
+passou com os rótulos `qa · v2` e `qa · v1`. O teste adicional de inventário
+usa os repositórios de chunk e terreno para salvar um chunk e duas revisões
+sem assentamentos. Após interrupção de processos do MSBuild, a recompilação
+com um único nó terminou sem erros. A execução final do script de integração
+em separado aprovou 280/280 testes antes e depois de reiniciar PostgreSQL e
+MongoDB em replica set, sem testes ignorados.

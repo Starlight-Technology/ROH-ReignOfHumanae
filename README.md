@@ -33,9 +33,18 @@ Choosing an OSI-approved license like MIT makes the project easier to adopt, per
 - Gateway listens on ports 9001 (HTTP/1.1) and 9002 (HTTP/1.1 + HTTP/2) by default.
 - gRPC services run on dedicated ports, many configured to use HTTP/2.
 
+### World administration
+
+1. Configure `ROH_WORLD_ADMIN_IDS` on the Site with comma-separated **account GUIDs**. The list starts empty. Asset Architect permissions are separate.
+2. Use the same private, randomly generated ASCII signing key of at least 32 characters for `ROH_KEY_TOKEN` on the login service, Gateway and Site. World administration rejects the public development default.
+3. Set `ROH_MONGO_WORLD_CONNECTION_STRING` and optionally `ROH_MONGO_WORLD_DATABASE` (default `ROHWorld`) on the Site. Point these settings at the same database as the simulation host. Restart the Site after changing its environment.
+4. Sign in and open **World management** at `/Manager/World/WorldManager`. Select a world and base version to inspect saved chunks, terrain revisions, territories, active structures, settlement totals and the last ten construction records. **Refresh** reloads the inventory. It shows up to 100 world versions with ten settlements per page.
+
+Confirm **Pause** to block new simulation cycles for a settlement. A cycle already holding a lease may finish. **Resume** permits future cycles. Neither action starts a worker or changes player sessions. The Site records the latest administrator, timestamp and revision on the settlement. A stale confirmation reloads current state. No settlements are created automatically.
+
 ### Architect administration
 
-Starting the backend does not schedule territorial architects. A host must explicitly invoke the simulation. The Site panel manages assets only.
+Starting the backend does not schedule territorial architects. A host must explicitly invoke the simulation. The Asset Architect panel manages assets only.
 
 1. Set `ROH_ASSET_ARCHITECT_ADMIN_IDS` to a comma-separated list of authorized account GUIDs before starting the Site. An empty list denies access.
 2. Sign in with a listed account and open `/Manager/AssetArchitect/AssetArchitectManager`.

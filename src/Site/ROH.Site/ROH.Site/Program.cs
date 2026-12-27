@@ -33,7 +33,7 @@ builder.WebHost
         });
 
 // Configure JWT authentication
-string tokenKey = Environment.GetEnvironmentVariable("ROH_KEY_TOKEN") ?? "thisisaverysecurekeywith32charslong!";
+string tokenKey = Environment.GetEnvironmentVariable("ROH_KEY_TOKEN") ?? ROH.Site.Api.AssetArchitectAdminAccess.DevelopmentTokenKey;
 builder.Services
     .AddAuthentication(
         options =>
@@ -64,6 +64,10 @@ builder.Services.AddMudServices();
 builder.Services.AddSingleton<ROH.Site.Api.AssetArchitectAdminRuntime>();
 builder.Services.AddSingleton<ROH.Site.Api.AssetArchitectAdminAccess>();
 builder.Services.AddScoped<ROH.Site.Interfaces.Api.IAssetArchitectAdminService, ROH.Site.Api.AssetArchitectAdminService>();
+builder.Services.AddSingleton(new ROH.Site.Api.WorldAdminAccess(
+    Environment.GetEnvironmentVariable("ROH_WORLD_ADMIN_IDS"), Environment.GetEnvironmentVariable("ROH_KEY_TOKEN")));
+builder.Services.AddSingleton(new Lazy<MongoDB.Driver.IMongoDatabase?>(ROH.Site.Api.WorldAdminService.Connect));
+builder.Services.AddScoped<ROH.Site.Api.WorldAdminService>();
 builder.Services.AddCoronaTheming(
     CoronaThemes.Dark(
         new CoronaThemeOverrides(

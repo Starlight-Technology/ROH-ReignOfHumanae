@@ -119,6 +119,7 @@ services:
       ROH_MONGO_WORLD_CONNECTION_STRING: "mongodb://mongodb:27017/?retryWrites=false&serverSelectionTimeoutMS=5000&connectTimeoutMS=10000"
       ROH_MONGO_WORLD_DATABASE: "ROHWorld"
       ROH_ASSET_ARCHITECT_ADMIN_IDS: "${ROH_ASSET_ARCHITECT_ADMIN_IDS:-}"
+      ROH_WORLD_ADMIN_IDS: "${ROH_WORLD_ADMIN_IDS:-}"
 
     networks:
       - roh_network
