@@ -1529,3 +1529,31 @@ removeu as duas casas sem receber o plano original. A segunda tentativa
 não removeu nenhum objeto. Também houve cobertura para planos do mesmo
 arquiteto no mesmo chunk, pedidos de outro proprietário, versões base
 distintas, documentos antigos em memória e retomada após limite de comandos.
+
+### Reembolso de construções administrativas em 27/12/2026
+
+O modo de desenvolvimento cria estruturas como administrador, sem debitar
+materiais. A reversão usa um ator NPC para respeitar as permissões de terreno.
+Antes da correção, esse ator recebia um reembolso por uma construção gratuita.
+O teste `DevelopmentRollbackCannotMintResourcesAndLiveRollbackRefundsOnlyOnce`
+registrou 1.010 unidades de madeira após a reversão, para um saldo inicial
+de 1.000.
+
+A `BuildingPipeline` passou a verificar o papel do proprietário gravado na
+estrutura antes de calcular o reembolso. A casa criada pelo administrador
+mantém os saldos iniciais de madeira e pedra. No modo de mundo vivo, a casa
+custa 20 de madeira e 10 de pedra e devolve 10 e 5 na primeira remoção.
+Uma segunda tentativa não concede recursos.
+
+```bash
+export DOTNET_PROCESSOR_COUNT=4
+dotnet build src/Service/ROH.Service.World --no-restore --no-dependencies -c Release
+dotnet test src/Test/ROH.Test --no-restore -p:BuildProjectReferences=false -c Release --filter 'FullyQualifiedName~DemonArchitectTests|FullyQualifiedName~BuildingPipelineTests'
+bash scripts/roh-realtime-smoke.sh --restart --no-restore --no-build -c Release
+```
+
+O serviço World compilou sem avisos ou erros. O projeto de testes emitiu
+avisos NU1902/NU1903. O filtro passou em 9 testes e ignorou 1 sem MongoDB.
+O smoke executou os 276 testes em Release nas duas fases com zero falhas
+e zero ignorados, incluindo o cenário de dois clientes e a repetição após
+reinício do PostgreSQL e do MongoDB.

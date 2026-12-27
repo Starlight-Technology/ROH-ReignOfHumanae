@@ -226,7 +226,9 @@ public sealed class BuildingPipeline
             return Evaluation.Fail(BuildingStatus.Conflict, $"Expected revision {command.ExpectedRevision} but chunk is at {currentRev}.", currentRev);
 
         var refund = new List<ResourceAmount>();
-        if (_catalog.TryGetBlueprint(target.PrefabId, out var bp) && bp.RefundRatioOnRemove > 0f)
+        // Administrative placement skips the debit. A later NPC removal must not create resources.
+        if (_catalog.TryGetBlueprint(target.PrefabId, out var bp) &&
+            target.OwnerRole != BuildingActorRole.Admin && bp.RefundRatioOnRemove > 0f)
         {
             foreach (var item in bp.BuildCost)
             {

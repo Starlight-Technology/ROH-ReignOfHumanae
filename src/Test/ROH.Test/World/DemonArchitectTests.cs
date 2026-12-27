@@ -162,6 +162,36 @@ public sealed class DemonArchitectTests
     }
 
     [Fact]
+    public async Task DevelopmentRollbackCannotMintResourcesAndLiveRollbackRefundsOnlyOnce()
+    {
+        var (pipeline, store, executor, _, demonId, _) = await SetupAsync();
+        var token = CancellationToken.None;
+        var profile = ArchitectProfile.DemonDefault();
+        var planner = new DeterministicArchitectPlanner();
+        var objective = new ArchitectObjective("dev-house", 12, Manifest.WorldId, 0, 0, 50, 50, 1, false, false);
+        var dev = await planner.PlanAsync(demonId, profile, objective, token);
+        var live = await planner.PlanAsync(demonId, profile, objective with { PlanId = "live-house" }, token);
+
+        async Task CheckBalanceAsync(long wood, long stone)
+        {
+            Assert.Equal(wood, await store.GetBalanceAsync(demonId, Manifest.WorldId, "wood", token));
+            Assert.Equal(stone, await store.GetBalanceAsync(demonId, Manifest.WorldId, "stone", token));
+        }
+
+        Assert.Equal(1, (await executor.ApplyAsync(profile, dev, ArchitectMode.Development, false, token)).AppliedCount);
+        await CheckBalanceAsync(1000, 1000);
+        var fresh = new ArchitectExecutor(pipeline, store);
+        Assert.Equal(1, await fresh.RollbackPlanAsync(dev.PlanId, demonId, token));
+        await CheckBalanceAsync(1000, 1000);
+
+        Assert.Equal(1, (await fresh.ApplyAsync(profile, live, ArchitectMode.LiveWorld, false, token)).AppliedCount);
+        await CheckBalanceAsync(980, 990);
+        Assert.Equal(1, await executor.RollbackPlanAsync(live.PlanId, demonId, token));
+        Assert.Equal(0, await fresh.RollbackPlanAsync(live.PlanId, demonId, token));
+        await CheckBalanceAsync(990, 995);
+    }
+
+    [Fact]
     public async Task RollbackRetainsThrottledStepsForRetry()
     {
         var (pipeline, store, executor, clock, demonId, _) = await SetupAsync();
