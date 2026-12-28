@@ -190,20 +190,17 @@
                              FullWidth="true">
 
                     <MudFileUpload T="IReadOnlyList<IBrowserFile>"
+                                   Hidden="false"
+                                   Class="roh-version-picker"
+                                   InputClass="roh-version-picker__input"
+                                   aria-label="@_loc["Upload.SelectFilesForTarget"]"
                                    FilesChanged="HandleFilesChanged"
                                    Disabled="@isUploading"
                                    MaxFileSize="@MaxFileSize">
 
-                        <CustomContent Context="picker">
-                            <MudButton Variant="Variant.Outlined"
-                                       Color="Color.Primary"
-                                       Disabled="@isUploading"
-                                       OnClick="@(() => picker.OpenFilePickerAsync())"
-                                       StartIcon="@Icons.Material.Filled.UploadFile">
-                                @_loc["Upload.SelectFilesForTarget"]
-                            </MudButton>
+                        <CustomContent>
+                            <span aria-hidden="true">@_loc["Upload.SelectFilesForTarget"]</span>
                         </CustomContent>
-
                     </MudFileUpload>
 
                     <CoronaButton Color="CoronaColorSemantic.Primary"
@@ -322,18 +319,16 @@
                              FullWidth="true">
 
                     <MudFileUpload T="IBrowserFile"
+                                   Hidden="false"
+                                   Class="roh-version-picker"
+                                   InputClass="roh-version-picker__input"
+                                   aria-label="@_loc["Upload.SelectBuildZip"]"
                                    FilesChanged="HandleZipFileSelected"
                                    Disabled="@(isAnalyzingBuild || isConfirmingBuildUpload)"
                                    Accept=".zip"
                                    MaxFileSize="@MaxBuildZipSize">
-                        <CustomContent Context="picker">
-                            <MudButton Variant="Variant.Outlined"
-                                       Color="Color.Primary"
-                                       Disabled="@(isAnalyzingBuild || isConfirmingBuildUpload)"
-                                       OnClick="@(() => picker.OpenFilePickerAsync())"
-                                       StartIcon="@Icons.Material.Filled.Archive">
-                                @_loc["Upload.SelectBuildZip"]
-                            </MudButton>
+                        <CustomContent>
+                            <span aria-hidden="true">@_loc["Upload.SelectBuildZip"]</span>
                         </CustomContent>
                     </MudFileUpload>
 
