@@ -188,6 +188,8 @@ namespace ROH.Utils.ApiConfiguration
             handler.ServerCertificateCustomValidationCallback = (httpRequestMessage, cert, cetChain, policyErrors) => true;
 #endif
             using HttpClient client = new HttpClient(handler);
+            if (service == Services.UploadVersionFile || service == Services.ConfirmBuildUpload)
+                client.Timeout = BuildTransfer.Timeout;
             AddAuthorization(client, authorizationHeader);
 
             string jsonContent = JsonConvert.SerializeObject(objectToSend);
@@ -215,6 +217,8 @@ namespace ROH.Utils.ApiConfiguration
             handler.ServerCertificateCustomValidationCallback = (httpRequestMessage, cert, cetChain, policyErrors) => true;
 #endif
             using HttpClient client = new HttpClient(handler);
+            if (service == Services.UploadBuildZip)
+                client.Timeout = BuildTransfer.Timeout;
             AddAuthorization(client, authorizationHeader);
 
             using MultipartFormDataContent content = new MultipartFormDataContent();

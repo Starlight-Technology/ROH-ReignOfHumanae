@@ -219,6 +219,8 @@ namespace ROH.Utils.ApiConfiguration
             handler.ServerCertificateCustomValidationCallback = (httpRequestMessage, cert, cetChain, policyErrors) => true;
 #endif
             using HttpClient client = new HttpClient(handler);
+            if (service == Services.UploadFile || service == Services.ConfirmBuildUpload)
+                client.Timeout = BuildTransfer.Timeout;
 
             client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
 
@@ -259,6 +261,8 @@ namespace ROH.Utils.ApiConfiguration
                 handler.ServerCertificateCustomValidationCallback = (httpRequestMessage, cert, cetChain, policyErrors) => true;
 #endif
                 using HttpClient client = new HttpClient(handler);
+                if (service == Services.UploadBuildZip)
+                    client.Timeout = BuildTransfer.Timeout;
 
                 if (!string.IsNullOrWhiteSpace(token))
                     client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
@@ -268,7 +272,7 @@ namespace ROH.Utils.ApiConfiguration
                 fileContent.Headers.ContentLength = fileStream.Length;
 
                 using MultipartFormDataContent content = new MultipartFormDataContent();
-                content.Add(new StreamContent(fileStream), "file", fileName);
+                content.Add(fileContent, "file", fileName);
                 content.Add(new StringContent(versionGuid), "versionGuid");
 
                 HttpResponseMessage response = await client.PostAsync(

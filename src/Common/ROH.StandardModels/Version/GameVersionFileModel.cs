@@ -12,6 +12,8 @@ namespace ROH.StandardModels.Version
 {
     public class GameVersionFileModel
     {
+        public const long MaxUploadBytes = 256L * 1024 * 1024;
+
         public GameFileModel ToFileModel() => new GameFileModel(Name, Format, Content, Size, Active, Path);
 
         public GameVersionFileListModel ToListModel() => new GameVersionFileListModel(Name, Path, Size, Guid);

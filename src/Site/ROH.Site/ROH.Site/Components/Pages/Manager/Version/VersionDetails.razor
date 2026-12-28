@@ -504,7 +504,7 @@
 </AuthorizeComponent>
 
 @code {
-    private const long MaxFileSize = 134217728;
+    private const long MaxFileSize = GameVersionFileModel.MaxUploadBytes;
     private const string CustomTargetPresetKey = "custom";
     private const string AddressablesWindowsFolder = "ReignOfHumanae_Data/StreamingAssets/aa/StandaloneWindows64";
     private const string StreamingAssetsFolder = "ReignOfHumanae_Data/StreamingAssets";
@@ -892,15 +892,13 @@
                 if (selectedFile.File.Size > MaxFileSize)
                 {
                     selectedFile.Status = "Skipped";
-                    selectedFile.Message = "Arquivo excede o limite de 128 MiB por arquivo.";
+                    selectedFile.Message = $"Arquivo excede o limite de {MaxFileSize / (1024 * 1024)} MiB por arquivo.";
                 }
                 else
                 {
                     using Stream stream = selectedFile.File.OpenReadStream(MaxFileSize);
-                    using MemoryStream ms = new();
-                    await stream.CopyToAsync(ms);
-
-                    byte[] fileContent = ms.ToArray();
+                    byte[] fileContent = new byte[checked((int)selectedFile.File.Size)];
+                    await stream.ReadExactlyAsync(fileContent);
                     string targetFolder = NormalizeUploadFolder(selectedFile.TargetFolder);
                     string fileName = BuildUploadFileName(targetFolder, selectedFile.File.Name);
                     string fileExtension = Path.GetExtension(selectedFile.File.Name);
@@ -1052,7 +1050,7 @@
                 items.Add(new UploadValidationItem(UploadValidationSeverity.Error, $"{fileName}: arquivo vazio nao pode ser enviado."));
 
             if (selectedFile.File.Size > MaxFileSize)
-                items.Add(new UploadValidationItem(UploadValidationSeverity.Error, $"{fileName}: o tamanho máximo é 128 MiB."));
+                items.Add(new UploadValidationItem(UploadValidationSeverity.Error, $"{fileName}: o tamanho máximo é {MaxFileSize / (1024 * 1024)} MiB."));
 
             if (UnityEditorOnlyExtensions.Contains(extension))
                 items.Add(new UploadValidationItem(UploadValidationSeverity.Error, $"{fileName}: arquivo de Editor/Asset Database nao deve entrar no update do launcher."));

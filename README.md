@@ -22,6 +22,13 @@ Work in progress. Active development on branch `Feature/GetOtherPlayerPosition`.
 
 ## Version uploads with rootless Podman
 
+The Site and Gateway allow six hours per individual file upload, ZIP analysis
+or confirmation request. The Site accepts individual files up to 256 MiB.
+Use ZIP for larger builds. The complete multipart request must fit within
+1 GiB, including form headers. Extraction allows up to 5 GiB total, 512 MiB
+per entry and 50,000 files. Confirm the analysis within 30 minutes.
+Keep enough temporary space for multipart buffering and extraction.
+
 Use the Podman override for local builds and starts. It maps the host user to
 the API's `roh` user (UID/GID 1010) and applies a private SELinux label to the
 upload directory. Use a dedicated directory owned by the current user. The

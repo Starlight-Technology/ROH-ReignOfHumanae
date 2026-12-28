@@ -70,7 +70,7 @@ public class VersionFileController : ControllerBase
         CancellationToken cancellationToken = default)
     {
         using CancellationTokenSource cts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-        cts.CancelAfter(TimeSpan.FromMinutes(2));
+        cts.CancelAfter(BuildTransfer.Timeout);
         try
         {
             string result = await _api.PostAsync(
@@ -92,7 +92,7 @@ public class VersionFileController : ControllerBase
     public async Task<IActionResult> UploadBuildZipAsync(CancellationToken cancellationToken = default)
     {
         using CancellationTokenSource cts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-        cts.CancelAfter(TimeSpan.FromMinutes(10));
+        cts.CancelAfter(BuildTransfer.Timeout);
         try
         {
             BuildZipUpload? upload = await BuildZipUpload.ReadAsync(Request, cts.Token);
@@ -123,7 +123,7 @@ public class VersionFileController : ControllerBase
         CancellationToken cancellationToken = default)
     {
         using CancellationTokenSource cts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-        cts.CancelAfter(TimeSpan.FromMinutes(2));
+        cts.CancelAfter(BuildTransfer.Timeout);
         try
         {
             string result = await _api.PostAsync(
