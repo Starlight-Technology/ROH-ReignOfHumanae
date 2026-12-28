@@ -177,6 +177,7 @@ The realtime smoke script starts one disposable MongoDB replica set member on lo
 The .NET smoke clients feed complete replicas to the Unity client's ChunkPrefabLoader scheduling code with in-memory instances. The UnityChunkPrefabs adapter binds approved local GameObjects and checks colliders. Its isolated PlayMode tests run separately from the network smoke. MainWorld does not yet bind the loader to the socket.
 
 **Communication**:
+- Version ZIP uploads use authenticated multipart POSTs from the Site through the Gateway to VersionFiles. Both endpoints use `src/Common/VersionFiles/BuildZipUpload.cs` to read one `file` and the same nonempty `versionGuid` from the form or legacy query. Analysis and confirmation remain separate requests.
 - **gRPC**: Between services and gateway (HTTP/2)
 - **WebSockets**: Real-time player position, chat (port not explicitly defined, configured in code)
 - **HTTP**: Between APIs and gateway, client ↔ gateway

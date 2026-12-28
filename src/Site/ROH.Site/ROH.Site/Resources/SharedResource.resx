@@ -370,6 +370,7 @@
   <data name="Upload.UploadFailed" xml:space="preserve"><value>Upload failed.</value></data>
   <data name="Upload.Uploaded" xml:space="preserve"><value>File has been uploaded</value></data>
   <data name="Upload.SelectFilesForTarget" xml:space="preserve"><value>Select Files For Target</value></data>
+  <data name="Upload.SelectBuildZip" xml:space="preserve"><value>Select build ZIP</value></data>
   <data name="Shared.Version" xml:space="preserve"><value>Version</value></data>
   <data name="Shared.Release" xml:space="preserve"><value>Release</value></data>
   <data name="Shared.Review" xml:space="preserve"><value>Review</value></data>

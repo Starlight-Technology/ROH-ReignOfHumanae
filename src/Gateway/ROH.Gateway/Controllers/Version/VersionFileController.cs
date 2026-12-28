@@ -9,6 +9,7 @@ using Microsoft.AspNetCore.Mvc;
 
 using ROH.StandardModels.Version;
 using ROH.Utils.ApiConfiguration;
+using ROH.VersionFiles;
 
 namespace ROH.Gateway.Controllers.Version;
 
@@ -17,7 +18,6 @@ namespace ROH.Gateway.Controllers.Version;
 [Authorize]
 public class VersionFileController : ControllerBase
 {
-    private const long MaxBuildZipBytes = 1_073_741_824;
     private readonly Api _api = new();
 
     [HttpGet("DownloadFile")]
@@ -88,25 +88,24 @@ public class VersionFileController : ControllerBase
     }
 
     [HttpPost("UploadBuildZip")]
-    public async Task<IActionResult> UploadBuildZipAsync(
-        IFormFile file,
-        Guid versionGuid,
-        CancellationToken cancellationToken = default)
+    [Consumes("multipart/form-data")]
+    public async Task<IActionResult> UploadBuildZipAsync(CancellationToken cancellationToken = default)
     {
         using CancellationTokenSource cts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         cts.CancelAfter(TimeSpan.FromMinutes(10));
         try
         {
-            if (file is null || file.Length <= 0 || file.Length > MaxBuildZipBytes)
-                return BadRequest("ZIP must be non-empty and no larger than 1 GiB.");
+            BuildZipUpload? upload = await BuildZipUpload.ReadAsync(Request, cts.Token);
+            if (upload is null)
+                return BadRequest("Expected a valid versionGuid and one non-empty ZIP up to 1 GiB.");
 
-            await using Stream stream = file.OpenReadStream();
+            await using Stream stream = upload.File.OpenReadStream();
 
             string result = await _api.PostFileAsync(
                     Api.Services.UploadBuildZip,
                     stream,
-                    Path.GetFileName(file.FileName),
-                    versionGuid.ToString(),
+                    Path.GetFileName(upload.File.FileName),
+                    upload.VersionGuid.ToString(),
                     cts.Token,
                     Request.Headers.Authorization.ToString())
                 .ConfigureAwait(true);

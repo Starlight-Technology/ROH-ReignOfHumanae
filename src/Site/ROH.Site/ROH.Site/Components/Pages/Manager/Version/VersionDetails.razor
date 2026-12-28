@@ -191,11 +191,14 @@
 
                     <MudFileUpload T="IReadOnlyList<IBrowserFile>"
                                    FilesChanged="HandleFilesChanged"
+                                   Disabled="@isUploading"
                                    MaxFileSize="@MaxFileSize">
 
-                        <CustomContent>
+                        <CustomContent Context="picker">
                             <MudButton Variant="Variant.Outlined"
                                        Color="Color.Primary"
+                                       Disabled="@isUploading"
+                                       OnClick="@(() => picker.OpenFilePickerAsync())"
                                        StartIcon="@Icons.Material.Filled.UploadFile">
                                 @_loc["Upload.SelectFilesForTarget"]
                             </MudButton>
@@ -320,11 +323,14 @@
 
                     <MudFileUpload T="IBrowserFile"
                                    FilesChanged="HandleZipFileSelected"
+                                   Disabled="@(isAnalyzingBuild || isConfirmingBuildUpload)"
                                    Accept=".zip"
                                    MaxFileSize="@MaxBuildZipSize">
-                        <CustomContent>
+                        <CustomContent Context="picker">
                             <MudButton Variant="Variant.Outlined"
                                        Color="Color.Primary"
+                                       Disabled="@(isAnalyzingBuild || isConfirmingBuildUpload)"
+                                       OnClick="@(() => picker.OpenFilePickerAsync())"
                                        StartIcon="@Icons.Material.Filled.Archive">
                                 @_loc["Upload.SelectBuildZip"]
                             </MudButton>
@@ -338,7 +344,7 @@
 
                     <CoronaButton Color="CoronaColorSemantic.Primary"
                                   Variant="CoronaButtonVariant.Filled"
-                                  Disabled="@(selectedBuildZip is null || isAnalyzingBuild)"
+                                  Disabled="@(selectedBuildZip is null || isAnalyzingBuild || isConfirmingBuildUpload)"
                                   Loading="@isAnalyzingBuild"
                                   OnClick="AnalyzeBuildZip">
                         Analisar Build
@@ -478,6 +484,7 @@
 
                                 <CoronaButton Color="CoronaColorSemantic.Neutral"
                                               Variant="CoronaButtonVariant.Text"
+                                              Disabled="@isConfirmingBuildUpload"
                                               OnClick="CancelBuildUpload">
                                     Cancelar
                                 </CoronaButton>
@@ -644,7 +651,7 @@
 
     private async Task AnalyzeBuildZip()
     {
-        if (selectedBuildZip is null || !Guid.TryParse(versionGuid, out Guid guid))
+        if (isAnalyzingBuild || isConfirmingBuildUpload || selectedBuildZip is null || !Guid.TryParse(versionGuid, out Guid guid))
             return;
 
         try
@@ -683,7 +690,7 @@
 
     private async Task ConfirmBuildUpload()
     {
-        if (buildAnalysis is null)
+        if (isConfirmingBuildUpload || buildAnalysis is null)
             return;
 
         try
@@ -848,6 +855,9 @@
 
     private async Task HandleSubmit()
     {
+        if (isUploading)
+            return;
+
         List<SelectedUploadFile> filesToUpload = selectedUploadFiles
             .Where(item => item.Status != "Uploaded")
             .ToList();
@@ -1045,7 +1055,7 @@
                 items.Add(new UploadValidationItem(UploadValidationSeverity.Error, $"{fileName}: arquivo vazio nao pode ser enviado."));
 
             if (selectedFile.File.Size > MaxFileSize)
-                items.Add(new UploadValidationItem(UploadValidationSeverity.Error, $"{fileName}: o tamanho precisa ser menor que 1 Gb."));
+                items.Add(new UploadValidationItem(UploadValidationSeverity.Error, $"{fileName}: o tamanho máximo é 128 MiB."));
 
             if (UnityEditorOnlyExtensions.Contains(extension))
                 items.Add(new UploadValidationItem(UploadValidationSeverity.Error, $"{fileName}: arquivo de Editor/Asset Database nao deve entrar no update do launcher."));

@@ -28,6 +28,7 @@ using ROH.Service.File.Communication;
 using ROH.Service.File.Interface;
 using ROH.StandardModels.Version;
 using ROH.Validations.Version;
+using ROH.VersionFiles;
 
 using System.Text;
 
@@ -230,22 +231,21 @@ app.MapGet(
 
 app.MapPost(
     "UploadBuildZip",
-    async (IGameVersionFileService gameVersionFileService, IFormFile file, string versionGuid, CancellationToken cancellationToken) =>
+    async (IGameVersionFileService gameVersionFileService, HttpRequest request, CancellationToken cancellationToken) =>
     {
-        if (file is null || file.Length == 0 || file.Length > 1_073_741_824)
+        BuildZipUpload? upload = await BuildZipUpload.ReadAsync(request, cancellationToken);
+        if (upload is null)
             return Results.BadRequest();
 
-        if (!Guid.TryParse(versionGuid, out Guid guid))
-            return Results.BadRequest();
-
-        await using Stream stream = file.OpenReadStream();
+        await using Stream stream = upload.File.OpenReadStream();
         ROH.StandardModels.Response.DefaultResponse result = await gameVersionFileService
-            .UploadBuildZipAsync(stream, guid, cancellationToken)
+            .UploadBuildZipAsync(stream, upload.VersionGuid, cancellationToken)
             .ConfigureAwait(false);
 
         return Results.Ok(result);
     })
     .WithName("UploadBuildZip")
+    .Accepts<IFormFile>("multipart/form-data")
     .RequireAuthorization();
 
 app.MapPost(

@@ -940,6 +940,9 @@
   <data name="Upload.SelectFilesForTarget" xml:space="preserve">
     <value>Selecionar Arquivos para o Destino</value>
   </data>
+  <data name="Upload.SelectBuildZip" xml:space="preserve">
+    <value>Selecionar ZIP do build</value>
+  </data>
   <data name="Shared.Version" xml:space="preserve">
     <value>Versão</value>
   </data>
