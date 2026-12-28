@@ -1,0 +1,7 @@
+# Rootless Podman maps the owner of the host directory to the image's roh user.
+# Use a dedicated upload directory. The private SELinux label belongs to this API.
+services:
+  api-versionfiles:
+    userns_mode: "keep-id:uid=1010,gid=1010"
+    volumes:
+      - ${ROH_UPDATE_FILES_PATH:-./updateFiles}:/app/ROH/updateFiles:Z

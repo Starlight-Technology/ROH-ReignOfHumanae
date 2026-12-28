@@ -443,6 +443,7 @@ src/Unity/ReignOfHumanae.Unity/Assets/_ROH/UI/Chat/*
 *.sln.docstates
 /.sonarqube/conf
 /ROH.Api.VersionFiles/ROHUpdateFiles
+/updateFiles/
 /.sonarqube/cxx-lint
 .vscode/launch.json
 .vscode/settings.json

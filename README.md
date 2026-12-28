@@ -20,6 +20,29 @@ Work in progress. Active development on branch `Feature/GetOtherPlayerPosition`.
 - `src/Unity/ROH.WorldBuilder` - reusable Unity Package Manager tools for terrain, biomes, rivers/lakes, caves, vegetation, and NavMesh path validation.
 - `src/Test/ROH.Test` - Unit tests.
 
+## Version uploads with rootless Podman
+
+Use the Podman override for local builds and starts. It maps the host user to
+the API's `roh` user (UID/GID 1010) and applies a private SELinux label to the
+upload directory. Use a dedicated directory owned by the current user. The
+default is `./updateFiles`. Set `ROH_UPDATE_FILES_PATH` to keep an existing
+dedicated directory. Avoid sharing this directory with other containers.
+
+```bash
+mkdir -p "${ROH_UPDATE_FILES_PATH:-./updateFiles}"
+podman compose -f compose.yml -f compose.podman.yml up -d --build
+podman exec ROH.Api.VersionFiles test -w /app/ROH/updateFiles
+```
+
+For an existing stack with dependencies already running, finish pending ZIP
+reviews first. Recreating the API discards in-memory analyses. To update only
+the three services that handle uploads, run
+
+```bash
+podman compose -f compose.yml -f compose.podman.yml build api-versionfiles gateway blazor
+podman compose -f compose.yml -f compose.podman.yml up -d --no-deps --force-recreate api-versionfiles gateway blazor
+```
+
 ## License
 
 This project is open source and licensed under the MIT License. See `LICENSE` for details.
